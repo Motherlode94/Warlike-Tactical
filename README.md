@@ -59,6 +59,12 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
   tomber les drones-suicides, empêche les drones armés de tirer), hélicoptère d'assaut (12 places).
 - **Deux frappes aériennes** : bombardement (F, 260) contre ouvrages et infanterie, appui rapproché (Maj+F, 180) contre
   une colonne de blindés. Délai commun.
+- **Choix de la doctrine** à l'écran d'accueil (Coalition ou Fédération) ; l'adversaire prend l'autre. La Coalition a un
+  brouilleur portable à courte bulle, la Fédération le camion brouilleur.
+- **Équipages** : un véhicule tombé sous 30 % peut être évacué par son équipage (drapeau blanc). Clic droit dessus avec
+  deux fantassins — ou son équipage — pour le remettre en service, y compris un engin ennemi : il change de camp.
+- **Franchissement** : le char poseur de pont rejoint la berge et jette une travée de trois cases (B). Un pont par char.
+- **Déminage** : le démineur repère les mines dans son champ de vision et neutralise celles à sa portée.
 - **Progression derrière les blindés** : les places sont comptées (buggy 2, VCI 4, blindé léger 6, hélicoptère 8) ;
   seul le camion de transport emporte 18 fantassins, soit deux escouades. Les soldats qui n'ont pas de place — ou
   toute l'infanterie d'une escouade qui marche avec un char, un VCI ou un blindé léger — avancent à pied dans le

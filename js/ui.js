@@ -66,6 +66,11 @@ function pickBuilding(x, y) {
   for (const dy of [0, 14, 36]) { const i = cellIdx(x, y - dy); if (i < 0) continue; const o = World.obstacles[World.block[i]]; if (o && o.type === 'building' && (dy === 0 || dy <= (o.block ? 36 : 14))) return o; }
   return null;
 }
+function bridgeSel() {
+  const bl = myUnits().filter(u => u.def.bridger); if (!bl.length) return;
+  let msg = ''; for (const u of bl) { const r = orderBridge(u); if (r === 'ok') { say('Pont posé', 'good'); UI.sig = ''; return; } if (r === 'go') { say('Le char poseur de pont rejoint la berge', 'good'); return; } msg = r === 'used' ? 'Ce char a déjà posé son pont' : 'Pas de rivière sur cette ligne : placez le char face à l’eau'; }
+  say(msg, 'bad');
+}
 function getOut() {
   let n = 0;
   for (const u of myUnits()) {
@@ -113,6 +118,13 @@ function contextOrder(w) {
   const sel = myUnits(); if (!sel.length) return;
   if (sel.every(u => u.kind === 'struct')) { for (const u of sel) if (u.def.hq) u.rally = { x: w.x, y: w.y }; marker('move', w.x, w.y); return; }
   const mob = sel.filter(u => u.kind !== 'struct' && !u.down), t = pickUnit(w.x, w.y, false);
+  if (t && t.abandoned && !t.dead && (t.team === G.view || mob.some(u => u.kind === 'inf'))) {   // véhicule abandonné, ami ou ennemi : on y envoie de quoi le remettre en service
+    const foot0 = mob.filter(u => u.kind === 'inf'); if (!foot0.length) { say('Il faut de l’infanterie pour reprendre un véhicule abandonné', 'bad'); return; }
+    const need = crewNeed(t) - (t.capTeam === G.view ? t.crewIn : 0);
+    foot0.sort((a, b) => (b.type === 'crewman') - (a.type === 'crewman') || dist(a.x, a.y, t.x, t.y) - dist(b.x, b.y, t.x, t.y));
+    for (const u of foot0.slice(0, need)) { orderBoard(u, t); u.manualT = G.time + 10; if (u.sq) u.sq.adv = null; }
+    marker('move', t.x, t.y); Sfx.play('click', 0.5); say(Math.min(need, foot0.length) + ' soldat(s) vont reprendre : ' + t.def.name + (foot0.length < need ? ' — il en faut ' + need : ''), 'good'); return;
+  }
   if (t && t.team !== G.view) {
     for (const u of mob) { if (u.def.weapons.length || u.def.kamikaze) orderAttack(u, t); else orderMove(u, t.x, t.y); u.manualT = G.time + 6; if (u.sq) u.sq.adv = null; }
     marker('attack', t.x, t.y); Sfx.play('click', 0.5); return;
@@ -215,6 +227,7 @@ function initInput() {
     else if (e.code === 'KeyF') startStrike(e.shiftKey ? 'cas' : 'bomb');
     else if (e.code === 'KeyG') formSquad();
     else if (e.code === 'KeyU') getOut();
+    else if (e.code === 'KeyB') bridgeSel();
     else if (e.code === 'KeyV') { if (myUnits().some(u => u.kind !== 'struct')) setMode('secure'); }
     else if (e.code === 'KeyC') { const k = Object.keys(FORMATIONS), q = selSquads()[0]; setFormation(k[(k.indexOf(q ? q.formation : UI.formation) + 1) % k.length]); }
     else if (e.code === 'KeyR') { if (UI.mode === 'place') UI.rot = !UI.rot; }
@@ -265,6 +278,7 @@ function doAct(act, shift) {
   else if (a === 'squad') formSquad();
   else if (a === 'disband') disbandSel();
   else if (a === 'out') getOut();
+  else if (a === 'bridge') bridgeSel();
   else if (a === 'amove') setMode('amove');
   else if (a === 'stop') { for (const u of myUnits()) { orderStop(u); if (u.sq) u.sq.adv = null; } }
   else if (a === 'team') { const q = selTeamSquad(); if (q) selectTeam(q, +type); }
@@ -315,6 +329,7 @@ function rebuildPanel() {
         c += '<span class="cmdsep"></span>' + `<button class="cmd txt sm${cur === 1 ? ' on' : ''}" data-act="team:1" data-tip="Équipe 1 — appui|Mitrailleur, antichar, éclaireur. Fixez l’ennemi avec elle pendant que l’autre contourne. Tab pour passer d’une équipe à l’autre.">Éq. 1 appui (${n1})</button><button class="cmd txt sm${cur === 2 ? ' on' : ''}" data-act="team:2" data-tip="Équipe 2 — assaut|Les fusiliers : l’équipe qui manœuvre et donne l’assaut.">Éq. 2 assaut (${n2})</button>` +
           (sq.length ? '' : `<button class="cmd txt sm" data-act="team:0" data-tip="Toute l’escouade|Resélectionne l’escouade entière.">Toute</button>`);
       }
+      if (sel.some(u => u.def.bridger && !u.bridgeUsed)) c += `<button class="cmd txt" data-act="bridge" data-tip="Poser le pont|Au bord de la rivière : jette une travée de trois cases de large, droit devant. Un seul pont par char.">Poser le pont [B]</button>`;
       if (sel.some(u => (u.pax && u.pax.length) || u.inB)) c += `<button class="cmd txt" data-act="out" data-tip="Débarquer / sortir|Les passagers descendent par l’arrière du véhicule ; les occupants quittent le bâtiment par la porte.">${sel.some(u => u.inB) ? 'Sortir' : 'Débarquer'} [U]</button>`;
       if (sq.length) c += `<button class="cmd txt" data-act="disband" data-tip="Dissoudre|Les membres redeviennent des unités isolées.">Dissoudre</button>`;
     }
@@ -339,6 +354,8 @@ function unitState(u) {
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
   if (u.def.hq && u.patients.length && !u.queue.length) return 'Infirmerie : ' + u.patients.length + ' blessé(s) en soins';
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : 'Clic droit : point de ralliement';
+  if (u.abandoned) return 'Abandonné — clic droit avec ' + crewNeed(u) + ' fantassins pour le reprendre';
+  if (u.def.bridger) return u.bridgeUsed ? 'Pont posé' : 'Pont replié — à poser au bord de la rivière';
   if (u.pax) return (u.target ? 'Engage l’ennemi' : u.moving ? 'En mouvement' : 'En attente') + ' — ' + u.pax.length + '/' + u.def.carry + ' à bord';
   return u.target ? 'Engage l’ennemi' : u.moving ? 'En mouvement' : 'En attente';
 }

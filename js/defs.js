@@ -54,6 +54,12 @@ const UNITS = {
                    desc: 'Fusil lourd, très longue portée, presque invisible immobile. Tire à l’arrêt seulement. Cloue l’infanterie au sol.' },
   commando:      { name: 'Commando', kind: 'inf', sprite: 'commando', scale: 0.3, face: 0.66, r: 8, hp: 170, speed: 82, vision: 380, cost: 110, pop: 1, time: 10, weapons: ['smg_s', 'rocket'], ammo: 130, stealth: true, grenades: 4,
                    desc: 'Forces spéciales : rapide, discret à l’arrêt, redoutable de près et en ville. Grenades et une charge antichar.' },
+  deminer:       { name: 'Démineur', kind: 'inf', sprite: 'deminer', scale: 0.3, face: 0.66, r: 8, hp: 100, speed: 56, vision: 300, cost: 70, pop: 1, time: 7, weapons: ['pistol'], ammo: 0, detector: true, clear: 80,
+                   desc: 'Repère les mines dans son champ de vision et neutralise en deux secondes celles qui sont à sa portée. À envoyer devant les blindés.' },
+  jammer:        { name: 'Brouilleur portable', kind: 'inf', sprite: 'jammer', scale: 0.3, face: 0.66, r: 8, hp: 100, speed: 58, vision: 380, cost: 110, pop: 1, time: 9, weapons: ['pistol'], ammo: 0, jam: 210,
+                   desc: 'Fusil anti-drone : bulle de brouillage courte autour de lui. Protège une escouade ou un blindé, pas un secteur entier.' },
+  crewman:       { name: 'Équipage', kind: 'inf', sprite: 'crewman', scale: 0.3, face: 0.66, r: 8, hp: 70, speed: 64, vision: 260, cost: 0, pop: 0, time: 0, weapons: ['carbine'], ammo: 30,
+                   desc: 'Équipage sorti de son véhicule. Peut remonter dans un véhicule abandonné pour le remettre en service.' },
   medic:         { name: 'Infirmier', kind: 'inf', sprite: 'medic', scale: 0.3, face: 1.2, r: 8, hp: 100, speed: 68, vision: 300, cost: 60, pop: 1, time: 6, weapons: ['pistol'], ammo: 0, medic: true,
                    desc: 'Soigne les blessés sur place et les remet debout. Prioritaire sur ceux qui saignent encore.' },
   engineer:      { name: 'Sapeur', kind: 'inf', sprite: 'engineer', scale: 0.3, face: 1.0, r: 8, hp: 100, speed: 60, vision: 300, cost: 60, pop: 1, time: 6, weapons: ['smg'], ammo: 80, engineer: true,
@@ -87,6 +93,8 @@ const UNITS = {
                    desc: 'Salve de six roquettes thermobariques à moyenne portée : rase un pâté de maisons ou une ligne de tranchées. Très long à recharger.' },
   ew_truck:      { name: 'Brouilleur', kind: 'veh', sprite: 'ew_truck', scale: 0.3, rear: true, r: 21, hp: 260, armor: 0, speed: 90, turn: 2.1, vision: 300, cost: 200, pop: 2, time: 12, weapons: [], ammo: 0, jam: 340,
                    desc: 'Guerre électronique : les drones ennemis qui entrent dans sa bulle perdent leur liaison et tombent ; les drones armés ne peuvent plus tirer.' },
+  bridgelayer:   { name: 'Char poseur de pont', kind: 'veh', sprite: 'bridgelayer', scale: 0.3, r: 26, hp: 700, armor: 3, speed: 60, turn: 1.5, vision: 300, cost: 280, pop: 3, time: 16, weapons: [], ammo: 0, bridger: true,
+                   desc: 'Amenez-le au bord de la rivière et posez le pont [B] : il jette une travée large de trois cases que tout peut emprunter. Un seul pont par char.' },
   supply_truck:  { name: 'Camion de ravitaillement', kind: 'veh', sprite: 'supply_truck', scale: 0.3, rear: true, r: 21, hp: 260, armor: 0, speed: 100, turn: 2.2, vision: 280, cost: 120, pop: 2, time: 9, weapons: [], ammo: 0, cargo: 900, supply: true,
                    desc: 'Réapprovisionne en munitions autour de lui, puis fait la navette avec le QG.' },
   atgm_buggy:    { name: 'Buggy antichar', kind: 'veh', sprite: 'atgm_buggy', scale: 0.3, r: 19, hp: 220, armor: 1, speed: 140, turn: 3.0, vision: 460, cost: 190, pop: 2, time: 11, weapons: ['atgm_v'], ammo: 80,
@@ -119,7 +127,7 @@ const UNITS = {
   shahed:        { name: 'Drone d’attaque longue portée', kind: 'air', sprite: 'shahed', scale: 0.26, r: 13, hp: 45, speed: 115, vision: 420, cost: 170, pop: 1, time: 10, weapons: [], ammo: 0, kamikaze: { dmg: 520, ap: 4, splash: 90 }, battery: 420, orbit: 120, loiter: true,
                    desc: 'Lent, bruyant, très grande autonomie et grosse charge explosive : pour les ouvrages, l’artillerie et les concentrations.' },
   attack_plane:  { name: 'Avion d’appui', kind: 'air', sprite: 'attack_plane', scale: 0.42, r: 30, hp: 9999, speed: 400, vision: 0, cost: 0, pop: 0, time: 0, weapons: [], ammo: 0, strike: true },
-  fighter:       { name: 'Chasseur', kind: 'air', sprite: 'fighter', scale: 0.42, r: 30, hp: 9999, speed: 520, vision: 0, cost: 0, pop: 0, time: 0, weapons: [], ammo: 0, strike: true },
+  fighter:       { name: 'Chasseur-bombardier', kind: 'air', sprite: 'fighter', scale: 0.42, r: 30, hp: 9999, speed: 520, vision: 0, cost: 0, pop: 0, time: 0, weapons: [], ammo: 0, strike: true },
   // ---------- Bâtiments ----------
   bunker:        { name: 'QG', kind: 'struct', sprite: 'bunker', scale: 0.5, r: 60, fw: 7, fh: 3, hp: 6000, armor: 3, vision: 440, cost: 450, time: 40, weapons: ['autocannon', 'hmg'], ammo: 0, hq: true, depot: true,
                    desc: 'Base avancée : recrutement, munitions. Perdre tous ses QG = défaite.' },
@@ -149,14 +157,16 @@ const UNITS = {
   site:          { name: 'Chantier', kind: 'struct', hp: 150, armor: 0, vision: 60, weapons: [], r: 20, fw: 0, fh: 0 },
 };
 for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNITS[k].armor = 0; }
+// Équipage des véhicules : il évacue un engin trop touché et peut le reprendre ; sans équipage, un véhicule ne fait rien
+for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'veh') d.crew = d.crew || (d.armor >= 3 ? 3 : 2); }
 
-const TRAIN_LIST = ['squad_rifle', 'squad_support', 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'atgm_team', 'sniper', 'commando', 'mortar', 'manpads', 'droneop', 'medic', 'engineer',
-                    'buggy', 'atgm_buggy', 'mrap', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'tos', 'anti_air', 'sam_apc', 'ew_truck', 'troop_truck', 'supply_truck', 'repair_truck', 'excavator', 'ambulance', 'command_truck',
+const TRAIN_LIST = ['squad_rifle', 'squad_support', 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'atgm_team', 'sniper', 'commando', 'mortar', 'manpads', 'droneop', 'jammer', 'medic', 'engineer', 'deminer',
+                    'buggy', 'atgm_buggy', 'mrap', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'tos', 'anti_air', 'sam_apc', 'ew_truck', 'troop_truck', 'supply_truck', 'repair_truck', 'excavator', 'bridgelayer', 'ambulance', 'command_truck',
                     'drone', 'loiter', 'fixed_drone', 'shahed', 'ucav', 'helicopter', 'assault_helicopter', 'transport_helicopter'];
 // Deux doctrines : chacune a ses trous volontaires
 const FACTIONS = [
-  { name: 'Coalition', desc: 'Précision et mobilité : missiles guidés, drones armés, assaut héliporté. Pas de thermobarique, pas de drone longue portée, pas de brouilleur.', deny: ['tos', 'shahed', 'ew_truck', 'mlrs'] },
-  { name: 'Fédération', desc: 'Masse et feu : artillerie-roquettes, thermobarique, drones longue portée, guerre électronique. Pas de drone armé, pas d’hélicoptère d’assaut, pas de transport à roues ni d’équipe missile.', deny: ['ucav', 'assault_helicopter', 'mrap', 'atgm_team', 'atgm_buggy'] },
+  { name: 'Coalition', desc: 'Précision et mobilité : missiles guidés, drones armés, assaut héliporté. Pas de thermobarique ni de lance-roquettes multiple, pas de drone longue portée ; un brouilleur portable seulement.', deny: ['tos', 'shahed', 'ew_truck', 'mlrs'] },
+  { name: 'Fédération', desc: 'Masse et feu : artillerie-roquettes, thermobarique, drones longue portée, guerre électronique. Pas de drone armé, pas d’hélicoptère d’assaut, pas de transport à roues ni d’équipe missile.', deny: ['ucav', 'assault_helicopter', 'mrap', 'atgm_team', 'atgm_buggy', 'jammer'] },
 ];
 const STRIKES = {
   bomb: { name: 'Bombardement', plane: 'fighter', cost: 260, n: 6, gap: 46, int: 0.085, dmg: 340, ap: 4, splash: 82, jit: 16 },
@@ -170,6 +180,6 @@ const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPer
 const COVER_VAL = { sandbag: 0.72, wall: 0.66, rock: 0.6, crate: 0.55, tree: 0.42, hedge: 0.4, struct: 0.6, building: 0.3, fence: 0.28, car: 0.58, hay: 0.5, barrel: 0.4 };
 const SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
   'transport_helicopter fighter helicopter drone fixed_drone shell missile w_lmg rocket grenade mine medkit ammo repair w_rifle w_smg w_launcher ' +
-  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane').split(' ');
+  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane crewman deminer bridgelayer jammer').split(' ');
 const TEAM_SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
-  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane').split(' ');
+  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane crewman deminer bridgelayer jammer').split(' ');

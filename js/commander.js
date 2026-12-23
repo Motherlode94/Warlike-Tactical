@@ -13,7 +13,7 @@ function initGame(opts) {
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
   genMap(G.seed);
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
-  G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)];
+  G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; G.teams[0].fac = opts.fac ? 1 : 0; G.teams[1].fac = 1 - G.teams[0].fac;
   G.teams[1].firstWave = opts.demo ? 20 : { easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45;
   G.points = World.pts.map(p => ({ x: p.cx * CELL, y: p.cy * CELL, name: p.name, v: 0, owner: -1, n0: 0, n1: 0 }));
   const sw = !!opts.swap;
@@ -45,7 +45,7 @@ function economy(dt) {
   G.popT -= dt;
   if (G.popT <= 0) {
     G.popT = 0.5; for (const T of G.teams) { T.pop = 0; T.hasCommand = false; }
-    for (const u of G.units) { if (u.dead) continue; const T = G.teams[u.team]; T.pop += u.def.pop || 0; if (u.def.command) T.hasCommand = true; }
+    for (const u of G.units) { if (u.dead || u.abandoned) continue; const T = G.teams[u.team]; T.pop += u.def.pop || 0; if (u.def.command) T.hasCommand = true; }
   }
 }
 
@@ -90,9 +90,9 @@ function aiPick(T, cnt) {
   if (c('engineer') < 1) add('engineer', 3); else add('engineer', 0.4, 2);
   add('rifleman', 4); add('squad_rifle', m > 2 ? 1.6 : 0); add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
   if (m > 1.5) { add('buggy', 1, 2); add('apc', 1.6, 3); add('drone', 1.2, 3); add('fixed_drone', 0.8, 1); }
-  if (m > 2) { add('sniper', 0.7, 2); add('commando', 0.9, 3); add('mrap', 1.2, 2); add('mortar', 1, 2); add('manpads', enemyAir ? 2 : 0, 2); }
+  if (m > 2) { add('deminer', 0.5, 1); add('sniper', 0.7, 2); add('commando', 0.9, 3); add('mrap', 1.2, 2); add('mortar', 1, 2); add('manpads', enemyAir ? 2 : 0, 2); }
   if (m > 3) { add('ambulance', 0.9, 1); add('droneop', 0.8, 2); add('loiter', 0.8, 2); }
-  if (m > 5) { add('atgm_team', 1, 2); add('repair_truck', 0.7, 1); add('ew_truck', enemyDrones ? 2 : 0.3, 1); add('shahed', 0.9, 2); add('atgm_buggy', 1, 2); add('sam_apc', enemyAir ? 1.5 : 0, 2); }
+  if (m > 5) { add('atgm_team', 1, 2); add('repair_truck', 0.7, 1); add('ew_truck', enemyDrones ? 2 : 0.3, 1); add('jammer', enemyDrones ? 2 : 0.2, 2); add('shahed', 0.9, 2); add('atgm_buggy', 1, 2); add('sam_apc', enemyAir ? 1.5 : 0, 2); }
   if (m > 8) { add('mlrs', 0.8, 1); add('tos', 0.8, 1); add('ucav', 0.6, 1); add('assault_helicopter', 0.5, 1); }
   if (m > 4) { add('ifv', 2.2); add('tank', 1.6); add('artillery', 1, 2); add('command_truck', 1.2, 1); add('anti_air', enemyAir ? 3 : 0.4, enemyAir ? 3 : 1); add('supply_truck', 0.5, 2); }
   if (m > 8) { add('tank', 2); add('helicopter', 1.3, 2); add('transport_helicopter', 0.4, 1); }

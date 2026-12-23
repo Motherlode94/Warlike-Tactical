@@ -238,21 +238,59 @@ def make_special(sub):
         bar(col, m, cx, int(h0 * 0.02), cx, int(h0 * 0.86), 13, OLD, 3); bar(col, m, cx, int(h0 * 0.02), cx, int(h0 * 0.12), 15, STEEL, 2)
         box(col, m, cx - 20, cy - 16, cx - 9, cy + 2, STEEL_D, 2); disc(col, m, cx - 15, cy - 16, 4, (230, 200, 90), 2)
     shape(im, d); wr(sub, 'atgm_team', im)
-    # Tireur d'élite : tenue terne, long fusil à lunette
-    src = tint(base(sub, 'scout'), sat=0.7, val=0.86); h0, w0 = src.shape[:2]; im = np.zeros((h0 + 26, w0 + 22, 4), np.uint8); im[:h0, :w0] = src; h, w = im.shape[:2]
+    # Tireur d'élite : tenue de camouflage en lanières, long fusil à lunette
+    src = base(sub, 'scout'); h0, w0 = src.shape[:2]; im = np.zeros((h0 + 30, w0 + 26, 4), np.uint8); im[:h0, :w0] = src; h, w = im.shape[:2]
     def d(col, m):
-        x0, y0, x1, y1 = int(w0 * 0.60), int(h0 * 0.66), int(w0 * 0.60) + 34, int(h0 * 0.66) + 44
-        bar(col, m, x0, y0, x1, y1, 4, (40, 44, 46), 2); bar(col, m, x0 + 6, y0 + 3, x0 + 18, y0 + 18, 7, STEEL_D, 2); disc(col, m, x0 + 18, y0 + 18, 3, (230, 200, 90), 1)
-        for k in range(7):
-            a = k * 0.9; px, py = int(w0 * 0.42 + np.cos(a) * w0 * 0.27), int(h0 * 0.36 + np.sin(a) * h0 * 0.24); bar(col, m, px, py, px + int(np.cos(a) * 7), py + int(np.sin(a) * 7), 3, (52, 92, 78), 1)
+        rs = np.random.RandomState(5); tones = [(58, 96, 80), (46, 78, 70), (60, 92, 118), (40, 66, 58), (74, 112, 96)]
+        x0, y0 = int(w0 * 0.58), int(h0 * 0.62); bar(col, m, x0, y0, x0 + 42, y0 + 54, 4, (40, 44, 46), 2); bar(col, m, x0 + 8, y0 + 6, x0 + 22, y0 + 24, 7, STEEL_D, 2); disc(col, m, x0 + 22, y0 + 24, 3, (230, 200, 90), 1)
+        for k in range(46):
+            a, rr_ = rs.uniform(0, 6.283), rs.uniform(0, 1) ** 0.6; px, py = int(w0 * 0.43 + np.cos(a) * rr_ * w0 * 0.33), int(h0 * 0.40 + np.sin(a) * rr_ * h0 * 0.31)
+            disc(col, m, px, py, int(rs.randint(5, 10)), tones[k % 5], 2)
+        for k in range(14):
+            a = rs.uniform(0, 6.283); px, py = int(w0 * 0.43 + np.cos(a) * w0 * 0.34), int(h0 * 0.40 + np.sin(a) * h0 * 0.32); bar(col, m, px, py, px + int(np.cos(a) * 9), py + int(np.sin(a) * 9), 3, tones[k % 5], 1)
+        disc(col, m, int(w0 * 0.20), int(h0 * 0.52), 6, TC, 2)
     shape(im, d); wr(sub, 'sniper', im)
-    # Commando : tenue sombre, jumelles de vision nocturne, arme courte à silencieux
-    im = tint(base(sub, 'rifleman'), sat=0.85, val=0.62); h, w = im.shape[:2]
+    # Commando : tenue noire, béret, lunettes de vision nocturne, écusson
+    im = tint(base(sub, 'rifleman'), sat=0.25, val=0.5); h, w = im.shape[:2]
     def d(col, m):
-        hx, hy = int(w * 0.40), int(h * 0.30)
-        box(col, m, hx - 2, hy + 9, hx + 20, hy + 16, (34, 36, 38), 2); disc(col, m, hx + 4, hy + 15, 4, (120, 230, 140), 2); disc(col, m, hx + 15, hy + 15, 4, (120, 230, 140), 2)
-        disc(col, m, int(w * 0.20), int(h * 0.40), 5, TC, 2)
+        hx, hy, hr = int(w * 0.44), int(h * 0.22), int(w * 0.17)
+        disc(col, m, hx, hy, hr, (38, 40, 42), 3); cv2.ellipse(col, (hx - 3, hy - 3), (int(hr * 0.8), int(hr * 0.6)), 20, 0, 360, (52, 54, 58), -1, cv2.LINE_AA)
+        disc(col, m, hx - int(hr * 0.5), hy - int(hr * 0.3), 4, TC, 1)
+        box(col, m, hx - 6, hy + hr - 6, hx + 16, hy + hr + 1, (30, 32, 34), 2); disc(col, m, hx, hy + hr, 4, (120, 230, 140), 2); disc(col, m, hx + 11, hy + hr, 4, (120, 230, 140), 2)
+        for sx in (0.17, 0.72): box(col, m, int(w * sx), int(h * 0.36), int(w * sx) + 9, int(h * 0.36) + 9, TC, 2)
     shape(im, d); wr(sub, 'commando', im)
+    # Équipage : combinaison grise, casque souple noir
+    im = tint(base(sub, 'rifleman'), sat=0.3, val=0.8); h, w = im.shape[:2]
+    def d(col, m):
+        hx, hy, hr = int(w * 0.44), int(h * 0.22), int(w * 0.17)
+        disc(col, m, hx, hy, hr, (44, 46, 48), 3); bar(col, m, hx - hr, hy, hx + hr, hy, 4, (70, 72, 76), 0); disc(col, m, hx - hr + 2, hy + 3, 5, (30, 32, 34), 1); disc(col, m, hx + hr - 2, hy + 3, 5, (30, 32, 34), 1)
+        box(col, m, int(w * 0.16), int(h * 0.40), int(w * 0.16) + 8, int(h * 0.40) + 8, TC, 2)
+    shape(im, d); wr(sub, 'crewman', im)
+    # Démineur : sapeur + détecteur à plateau
+    src = base(sub, 'engineer'); h0, w0 = src.shape[:2]; im = np.zeros((h0 + 34, w0 + 22, 4), np.uint8); im[:h0, :w0] = src
+    def d(col, m):
+        x0, y0 = int(w0 * 0.56), int(h0 * 0.62); bar(col, m, x0, y0, x0 + 30, y0 + 44, 4, STEEL, 2)
+        cv2.ellipse(col, (int(w0 * 0.44), int(h0 * 0.24)), (int(w0 * 0.17), int(w0 * 0.17)), 0, 200, 340, YEL, 7, cv2.LINE_AA)
+        disc(col, m, x0 + 34, y0 + 50, 13, YEL, 3); cv2.circle(col, (x0 + 34, y0 + 50), 7, INK, 3, cv2.LINE_AA); box(col, m, x0 - 2, y0 - 4, x0 + 8, y0 + 6, (60, 200, 255), 2)
+    shape(im, d); wr(sub, 'deminer', im)
+    # Brouilleur portable : fusil anti-drone à antenne directive
+    src = base(sub, 'rifleman'); h0, w0 = src.shape[:2]; im = np.zeros((h0 + 24, w0 + 24, 4), np.uint8); im[:h0, :w0] = src
+    def d(col, m):
+        x0, y0 = int(w0 * 0.50), int(h0 * 0.56); x1, y1 = x0 + 50, y0 + 58
+        bar(col, m, x0, y0, x1, y1, 9, (48, 52, 54), 3)
+        for k, L in ((0.35, 15), (0.6, 12), (0.85, 9)):
+            cx, cy = int(x0 + (x1 - x0) * k), int(y0 + (y1 - y0) * k); bar(col, m, cx - L, cy + int(L * 0.85), cx + L, cy - int(L * 0.85), 4, (60, 200, 255), 2)
+        cv2.ellipse(col, (int(w0 * 0.44), int(h0 * 0.22)), (int(w0 * 0.17), int(w0 * 0.17)), 0, 200, 340, (60, 200, 255), 7, cv2.LINE_AA)
+    shape(im, d); wr(sub, 'jammer', im)
+    # Char poseur de pont : châssis de char, travure repliée sur le dessus
+    src = base(sub, 'tank'); h0, w0 = src.shape[:2]; im = np.zeros((h0 + 36, w0, 4), np.uint8); im[36:, :] = src; h, w = im.shape[:2]
+    def d(col, m):
+        box(col, m, int(w * 0.24), 48 + int(h0 * 0.18), int(w * 0.76), 36 + int(h0 * 0.80), OLD)
+        for sx in (0.22, 0.60):
+            x0 = int(w * sx); box(col, m, x0, 6, x0 + int(w * 0.18), 36 + int(h0 * 0.86), STEEL)
+            for yy in range(16, 36 + int(h0 * 0.86) - 6, 13): cv2.line(col, (x0 + 2, yy), (x0 + int(w * 0.18) - 2, yy), STEEL_D, 3)
+        for yy in (0.2, 0.5, 0.8): bar(col, m, int(w * 0.40), int(h * yy), int(w * 0.60), int(h * yy), 5, YEL, 2)
+    shape(im, d); wr(sub, 'bridgelayer', im)
     # MRAP : caisse haute sur roues, pare-brise, tourelleau
     im = tint(base(sub, 'apc'), sat=0.8, val=0.9); h, w = im.shape[:2]
     def d(col, m):
@@ -309,4 +347,4 @@ def make_special(sub):
     shape(im, d); wr(sub, 'shahed', im)
     # Avion d'appui : cellule grise
     wr(sub, 'attack_plane', tint(base(sub, 'fighter'), sat=0.35, val=0.72))
-make_special(''); make_special('red'); print('+ atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane')
+make_special(''); make_special('red'); print('+ jammer crewman deminer bridgelayer atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane')

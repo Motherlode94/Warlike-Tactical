@@ -105,7 +105,7 @@ function acquire(u) {
   const indirect = !!w0.indirect, R = indirect ? maxR : Math.max(maxR, Math.min(u.def.vision || 0, maxR + 90));
   const cur = u.target, team = u.team; let best = null, bs = -1e9;
   forNear(u.x, u.y, R, e => {
-    if (e.team === team || e.dead || e.down || e.inV || e.def.strike || e.type === 'site') return;
+    if (e.team === team || e.dead || e.down || e.inV || e.abandoned || e.def.strike || e.type === 'site') return;
     if (G.time - e.seenAt[team] > 0.7) return;
     const d = dist(u.x, u.y, e.x, e.y); if (d > R) return;
     let ok = false, pw = false; for (let i = 0; i < ws.length; i++) if (wOK(WEAPONS[ws[i]], e)) { ok = true; if (i === 0) pw = true; }
@@ -256,6 +256,7 @@ function damage(t, amt, src, explosive) {
   if (t.dead || amt <= 0 || t.inTent || t.inV) return;
   if (t.down) { if (explosive && amt > 30) killUnit(t); return; }
   t.hp -= amt; t.lastHitT = G.time;
+  if (t.kind === 'veh' && !t.abandoned && !t.bailRoll && t.hp > 0 && t.hp < t.maxHp * 0.3) { t.bailRoll = true; if (Math.random() < 0.55) abandonVehicle(t); }   // trop touché : l'équipage évacue
   if (src && !src.dead && src.team !== t.team) { t.hitFrom = src; }
   if (t.def.hq) G.teams[t.team].hqHitT = G.time;
   G.teams[t.team].hitT = G.time; G.teams[t.team].hitAt = t;
@@ -276,6 +277,7 @@ function killUnit(u) {
   if (u.dead) return; u.dead = true; releaseCover(u); G.teams[u.team].lost++;
   if (u.aid) endAid(u); if (u.carry) { u.carry.carrier = null; u.carry = null; }
   if (u.pax && u.pax.length) { const px = u.pax.slice(); unloadVehicle(u); for (const c of px) if (!c.dead) damage(c, u.kind === 'air' ? rand(70, 170) : rand(35, 120), null, true); }   // passagers éjectés de l'épave
+  if (u.kind === 'veh' && !u.abandoned && u.def.crew) bailCrew(u, 0.35, true);   // une partie de l'équipage s'extrait de l'épave
   if (u.patients) for (const p of u.patients) p.u.inTent = null;   // la tente tombe : les blessés restent à terre
   if (u.load) for (const c of u.load) { c.inTent = null; c.x = u.x + rand(-14, 14); c.y = u.y + rand(-14, 14); }
   const d = u.def;
@@ -447,6 +449,8 @@ function supplyThink(u, dt) {
 // ---------- Mise à jour d'une unité au sol ----------
 function updateGround(u, dt) {
   const d = u.def, inf = u.kind === 'inf';
+  if (u.abandoned) { u.moving = false; u.target = null; u.path = null; u.want = null; return; }
+  if (d.bridger && u.bridgeT > G.time && !u.bridgeUsed && layBridge(u) === 'ok') { u.bridgeT = 0; orderStop(u); if (u.team === G.view) say('Pont posé', 'good'); }
   if (inf) { if (u.sup > 0.6) u.prone = true; else if (u.sup < 0.3) u.prone = false; }
   u.scanT -= dt;
   let scan = false;
@@ -501,8 +505,8 @@ function updateGround(u, dt) {
       }
     } else if (o.type === 'board') {
       const v = o.v;
-      if (!v || v.dead || !v.pax) u.order = null;
-      else if (dist(u.x, u.y, v.x, v.y) < Math.min(v.r, 30) + 18) { if (livePax(v).length < v.def.carry) boardVehicle(u, v); else u.order = null; }
+      if (!v || v.dead || !(v.pax || v.abandoned)) u.order = null;
+      else if (dist(u.x, u.y, v.x, v.y) < Math.min(v.r, 30) + 18) { if (v.abandoned) captureVehicle(u, v); else if (!v.pax) u.order = null; else if (livePax(v).length < v.def.carry) boardVehicle(u, v); else u.order = null; }
       else { u.repT -= dt; if (u.repT <= 0 && !u.want) { u.repT = 1; u.want = { x: v.x, y: v.y }; } }
     } else if (o.type === 'attack') {
       const t = o.target;
@@ -615,7 +619,52 @@ function completeSite(s) {
     if (d.tent) for (let k = 0; k < 2; k++) { const f = nearestFree(Math.floor(u.x / CELL) + (k ? 2 : -2), Math.floor(u.y / CELL) + 2, false); if (f >= 0) spawnUnit('medic', s.team, cellX(f), cellY(f), { tent: u }); } }
   Sfx.at('click', s.x, s.y);
 }
-function denied(team, type) { const F = FACTIONS[team]; if (!F) return false; if (F.deny.includes(type)) return true; const d = UNITS[type]; return !!(d.squadOf && d.squadOf.some(k => F.deny.includes(k))); }
+// ---- Équipages, véhicules abandonnés et reprise
+function crewNeed(v) { return Math.min(2, v.def.crew || 1); }
+function bailCrew(v, p, hurt) {
+  const out = [];
+  for (let k = 0; k < (v.def.crew || 0); k++) { if (Math.random() > p) continue; const a = rand(0, TAU), f = nearestFree(Math.floor((v.x + Math.cos(a) * (v.r + 12)) / CELL), Math.floor((v.y + Math.sin(a) * (v.r + 12)) / CELL), false);
+    const c = spawnUnit('crewman', v.team, cellX(f), cellY(f), {}); if (hurt) c.hp = rand(25, 60); c.sup = 0.5; out.push(c); }
+  return out;
+}
+function abandonVehicle(v) {
+  if (v.pax && v.pax.length) unloadVehicle(v);
+  const crew = bailCrew(v, 1, false); const hq = teamHQ(v.team); if (hq && G.teams[v.team].ai) for (const c of crew) orderMove(c, hq.x + rand(-80, 80), hq.y + rand(-80, 80), 'move');
+  if (v.sq) leaveSquad(v);
+  v.abandoned = true; v.capTeam = -1; v.crewIn = 0; v.order = null; v.path = null; v.want = null; v.target = null; v.moving = false; v.escT = 0;
+  G.sel = G.sel.filter(u => u !== v);
+  if (v.team === G.view) say(v.def.name + ' : l’équipage a évacué', 'bad'); else if (visibleTo(v, G.view)) say(v.def.name + ' ennemi abandonné — il peut être repris', 'good');
+}
+// Un fantassin monte dans un véhicule abandonné ; quand il y en a assez, l'engin repart sous leurs couleurs
+function captureVehicle(u, v) {
+  if (v.capTeam !== u.team) { v.capTeam = u.team; v.crewIn = 0; }
+  v.crewIn++; releaseCover(u); if (u.sq) leaveSquad(u); u.dead = true; G.sel = G.sel.filter(x => x !== u);
+  if (v.crewIn < crewNeed(v)) return;
+  const was = v.team; v.team = u.team; v.abandoned = false; v.target = null; v.order = null; v.seenAt = [G.time, G.time]; if (v.cd) v.cd = v.cd.map(() => 2);
+  if (u.team === G.view) say(was === u.team ? v.def.name + ' remis en service' : v.def.name + ' ennemi capturé !', 'good'); else if (was === G.view) say('L’ennemi a capturé votre ' + v.def.name, 'bad');
+  Sfx.at('click', v.x, v.y);
+}
+// Pose du pont : une travée de trois cases de large sur toute la largeur de l'eau, droit devant
+function layBridge(u) {
+  if (!u.def.bridger || u.abandoned) return 'no'; if (u.bridgeUsed) return 'used';
+  const cx0 = Math.floor(u.x / CELL), cy = Math.floor(u.y / CELL); let dir = 0, start = -1;
+  for (let k = 1; k <= 3 && !dir; k++) for (const s of [1, -1]) { const cx = cx0 + s * k; if (inb(cx, cy) && World.trench[cx + cy * GW] === 2) { dir = s; start = cx; break; } }
+  if (!dir) return 'far';
+  let end = start, n = 0; while (inb(end + dir, cy) && n < 18 && World.trench[end + dir + cy * GW] === 2) { end += dir; n++; }
+  for (let r = cy - 1; r <= cy + 1; r++) for (let cx = Math.min(start, end) - 1; cx <= Math.max(start, end) + 1; cx++) { if (!inb(cx, r)) continue; const i = cx + r * GW; if (World.trench[i] === 2) { World.trench[i] = 0; paintPlank(i); } }
+  u.bridgeUsed = true; Sfx.at('collapse', u.x, u.y); if (fxOn(u.x, u.y)) puffs((cellX(start + cy * GW) + cellX(end + cy * GW)) / 2, u.y, 10, 'dust', 20, 90, 1.4, 12, 22);
+  return 'ok';
+}
+// Ordre « poser le pont » : le char roule jusqu'à la berge la plus proche sur sa ligne, puis jette la travée
+function orderBridge(u) {
+  if (!u.def.bridger || u.abandoned) return 'no'; if (u.bridgeUsed) return 'used';
+  const r = layBridge(u); if (r !== 'far') return r;
+  const cx0 = Math.floor(u.x / CELL), cy = Math.floor(u.y / CELL);
+  for (let k = 4; k <= 60; k++) for (const s of [1, -1]) { const cx = cx0 + s * k; if (inb(cx, cy) && World.trench[cx + cy * GW] === 2) {
+    orderMove(u, (cx - s * 2 + 0.5) * CELL, u.y, 'move'); u.bridgeT = G.time + 60; return 'go'; } }
+  return 'none';
+}
+function denied(team, type) { const F = FACTIONS[G.teams[team] ? G.teams[team].fac : team]; if (!F) return false; if (F.deny.includes(type)) return true; const d = UNITS[type]; return !!(d.squadOf && d.squadOf.some(k => F.deny.includes(k))); }
 // Camion atelier et brouilleur : effets de zone, deux fois par seconde
 function supportAuras(dt) {
   for (const s of G.units) {
@@ -623,6 +672,10 @@ function supportAuras(dt) {
     if (d.repair && !s.moving) {
       for (const e of G.units) { if (e.dead || e.team !== s.team || e === s || (e.kind !== 'veh' && e.kind !== 'struct') || e.type === 'site' || e.hp >= e.maxHp || e.moving) continue;
         if (dist(s.x, s.y, e.x, e.y) < d.aura + Math.min(e.r, 40) && G.time - (e.lastHitT || -9) > 3) { e.hp = Math.min(e.maxHp, e.hp + d.repair * dt * (e.kind === 'struct' ? 2 : 1)); if (Math.random() < 0.35 && fxOn(e.x, e.y)) sparks(e.x + rand(-10, 10), e.y + rand(-10, 10), 3, 40, 130); } }
+    }
+    if (d.clear && !s.down) {   // déminage : la mine ennemie la plus proche, deux secondes de travail
+      let best = null, bd = d.clear; for (const e of G.units) { if (e.dead || !e.def.mine || e.team === s.team) continue; const dd = dist(s.x, s.y, e.x, e.y); if (dd < bd) { bd = dd; best = e; } }
+      if (best) { s.clearT = (s.clearT || 0) + dt; if (s.clearT >= 2) { s.clearT = 0; if (fxOn(best.x, best.y)) puffs(best.x, best.y, 4, 'dust', 10, 40, 0.8, 6, 10); killUnit(best); G.teams[s.team].cleared = (G.teams[s.team].cleared || 0) + 1; if (s.team === G.view) say('Mine neutralisée', 'good'); } } else s.clearT = 0;
     }
     if (d.jam) {
       for (const e of G.units) { if (e.dead || e.team === s.team || e.kind !== 'air' || e.def.strike || !(e.def.battery || e.def.kamikaze || e.def.drone || e.type === 'ucav' || e.type === 'fixed_drone')) continue;
@@ -686,7 +739,7 @@ function updateStruct(u, dt) {
 // ---------- Vision ----------
 function updateVision() {
   for (const u of G.units) {
-    if (u.dead || u.down || u.inV || !u.def.vision) continue;
+    if (u.dead || u.down || u.inV || u.abandoned || !u.def.vision) continue;
     const V = u.def.vision * (u.inB && u.inB.block ? 1.2 : 1), team = u.team, eng = u.def.engineer, det = u.def.detector, air = u.kind === 'air';
     forNear(u.x, u.y, V, e => {
       if (e.team === team || e.dead || e.inV) return;
@@ -1035,7 +1088,7 @@ function ambThink(u, dt) {
 function bestHardTarget(u, range) {
   let best = null, bv = 40;
   for (const e of G.units) {
-    if (e.dead || e.team === u.team || e.kind === 'inf' || e.kind === 'air' || e.def.mine || e.def.strike || e.type === 'site' || !visibleTo(e, u.team)) continue;
+    if (e.dead || e.abandoned || e.team === u.team || e.kind === 'inf' || e.kind === 'air' || e.def.mine || e.def.strike || e.type === 'site' || !visibleTo(e, u.team)) continue;
     const d = dist(u.x, u.y, e.x, e.y); if (d > range) continue;
     const v = (e.def.hq ? 90 : e.def.cost || 0) - d * 0.08; if (v > bv) { bv = v; best = e; }
   }
@@ -1208,7 +1261,7 @@ function segPt(x1, y1, x2, y2, px, py) {
   return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
 }
 function orderBoard(u, v) {
-  if (u.kind !== 'inf' || u.inV || u.down || !v.pax) return;
+  if (u.kind !== 'inf' || u.inV || u.down || !(v.pax || v.abandoned)) return;
   orderMove(u, v.x, v.y, 'move'); u.order.type = 'board'; u.order.v = v; u.repT = 0;
 }
 function boardVehicle(u, v) {

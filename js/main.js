@@ -8,11 +8,11 @@ const params = new URLSearchParams(location.search);
 
 function startGame() {
   const demo = params.has('demo');
-  initGame({ diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap') });
+  initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap') });
   Main.speed = +params.get('speed') || 1;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.remove('hidden');
   Main.ended = false; UI.sig = ''; R.miniT = 0; setMode(null);
-  if (!demo) { const F = FACTIONS[G.view], E = FACTIONS[1 - G.view]; say('Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
+  if (!demo) { const F = FACTIONS[G.teams[G.view].fac], E = FACTIONS[G.teams[1 - G.view].fac]; say('Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
   if (!Main.running) { Main.running = true; Main.last = performance.now(); requestAnimationFrame(frame); }
 }
 function frame(now) {
@@ -29,7 +29,9 @@ function frame(now) {
 }
 window.addEventListener('load', () => {
   initRender(); initInput();
-  for (const b of document.querySelectorAll('.diff button')) b.onclick = () => { Main.diff = b.dataset.diff; for (const o of document.querySelectorAll('.diff button')) o.classList.toggle('on', o === b); };
+  for (const b of document.querySelectorAll('.diff button[data-diff]')) b.onclick = () => { Main.diff = b.dataset.diff; for (const o of document.querySelectorAll('.diff button[data-diff]')) o.classList.toggle('on', o === b); };
+  const facNote = () => { $('fac-note').textContent = FACTIONS[Main.fac || 0].desc; }; facNote();
+  for (const b of document.querySelectorAll('.diff button[data-fac]')) b.onclick = () => { Main.fac = +b.dataset.fac; for (const o of document.querySelectorAll('.diff button[data-fac]')) o.classList.toggle('on', o === b); facNote(); };
   $('b-start').onclick = () => { Sfx.init(); startGame(); }; $('b-again').onclick = () => startGame();
   Assets.load(p => { $('loadbar').style.width = (p * 100) + '%'; }, () => {
     $('loading').classList.add('hidden'); const b = $('b-start'); b.disabled = false; b.textContent = 'Déployer';
