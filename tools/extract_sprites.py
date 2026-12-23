@@ -192,3 +192,20 @@ def make_new(sub):
     shape(im, lambda col, m: disc(col, m, w // 2, int(h * 0.13), 7, (44, 38, 214), 2)); wr(sub, 'loiter', im)
 make_new(''); make_new('red')
 print('+ mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter')
+
+def make_excavator(sub):
+    """Pelleteuse : châssis chenillé du VCI, tourelle remplacée par une cabine, flèche articulée et godet."""
+    src = base(sub, 'ifv'); h0, w = src.shape[:2]; top = 74; im = np.zeros((h0 + top, w, 4), np.uint8); im[top:] = src
+    TEAM, TEAM_D = ((214, 122, 36), (170, 92, 26)) if not sub else ((52, 52, 208), (38, 38, 160))
+    def d(col, m):
+        box(col, m, int(w * 0.17), top + int(h0 * 0.20), int(w * 0.83), top + int(h0 * 0.80), TEAM)                 # plateforme tournante
+        box(col, m, int(w * 0.24), top + int(h0 * 0.66), int(w * 0.76), top + int(h0 * 0.78), STEEL_D)               # contrepoids
+        box(col, m, int(w * 0.21), top + int(h0 * 0.25), int(w * 0.50), top + int(h0 * 0.56), (52, 54, 54))          # cabine
+        cv2.rectangle(col, (int(w * 0.25), top + int(h0 * 0.28)), (int(w * 0.46), top + int(h0 * 0.42)), (230, 200, 150), -1)   # vitre
+        bar(col, m, int(w * 0.66), top + int(h0 * 0.56), int(w * 0.66), 44, 14, TEAM)                                 # flèche
+        bar(col, m, int(w * 0.66), top + int(h0 * 0.50), int(w * 0.66), top + int(h0 * 0.28), 5, (200, 205, 205), 1) # vérin
+        bar(col, m, int(w * 0.66), 44, int(w * 0.50), 26, 11, TEAM_D)                                                 # balancier
+        box(col, m, int(w * 0.33), 6, int(w * 0.67), 24, STEEL)                                                       # godet
+        for k in range(4): cv2.rectangle(col, (int(w * 0.36) + k * int(w * 0.08), 2), (int(w * 0.36) + k * int(w * 0.08) + 5, 8), INK, -1); cv2.rectangle(m, (int(w * 0.36) + k * int(w * 0.08), 2), (int(w * 0.36) + k * int(w * 0.08) + 5, 8), 255, -1)
+    shape(im, d); wr(sub, 'excavator', im)
+make_excavator(''); make_excavator('red'); print('+ excavator')

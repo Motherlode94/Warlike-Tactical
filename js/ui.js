@@ -111,7 +111,7 @@ function contextOrder(w) {
   groupMove(mob, w.x, w.y, 'move');
 }
 function tryPlace(w, keep) {
-  const type = UI.placeType, d = UNITS[type], eng = myUnits().filter(u => u.def.engineer && !u.down);
+  const type = UI.placeType, d = UNITS[type], eng = myUnits().filter(u => u.def.engineer && !u.down && (!u.def.digger || type === 'plank'));
   if (!eng.length) { setMode(null); return; }
   if (G.teams[G.view].supply < d.cost) { say('Ravitaillement insuffisant', 'bad'); return; }
   const s = placeSite(type, G.view, w.x, w.y, UI.rot); if (!s) { say('Emplacement impossible', 'bad'); return; }
@@ -247,11 +247,12 @@ const ICONS = {};
 function drawnIcon(type) {   // icônes dessinées pour ce qui n'a pas de sprite
   if (ICONS[type]) return ICONS[type];
   const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
-  if (type === 'sandbag') { g.translate(48, 48); g.scale(1.25, 1.25); for (const x of [-24, 0, 24]) drawObs(g, { type: 'sandbag', x, y: 0, seed: 0.3 }); }
+  if (type === 'plank') { g.fillStyle = '#2c2218'; g.fillRect(8, 30, 80, 36); for (let k = 0; k < 6; k++) { g.fillStyle = '#1c1a17'; g.fillRect(14 + k * 12, 14, 11, 68); g.fillStyle = k % 2 ? '#8c6c44' : '#9c7a4e'; g.fillRect(15.5 + k * 12, 15.5, 8, 65); } }
+  else if (type === 'sandbag') { g.translate(48, 48); g.scale(1.25, 1.25); for (const x of [-24, 0, 24]) drawObs(g, { type: 'sandbag', x, y: 0, seed: 0.3 }); }
   else { g.lineCap = 'round'; for (const p of [[30, '#3a2e20'], [22, '#5b4832'], [13, '#2c2218']]) { g.strokeStyle = p[1]; g.lineWidth = p[0]; g.beginPath(); g.moveTo(20, 60); g.lineTo(46, 40); g.lineTo(76, 44); g.stroke(); } }
   return ICONS[type] = c.toDataURL();
 }
-const BUILD_ICON = { sandbag: 'cover', trench: 'crater', medtent: 'medkit', mine: 'mine', cover: 'cover', turret: 'turret', missile_turret: 'missile_turret', radar: 'radar', bunker: 'bunker' };
+const BUILD_ICON = { plank: 'crater', sandbag: 'cover', trench: 'crater', medtent: 'medkit', mine: 'mine', cover: 'cover', turret: 'turret', missile_turret: 'missile_turret', radar: 'radar', bunker: 'bunker' };
 function rebuildPanel() {
   const sel = G.sel.filter(u => !u.dead), info = $('sel-info'), cmds = $('cmds');
   if (!sel.length) { info.innerHTML = ''; cmds.innerHTML = ''; return; }
@@ -282,7 +283,8 @@ function rebuildPanel() {
       }
       if (sq.length) c += `<button class="cmd txt" data-act="disband" data-tip="Dissoudre|Les membres redeviennent des unités isolées.">Dissoudre</button>`;
     }
-    if (eng) c += '<span class="cmdsep"></span>' + BUILD_LIST.map(t => cmdBtn('build:' + t, BUILD_ICON[t], UNITS[t]).replace('class="cmd"', 'class="cmd' + ((UI.mode === 'place' && UI.placeType === t) || (UI.mode === 'trench' && t === 'trench') ? ' on' : '') + '"')).join('');
+    const sapper = sel.some(u => u.def.engineer && !u.def.digger);
+    if (eng) c += '<span class="cmdsep"></span>' + BUILD_LIST.filter(t => sapper || t === 'trench' || t === 'plank').map(t => cmdBtn('build:' + t, BUILD_ICON[t], UNITS[t]).replace('class="cmd"', 'class="cmd' + ((UI.mode === 'place' && UI.placeType === t) || (UI.mode === 'trench' && t === 'trench') ? ' on' : '') + '"')).join('');
   }
   info.innerHTML = h; cmds.innerHTML = c;
 }
@@ -293,7 +295,8 @@ function unitState(u) {
   if (u.def.tent) return u.patients.length ? 'Blessés en soins : ' + u.patients.length : 'Aucun blessé en soins';
   if (u.type === 'site') return 'Construction ' + Math.floor(100 * u.progress / u.need) + ' %';
   if (u.def.launcher) return u.swT > 0 ? (u.armed ? 'Reprend la console…' : 'Range la console, prend son arme…') : u.armed ? 'Arme en main — ne pilote pas' : u.lcd < 7 ? 'À la console — drone prêt, cherche une cible' : 'À la console — prépare un drone (' + Math.ceil(u.lcd - 6) + ' s)';
-  if (u.kind === 'inf') { if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
+  if (u.kind === 'inf') { if (u.wade && u.moving) return 'Passe à gué — lent et exposé'; if (!u.moving && World.conceal[cellIdx(u.x, u.y)]) return 'Tapi dans les blés — difficile à repérer'; if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
+  if (u.def.digger) return u.working ? 'Creuse' : u.order ? 'En route vers le chantier' : 'En attente d’un tracé de tranchée';
   if (u.def.ambulance) return (u.fetch ? 'Va chercher un blessé' : u.load.length ? 'Ramène les blessés au poste de secours' : 'En attente') + ' (' + u.load.length + '/' + u.def.seats + ')';
   if (u.def.supply) return u.returning ? 'Retour au dépôt' : 'Ravitaille (' + Math.round(u.cargo) + '/' + u.def.cargo + ')';
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';

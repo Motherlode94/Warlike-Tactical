@@ -9,8 +9,9 @@ const World = {
   zone: new Float32Array(NCELL),   // couvert de zone : cratère, tranchée, ruines, épave
   trench: new Uint8Array(NCELL),   // tranchée : infranchissable pour les véhicules
   resv: new Int32Array(NCELL),     // case de couvert réservée par une unité
+  conceal: new Uint8Array(NCELL),  // blés hauts : l'infanterie immobile y est plus dure à repérer
   keep: new Uint8Array(NCELL),     // cases à laisser libres (routes, bases)
-  obstacles: [null], navDirty: true, ground: null, gctx: null, roads: [], hq: [], pts: [], craters: 0,
+  obstacles: [null], navDirty: true, ground: null, gctx: null, roads: [], hq: [], pts: [], craters: 0, fields: [], deco: [], wires: [], riverHW: new Float32Array(GH),
 };
 const GS = 0.5; // résolution du sol pré-rendu
 const cidx = (cx, cy) => cx + cy * GW;
@@ -18,7 +19,7 @@ const inb = (cx, cy) => cx >= 0 && cy >= 0 && cx < GW && cy < GH;
 function cellIdx(x, y) { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); return (cx < 0 || cy < 0 || cx >= GW || cy >= GH) ? -1 : cx + cy * GW; }
 const cellX = i => (i % GW) * CELL + CELL / 2, cellY = i => Math.floor(i / GW) * CELL + CELL / 2;
 
-const OBS_HP = { wall: 260, sandbag: 170, hedge: 60, tree: 150, rock: Infinity, crate: 80 };
+const OBS_HP = { wall: 260, sandbag: 170, hedge: 60, tree: 150, rock: Infinity, crate: 80, fence: 40, car: 230, hay: 70, barrel: 30 };
 function addObs(type, cells, o) {
   const ob = Object.assign({ id: World.obstacles.length, type, cells, low: type !== 'building', hp: OBS_HP[type] || 400,
     cover: COVER_VAL[type] || 0.5, seed: Math.random() }, o || {});
@@ -90,7 +91,7 @@ function findCover(u, cx, cy, rad, thx, thy) {
   const c0x = Math.floor(cx / CELL), c0y = Math.floor(cy / CELL), R = Math.ceil(rad / CELL);
   let best = -1, bs = -1e9;
   for (let yy = c0y - R; yy <= c0y + R; yy++) for (let xx = c0x - R; xx <= c0x + R; xx++) {
-    if (!inb(xx, yy)) continue; const i = xx + yy * GW; if (World.block[i]) continue;
+    if (!inb(xx, yy)) continue; const i = xx + yy * GW; if (World.block[i] || World.trench[i] === 2) continue;
     const rs = World.resv[i]; if (rs && rs !== u.id) { const o = G.byId.get(rs); if (o && !o.dead && !o.down && o.coverCell === i) continue; }
     const px = cellX(i), py = cellY(i), dd = dist(px, py, cx, cy); if (dd > rad) continue;
     if (dist(px, py, thx, thy) < 70) continue;
@@ -176,7 +177,7 @@ function findPath(sx, sy, tx, ty, veh) {
 // ============================================================
 function genMap(seed) {
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
-  World.block.fill(0); World.trench.fill(0); World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
+  World.block.fill(0); World.trench.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
   const M = cx => GW - 1 - cx;
   World.hq = [{ cx: 14, cy: 50 }, { cx: GW - 14, cy: 50 }];
   World.pts = [{ cx: 46, cy: 50, name: 'A' }, { cx: 80, cy: 19, name: 'B' }, { cx: 80, cy: 50, name: 'C' }, { cx: 80, cy: 81, name: 'D' }, { cx: GW - 46, cy: 50, name: 'E' }];
@@ -193,6 +194,12 @@ function genMap(seed) {
     const [ax, ay] = rd[k], [bx, by] = rd[k + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 2);
     for (let s = 0; s <= n; s++) markDisc(ax + (bx - ax) * s / n, ay + (by - ay) * s / n, 1.7);
   }
+  // Rivière le long de l'axe central : infranchissable pour les véhicules hors des trois ponts, l'infanterie la passe à gué
+  const bridgeRows = new Set(); for (const by of [19, 50, 81]) for (let k = -1; k <= 1; k++) bridgeRows.add(by + k);
+  for (let cy = 0; cy < GH; cy++) {
+    const hw = 1.5 + (Math.sin(cy * 0.19 + seed * 1.3) > 0.2 ? 1 : 0); World.riverHW[cy] = hw; if (bridgeRows.has(cy)) continue;
+    for (let cx = 75; cx < 85; cx++) if (Math.abs(cx + 0.5 - 80) < hw) { const i = cx + cy * GW; World.trench[i] = 2; keep[i] = 1; }
+  }
   const free = (cx, cy, w, h, m) => {
     for (let y = cy - m; y < cy + h + m; y++) for (let x = cx - m; x < cx + w + m; x++) {
       if (!inb(x, y)) return false; const i = x + y * GW; if (World.block[i]) return false;
@@ -201,44 +208,82 @@ function genMap(seed) {
     return true;
   };
   const roofs = ['#74797f', '#9b5d45', '#a18d6b', '#7d6f5c', '#5f6d73'];
-  const building = (cx, cy, w, h) => {
-    if (cx < 2 || cx + w > 79 || !free(cx, cy, w, h, 2)) return false;
-    const roof = roofs[ri(0, roofs.length - 1)], hp = 500 + w * h * 45;
+  const building = (cx, cy, w, h, block) => {
+    if (cx < 2 || cx + w > 78 || !free(cx, cy, w, h, 2)) return false;
+    const roof = block ? ['#a3a5a0', '#989a94', '#aaa79c'][ri(0, 2)] : roofs[ri(0, roofs.length - 1)], hp = block ? 1300 + w * h * 55 : 500 + w * h * 45;
     for (const x0 of [cx, GW - cx - w]) {
       const cells = []; for (let y = cy; y < cy + h; y++) for (let x = x0; x < x0 + w; x++) cells.push(x + y * GW);
-      addObs('building', cells, { low: false, hp, roof, bx: x0, by: cy, bw: w, bh: h, cover: 0.3 });
+      addObs('building', cells, { low: false, hp, roof, bx: x0, by: cy, bw: w, bh: h, cover: 0.3, block: !!block });
     }
     return true;
+  };
+  const both = fn => { fn(false); fn(true); };
+  const fenceRect = (gx, gy, gw, gh, gap) => {   // enclos : clôture sur le pourtour, avec quelques ouvertures
+    for (let x = gx; x < gx + gw; x++) for (const y of [gy, gy + gh - 1]) if (Rn() > gap && x !== gx + (gw >> 1)) cell('fence', x, y);
+    for (let y = gy + 1; y < gy + gh - 1; y++) for (const x of [gx, gx + gw - 1]) if (Rn() > gap) cell('fence', x, y);
   };
   const cell = (type, cx, cy, o) => {
     if (cx < 1 || cx > 79 || cy < 1 || cy > GH - 2 || !free(cx, cy, 1, 1, 0)) return false;
     addObs(type, [cx + cy * GW], o); addObs(type, [M(cx) + cy * GW], o); return true;
   };
   // Villages autour des points de contrôle
-  const villages = [{ cx: 46, cy: 50, n: 5, r: 9 }, { cx: 73, cy: 19, n: 5, r: 8 }, { cx: 72, cy: 50, n: 6, r: 9 }, { cx: 73, cy: 81, n: 5, r: 8 }, { cx: 30, cy: 24, n: 2, r: 5 }, { cx: 30, cy: 76, n: 2, r: 5 }];
+  const villages = [{ cx: 46, cy: 50, n: 6, r: 10, blocks: 1 }, { cx: 71, cy: 19, n: 6, r: 8 }, { cx: 70, cy: 50, n: 5, r: 9, blocks: 2 }, { cx: 71, cy: 81, n: 6, r: 8 }, { cx: 30, cy: 24, n: 3, r: 6 }, { cx: 30, cy: 76, n: 3, r: 6 }];
+  const carCols = ['#b23a30', '#2d5f9a', '#d8d6cc', '#3b3d3f', '#c9a227', '#4d7a4a'];
   for (const v of villages) {
-    let n = 0;
-    for (let t = 0; t < 90 && n < v.n; t++) { const w = ri(3, 6), h = ri(3, 5); if (building(Math.round(v.cx + rr(-v.r, v.r) - w / 2), Math.round(v.cy + rr(-v.r, v.r) - h / 2), w, h)) n++; }
-    for (let t = 0; t < 40; t++) { if (Rn() < 0.5) cell('crate', Math.round(v.cx + rr(-v.r, v.r)), Math.round(v.cy + rr(-v.r, v.r)), { spr: ['ammo', 'medkit', 'repair'][ri(0, 2)] }); }
+    let n = 0, nb = 0;
+    for (let t = 0; t < 60 && nb < (v.blocks || 0); t++) { const w = ri(6, 8), h = ri(4, 5); if (building(Math.round(v.cx + rr(-v.r, v.r) - w / 2), Math.round(v.cy + rr(-v.r, v.r) - h / 2), w, h, true)) nb++; }   // immeubles
+    for (let t = 0; t < 160 && n < v.n; t++) { const w = ri(3, 5), h = ri(3, 4); if (building(Math.round(v.cx + rr(-v.r, v.r) - w / 2), Math.round(v.cy + rr(-v.r, v.r) - h / 2), w, h)) n++; }
+    for (let t = 0; t < 12; t++) { if (Rn() < 0.5) cell('crate', Math.round(v.cx + rr(-v.r, v.r)), Math.round(v.cy + rr(-v.r, v.r)), { spr: ['ammo', 'medkit', 'repair'][ri(0, 2)] }); }
     // petits murets de sacs de sable
     for (let t = 0; t < 5; t++) { const a = rr(0, TAU), d = rr(4, v.r + 1), bx = Math.round(v.cx + Math.cos(a) * d), by = Math.round(v.cy + Math.sin(a) * d), hz = Rn() < 0.5; for (let k = 0; k < 3; k++) cell('sandbag', bx + (hz ? k : 0), by + (hz ? 0 : k)); }
+    for (let t = 0, ng = 0; t < 40 && ng < 2; t++) { const gw = ri(4, 6), gh = ri(3, 4), gx = Math.round(v.cx + rr(-v.r, v.r)), gy = Math.round(v.cy + rr(-v.r, v.r)); if (gx > 3 && gx + gw < 77 && free(gx, gy, gw, gh, 1) ) { ng++; fenceRect(gx, gy, gw, gh, 0.12); both(m => World.fields.push({ cx: m ? GW - gx - gw + 1 : gx + 1, cy: gy + 1, w: gw - 2, h: gh - 2, kind: 'garden' })); } }   // potagers clôturés
+    for (let t = 0; t < 24; t++) if (Rn() < 0.13) cell('car', Math.round(v.cx + rr(-v.r, v.r)), Math.round(v.cy + rr(-v.r, v.r)), { col: carCols[ri(0, 5)], hz: Rn() < 0.6, burnt: Rn() < 0.3 });
+    for (let t = 0; t < 14; t++) if (Rn() < 0.2) cell('barrel', Math.round(v.cx + rr(-v.r, v.r)), Math.round(v.cy + rr(-v.r, v.r)));
   }
   // Murets de pierre et haies : le couvert des champs
   const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
-  for (let t = 0; t < 34; t++) { const [dx, dy] = dirs[ri(0, 3)]; let x = ri(20, 76), y = ri(4, 95); const len = ri(3, 9); for (let k = 0; k < len; k++) { if (Rn() > 0.14) cell('wall', x, y); x += dx; y += dy; } }
-  for (let t = 0; t < 18; t++) { const [dx, dy] = dirs[ri(0, 1)]; let x = ri(18, 76), y = ri(4, 95); const len = ri(5, 12); for (let k = 0; k < len; k++) { if (Rn() > 0.1) cell('hedge', x, y); x += dx; y += dy; } }
+  for (let t = 0; t < 11; t++) { const [dx, dy] = dirs[ri(0, 3)]; let x = ri(20, 74), y = ri(4, 95); const len = ri(3, 9); for (let k = 0; k < len; k++) { if (Rn() > 0.14) cell('wall', x, y); x += dx; y += dy; } }
+  for (let t = 0; t < 9; t++) { const [dx, dy] = dirs[ri(0, 1)]; let x = ri(18, 74), y = ri(4, 95); const len = ri(5, 12); for (let k = 0; k < len; k++) { if (Rn() > 0.1) cell('hedge', x, y); x += dx; y += dy; } }
   // Bosquets
-  for (let t = 0; t < 13; t++) {
-    const fx = ri(6, 76), fy = ri(5, 94), n = ri(6, 13);
-    for (let k = 0; k < n; k++) { const x = Math.round(fx + rr(-5, 5)), y = Math.round(fy + rr(-5, 5)); if (free(x, y, 1, 1, 1)) cell('tree', x, y, { rad: rr(20, 30) }); }
+  // Champs clôturés : blés hauts (dissimulent l'infanterie) ou prés fauchés avec leurs bottes de foin
+  for (let t = 0, nf = 0; t < 140 && nf < 7; t++) {
+    const fw = ri(9, 15), fh = ri(6, 10), fx = ri(16, 72 - fw), fy = ri(4, 94 - fh); if (!free(fx, fy, fw, fh, 1)) continue; nf++;
+    const wheat = nf % 2 === 1; fenceRect(fx, fy, fw, fh, 0.22);
+    both(m => World.fields.push({ cx: m ? GW - fx - fw + 1 : fx + 1, cy: fy + 1, w: fw - 2, h: fh - 2, kind: wheat ? 'wheat' : 'hay' }));
+    if (wheat) { for (let y = fy + 1; y < fy + fh - 1; y++) for (let x = fx + 1; x < fx + fw - 1; x++) { World.conceal[x + y * GW] = 1; World.conceal[M(x) + y * GW] = 1; } }
+    else for (let k = 0; k < ri(3, 6); k++) cell('hay', ri(fx + 1, fx + fw - 2), ri(fy + 1, fy + fh - 2));
   }
-  for (let t = 0; t < 44; t++) cell('rock', ri(4, 78), ri(3, 96));
+  // Ruines isolées : il ne reste que des soubassements
+  for (let t = 0, nr = 0; t < 80 && nr < 4; t++) {
+    const w = ri(4, 6), h = ri(3, 5), x0 = ri(18, 72 - w), y0 = ri(5, 93 - h); if (!free(x0, y0, w, h, 1)) continue; nr++;
+    for (let x = x0; x < x0 + w; x++) for (const y of [y0, y0 + h - 1]) if (Rn() > 0.35) cell('wall', x, y);
+    for (let y = y0 + 1; y < y0 + h - 1; y++) for (const x of [x0, x0 + w - 1]) if (Rn() > 0.35) cell('wall', x, y);
+  }
+  // Bosquets aux couleurs d'automne, et arbres le long de la rivière
+  for (let t = 0; t < 17; t++) {
+    const fx = ri(6, 74), fy = ri(5, 94), n = ri(8, 17), tone = Rn() < 0.3 ? 0 : ri(1, 3);
+    for (let k = 0; k < n; k++) { const x = Math.round(fx + rr(-6, 6)), y = Math.round(fy + rr(-6, 6)); if (free(x, y, 1, 1, 1)) cell('tree', x, y, { rad: rr(20, 31), tone: Rn() < 0.7 ? tone : ri(0, 3) }); }
+  }
+  for (let y = 3; y < GH - 3; y += 2) if (Rn() < 0.42) { const x = 76 - ri(0, 2); if (free(x, y, 1, 1, 1)) cell('tree', x, y, { rad: rr(19, 27), tone: ri(0, 3) }); }
+  for (let t = 0; t < 18; t++) cell('rock', ri(4, 74), ri(3, 96));
+  // Décor sans collision : poteaux et fils le long de la grand-route, aire de jeux, puits
+  const deco = (type, x, y, o) => both(m => World.deco.push(Object.assign({ type, x: m ? WORLD_W - x : x, y }, o)));
+  let prev = null;
+  for (let cx = 22; cx <= 74; cx += 6) { const x = cx * CELL, y = 47 * CELL + 6; deco('pole', x, y); if (prev) both(m => World.wires.push(m ? [WORLD_W - prev, y, WORLD_W - x, y] : [prev, y, x, y])); prev = x; }
+  for (let t = 0; t < 60; t++) { const x = ri(38, 54), y = ri(42, 58); if (free(x, y, 3, 2, 1)) { deco('sandbox', x * CELL + 14, y * CELL + 24); deco('swing', x * CELL + 50, y * CELL + 22); break; } }
+  for (let t = 0; t < 60; t++) { const x = ri(62, 74), y = ri(44, 56); if (free(x, y, 1, 1, 1)) { deco('well', x * CELL + 12, y * CELL + 12); break; } }
+  // Traces de combats antérieurs : cratères et bouts de tranchées
+  const oldCraters = [], oldTrench = [];
+  for (let t = 0; t < 11; t++) { const x = ri(30, 74), y = ri(6, 93), i = x + y * GW; if (!World.block[i] && !keep[i] && !World.conceal[i]) oldCraters.push([x, y]); }
+  for (const [tx, ty] of [[57, 38], [57, 58], [64, 28], [64, 68]]) { const cells = []; for (let k = 0; k < 6; k++) { const i = tx + (ty + k) * GW; if (!World.block[i] && !keep[i]) cells.push(i); } if (cells.length >= 4) oldTrench.push(cells); }
   // Défenses de départ devant chaque QG
   const raw = (type, cx, cy) => { if (inb(cx, cy) && !World.block[cx + cy * GW]) addObs(type, [cx + cy * GW]); };
   for (const yy of [43, 44, 45, 46, 54, 55, 56, 57]) { raw('sandbag', 26, yy); raw('sandbag', M(26), yy); }
   for (const xx of [20, 21, 22, 23]) for (const yy of [40, 60]) { raw('sandbag', xx, yy); raw('sandbag', M(xx), yy); }
   World.navDirty = true;
   paintGround(seed);
+  for (const [x, y] of oldCraters) both(m => { const wx = (m ? M(x) : x) * CELL + 12, wy = y * CELL + 12; addZone(wx, wy, 20, 0.5); paintCrater(wx, wy, 20); });
+  for (const cells of oldTrench) both(m => { const cs = m ? cells.map(i => M(i % GW) + Math.floor(i / GW) * GW) : cells; for (const i of cs) { World.zone[i] = 0.72; World.trench[i] = 1; } paintTrench(cs); });
 }
 
 // ---------- Rendu du sol dans un canevas hors écran ----------
@@ -247,32 +292,56 @@ function paintGround(seed) {
   const c = World.ground || document.createElement('canvas'); c.width = WORLD_W * GS; c.height = WORLD_H * GS;
   const g = c.getContext('2d'); World.ground = c; World.gctx = g;
   g.setTransform(GS, 0, 0, GS, 0, 0);
-  g.fillStyle = '#5b7a44'; g.fillRect(0, 0, WORLD_W, WORLD_H);
-  const pal = ['#4c6c3a', '#668649', '#6f8a4a', '#557540', '#7b8f52', '#4a6a3e'];
-  for (let i = 0; i < 1100; i++) { g.globalAlpha = rr(0.05, 0.14); g.fillStyle = pal[Math.floor(rr(0, pal.length))]; g.beginPath(); g.ellipse(rr(0, WORLD_W), rr(0, WORLD_H), rr(30, 170), rr(25, 120), rr(0, 3), 0, TAU); g.fill(); }
-  // champs
-  for (let i = 0; i < 9; i++) {
-    const w = rr(240, 520), h = rr(160, 360), x = rr(100, WORLD_W / 2 - w), y = rr(60, WORLD_H - h - 60), a = rr(-0.3, 0.3), wheat = Rn() < 0.5;
-    for (const mx of [0, 1]) {
-      g.save(); g.translate(mx ? WORLD_W - x - w / 2 : x + w / 2, y + h / 2); g.rotate(mx ? -a : a);
-      g.globalAlpha = 0.34; g.fillStyle = wheat ? '#a39a52' : '#6d5b3c'; g.fillRect(-w / 2, -h / 2, w, h);
-      g.globalAlpha = 0.16; g.strokeStyle = wheat ? '#6f6a35' : '#3f3423'; g.lineWidth = 3;
-      for (let k = -h / 2 + 6; k < h / 2; k += 11) { g.beginPath(); g.moveTo(-w / 2, k); g.lineTo(w / 2, k); g.stroke(); }
-      g.restore();
-    }
+  // herbe sèche d'arrière-saison, avec des plaques plus vertes
+  g.fillStyle = '#8f8a47'; g.fillRect(0, 0, WORLD_W, WORLD_H);
+  const pal = ['#9c9448', '#a59a4a', '#7f8443', '#6f7d40', '#b0a24f', '#86803f', '#5f7a3c'];
+  for (let i = 0; i < 1300; i++) { g.globalAlpha = rr(0.05, 0.15); g.fillStyle = pal[Math.floor(rr(0, pal.length))]; g.beginPath(); g.ellipse(rr(0, WORLD_W), rr(0, WORLD_H), rr(30, 180), rr(25, 120), rr(0, 3), 0, TAU); g.fill(); }
+  // l'herbe reste verte près de l'eau
+  g.globalAlpha = 1; { const gr = g.createLinearGradient(WORLD_W / 2 - 330, 0, WORLD_W / 2 + 330, 0); gr.addColorStop(0, 'rgba(84,120,62,0)'); gr.addColorStop(0.5, 'rgba(84,120,62,0.55)'); gr.addColorStop(1, 'rgba(84,120,62,0)'); g.fillStyle = gr; g.fillRect(WORLD_W / 2 - 330, 0, 660, WORLD_H); }
+  // champs et potagers, alignés sur leurs clôtures
+  for (const f of World.fields) {
+    const x = f.cx * CELL - 6, y = f.cy * CELL - 6, w = f.w * CELL + 12, h = f.h * CELL + 12;
+    if (f.kind === 'wheat') { g.fillStyle = '#c9a942'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(120,92,30,0.33)'; g.lineWidth = 2; for (let k = y + 4; k < y + h; k += 7) { g.beginPath(); g.moveTo(x, k); g.lineTo(x + w, k); g.stroke(); } g.fillStyle = 'rgba(232,206,110,0.5)'; for (let k = 0; k < w * h / 60; k++) g.fillRect(x + rr(0, w), y + rr(0, h), 2, 5); }
+    else if (f.kind === 'hay') { g.fillStyle = '#9fa24f'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(70,84,40,0.3)'; g.lineWidth = 5; for (let k = x + 8; k < x + w; k += 18) { g.beginPath(); g.moveTo(k, y); g.lineTo(k, y + h); g.stroke(); } }
+    else { g.fillStyle = '#6a5236'; g.fillRect(x, y, w, h); for (let k = y + 5; k < y + h - 3; k += 9) { g.fillStyle = '#4c3a25'; g.fillRect(x + 4, k, w - 8, 4); g.fillStyle = Rn() < 0.5 ? '#5e9440' : '#86a83f'; for (let q = x + 7; q < x + w - 6; q += 7) if (Rn() < 0.8) g.fillRect(q, k - 1, 3.5, 3.5); } }
   }
-  // terre battue autour des bases et villages
+  // terre battue autour des bases et des villes
   g.globalAlpha = 1;
   const dirt = (x, y, r, a) => { const gr = g.createRadialGradient(x, y, r * 0.2, x, y, r); gr.addColorStop(0, `rgba(122,104,72,${a})`); gr.addColorStop(1, 'rgba(122,104,72,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
   for (const h of World.hq) dirt(h.cx * CELL, h.cy * CELL, 330, 0.75);
-  for (const p of World.pts) dirt(p.cx * CELL, p.cy * CELL, 260, 0.55);
+  for (const p of World.pts) dirt(p.cx * CELL, p.cy * CELL, 240, 0.4);
+  // sentiers : chaque bâtiment est relié à la route la plus proche
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const o of World.obstacles) {
+    if (!o || o.type !== 'building') continue; let bx = 0, by = 0, bd = 1e12;
+    for (const rd of World.roads) for (let k = 0; k < rd.length - 1; k++) for (let q = 0; q <= 10; q++) { const x = (rd[k][0] + (rd[k + 1][0] - rd[k][0]) * q / 10) * CELL, y = (rd[k][1] + (rd[k + 1][1] - rd[k][1]) * q / 10) * CELL, d = dist2(x, y, o.x, o.y); if (d < bd) { bd = d; bx = x; by = y; } }
+    if (bd > 520 * 520) continue; const mx = (o.x + bx) / 2 + rr(-26, 26), my = (o.y + by) / 2 + rr(-26, 26);
+    for (const ps of [[11, 'rgba(104,88,58,0.55)'], [6, 'rgba(140,121,84,0.6)']]) { g.lineWidth = ps[0]; g.strokeStyle = ps[1]; g.beginPath(); g.moveTo(o.x, o.y); g.quadraticCurveTo(mx, my, bx, by); g.stroke(); }
+  }
+  // rivière
+  const edge = sgn => { const pts = []; for (let cy = 0; cy < GH; cy++) pts.push([WORLD_W / 2 + sgn * World.riverHW[cy] * CELL, cy * CELL + CELL / 2]); return pts; };
+  const L = edge(-1), Rg = edge(1), trace = () => { g.beginPath(); g.moveTo(L[0][0], 0); for (let k = 0; k < L.length - 1; k++) g.quadraticCurveTo(L[k][0], L[k][1], (L[k][0] + L[k + 1][0]) / 2, (L[k][1] + L[k + 1][1]) / 2); g.lineTo(L[GH - 1][0], WORLD_H); g.lineTo(Rg[GH - 1][0], WORLD_H); for (let k = GH - 1; k > 0; k--) g.quadraticCurveTo(Rg[k][0], Rg[k][1], (Rg[k][0] + Rg[k - 1][0]) / 2, (Rg[k][1] + Rg[k - 1][1]) / 2); g.lineTo(Rg[0][0], 0); g.closePath(); };
+  trace(); g.strokeStyle = '#4c5a32'; g.lineWidth = 16; g.stroke(); g.strokeStyle = '#6e6444'; g.lineWidth = 7; g.stroke();
+  g.fillStyle = '#3e6f86'; g.fill();
+  g.save(); trace(); g.clip();
+  { const gr = g.createLinearGradient(WORLD_W / 2 - 60, 0, WORLD_W / 2 + 60, 0); gr.addColorStop(0, 'rgba(30,52,60,0.45)'); gr.addColorStop(0.5, 'rgba(90,150,170,0.25)'); gr.addColorStop(1, 'rgba(30,52,60,0.45)'); g.fillStyle = gr; g.fillRect(WORLD_W / 2 - 80, 0, 160, WORLD_H); }
+  g.strokeStyle = 'rgba(190,225,235,0.35)'; g.lineWidth = 1.5; for (let k = 0; k < 420; k++) { const x = WORLD_W / 2 + rr(-55, 55), y = rr(0, WORLD_H), l = rr(8, 22); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + rr(-4, 4), y + l / 2, x, y + l); g.stroke(); }
+  g.restore();
   // routes
-  g.lineJoin = 'round'; g.lineCap = 'round';
   for (const pass of [[40, '#6e5f43', 0.9], [32, '#927f5b', 1], [3, '#7c6b4a', 0.5]]) {
     g.lineWidth = pass[0]; g.strokeStyle = pass[1]; g.globalAlpha = pass[2];
     for (const off of pass[0] === 3 ? [-8, 8] : [0]) for (const rd of World.roads) { g.beginPath(); rd.forEach((p, i) => { const x = p[0] * CELL, y = p[1] * CELL + off; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
   }
-  for (let i = 0; i < 9000; i++) { g.globalAlpha = rr(0.05, 0.16); g.fillStyle = Rn() < 0.5 ? '#2f4424' : '#9fb06a'; const s = rr(1.5, 4); g.fillRect(rr(0, WORLD_W), rr(0, WORLD_H), s, s); }
+  g.globalAlpha = 1; g.lineCap = 'butt';
+  // ponts de bois
+  for (const by of [19, 50, 81]) {
+    const x0 = WORLD_W / 2 - 3.6 * CELL, x1 = WORLD_W / 2 + 3.6 * CELL, y0 = (by - 1) * CELL - 2, y1 = (by + 2) * CELL + 2;
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x0 + 5, y0 + 8, x1 - x0, y1 - y0);
+    g.fillStyle = '#8c6c44'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    for (let x = x0; x < x1; x += 9) { g.fillStyle = Rn() < 0.5 ? '#7d5f3a' : '#99774b'; g.fillRect(x + 0.5, y0, 8, y1 - y0); } g.strokeStyle = 'rgba(40,28,16,0.55)'; g.lineWidth = 1; for (let x = x0; x <= x1; x += 9) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); }
+    for (const y of [y0, y1]) { g.strokeStyle = '#1c1a17'; g.lineWidth = 8; g.beginPath(); g.moveTo(x0 - 4, y); g.lineTo(x1 + 4, y); g.stroke(); g.strokeStyle = '#5d4326'; g.lineWidth = 4.5; g.stroke(); }
+  }
+  for (let i = 0; i < 9000; i++) { g.globalAlpha = rr(0.05, 0.16); g.fillStyle = Rn() < 0.5 ? '#3f4a24' : '#c9c07a'; const sz = rr(1.5, 4); g.fillRect(rr(0, WORLD_W), rr(0, WORLD_H), sz, sz); }
   g.globalAlpha = 1;
 }
 function paintCrater(x, y, r) {
@@ -323,6 +392,23 @@ function paintTrench(cells) {
     cells.forEach((i, k) => k ? g.lineTo(cellX(i), cellY(i)) : g.moveTo(cellX(i), cellY(i)));
     if (cells.length === 1) g.lineTo(cellX(cells[0]) + 0.1, cellY(cells[0])); g.stroke();
   }
+  // boisage : planches le long des parois
+  g.strokeStyle = '#7a5c38'; g.lineWidth = 2;
+  for (let k = 0; k < cells.length; k++) {
+    const i = cells[k], n = cells[Math.min(cells.length - 1, k + 1)], p = cells[Math.max(0, k - 1)], a = Math.atan2(cellY(n) - cellY(p), cellX(n) - cellX(p)), px = -Math.sin(a), py = Math.cos(a);
+    for (const off of [-8, 0, 8]) for (const sd of [-1, 1]) { const x = cellX(i) + Math.cos(a) * off + px * sd * 8.5, y = cellY(i) + Math.sin(a) * off + py * sd * 8.5; g.beginPath(); g.moveTo(x - px * 2.5, y - py * 2.5); g.lineTo(x + px * 2.5, y + py * 2.5); g.stroke(); }
+  }
+}
+function paintPlank(i) {
+  const g = World.gctx; if (!g) return; const x = cellX(i), y = cellY(i);
+  g.fillStyle = '#1c1a17'; g.fillRect(x - 16, y - 16, 32, 32);
+  for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#8c6c44' : '#9c7a4e'; g.fillRect(x - 14, y - 14 + k * 7.2, 28, 6.4); }
+}
+// Traces de roues et de chenilles laissées dans l'herbe
+function paintTrack(x0, y0, x1, y1, half) {
+  const g = World.gctx; if (!g) return; const d = Math.hypot(x1 - x0, y1 - y0) || 1, px = -(y1 - y0) / d * half, py = (x1 - x0) / d * half;
+  g.strokeStyle = 'rgba(52,44,30,0.16)'; g.lineWidth = 3.4; g.lineCap = 'butt';
+  for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x0 + px * sd, y0 + py * sd); g.lineTo(x1 + px * sd, y1 + py * sd); g.stroke(); }
 }
 function paintWreck(name, team, x, y, ang, scale, bright) {
   const g = World.gctx, im = Assets.get(name, team); if (!g || !im) return;

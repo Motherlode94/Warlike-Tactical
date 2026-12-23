@@ -51,12 +51,23 @@ function drawObs(ctx, o) {
   if (t === 'building') {
     const x = o.bx * CELL, y = o.by * CELL, w = o.bw * CELL, h = o.bh * CELL, dmg = o.hp / o.maxHp;
     ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(x + 5, y + 7, w, h);
+    if (o.block) {   // immeuble : toit plat en béton, acrotère, édicules et mousse
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x + 9, y + 13, w, h);
+      ctx.fillStyle = '#d9d6cc'; ctx.fillRect(x, y, w, h); ctx.fillStyle = o.roof; ctx.fillRect(x + 5, y + 5, w - 10, h - 10);
+      ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); ctx.lineWidth = 1; ctx.strokeRect(x + 5, y + 5, w - 10, h - 10);
+      const sd = k => Math.abs(Math.sin(o.seed * 91 + k * 12.7));
+      ctx.fillStyle = 'rgba(92,118,62,0.45)'; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(x + 12 + sd(k) * (w - 24), y + 12 + sd(k + 9) * (h - 24), 8 + sd(k + 3) * 12, 5 + sd(k + 5) * 8, sd(k) * 3, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = 'rgba(60,58,54,0.25)'; for (let k = 0; k < 3; k++) ctx.fillRect(x + 8 + sd(k + 20) * (w - 30), y + 8 + sd(k + 23) * (h - 26), 14 + sd(k) * 10, 3);
+      ctx.fillStyle = '#8d8f8a'; ctx.fillRect(x + w * 0.42, y + h * 0.36, w * 0.2, h * 0.3); ctx.lineWidth = 1.5; ctx.strokeRect(x + w * 0.42, y + h * 0.36, w * 0.2, h * 0.3);     // édicule d'escalier
+      ctx.fillStyle = '#b9bbb5'; for (let k = 0; k < 4; k++) { const vx = x + 12 + sd(k + 30) * (w - 30), vy = y + 10 + sd(k + 40) * (h - 26); ctx.fillRect(vx, vy, 8, 8); ctx.strokeRect(vx, vy, 8, 8); }
+    } else {
     ctx.fillStyle = '#c9c1ae'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = o.roof; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; if (w >= h) ctx.fillRect(x + 3, y + h / 2, w - 6, h / 2 - 3); else ctx.fillRect(x + w / 2, y + 3, w / 2 - 3, h - 6);
     ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
     ctx.lineWidth = 1.5; ctx.beginPath(); if (w >= h) { ctx.moveTo(x + 3, y + h / 2); ctx.lineTo(x + w - 3, y + h / 2); } else { ctx.moveTo(x + w / 2, y + 3); ctx.lineTo(x + w / 2, y + h - 3); } ctx.stroke();
     ctx.fillStyle = '#4a4138'; ctx.fillRect(x + w * (0.2 + o.seed * 0.5), y + h * 0.18, 8, 8); ctx.strokeRect(x + w * (0.2 + o.seed * 0.5), y + h * 0.18, 8, 8);
+    }
     if (dmg < 0.45) {   // toiture éventrée : un angle effondré laisse voir la charpente
       const cxn = o.seed < 0.5 ? x + 3 : x + w - 3, cyn = (o.seed * 7) % 1 < 0.5 ? y + 3 : y + h - 3, sx = cxn === x + 3 ? 1 : -1, sy = cyn === y + 3 ? 1 : -1, a = w * 0.55, b = h * 0.6;
       ctx.fillStyle = '#2a251f'; ctx.beginPath(); ctx.moveTo(cxn, cyn); ctx.lineTo(cxn + sx * a, cyn); ctx.lineTo(cxn + sx * a * 0.6, cyn + sy * b * 0.45); ctx.lineTo(cxn + sx * a * 0.25, cyn + sy * b * 0.5); ctx.lineTo(cxn, cyn + sy * b); ctx.closePath(); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke();
@@ -83,17 +94,47 @@ function drawObs(ctx, o) {
   } else if (t === 'hedge') {
     ctx.fillStyle = '#35592c'; ctx.beginPath(); ctx.arc(x - 5, y + 1, 9, 0, TAU); ctx.arc(x + 6, y - 2, 9, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#467338'; ctx.beginPath(); ctx.arc(x - 4, y - 2, 5, 0, TAU); ctx.arc(x + 6, y - 4, 4.5, 0, TAU); ctx.fill();
+  } else if (t === 'fence') {   // piquets et lisses, raccordés aux clôtures voisines
+    const i = cellIdx(x, y), nb = (dx, dy) => { const id = World.block[i + dx + dy * GW], q = id && World.obstacles[id]; return q && q.type === 'fence'; };
+    ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.beginPath(); let any = false;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (nb(dx, dy)) { ctx.moveTo(x, y); ctx.lineTo(x + dx * 12, y + dy * 12); any = true; }
+    if (!any) { ctx.moveTo(x - 10, y); ctx.lineTo(x + 10, y); } ctx.stroke(); ctx.strokeStyle = '#a07a4a'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x - 3, y - 3, 6, 6); ctx.lineWidth = 1; ctx.strokeStyle = INK; ctx.strokeRect(x - 3, y - 3, 6, 6);
+  } else if (t === 'car') {
+    ctx.save(); ctx.translate(x, y); if (!o.hz) ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(ctx, -17, -7, 38, 20, 5); ctx.fill();
+    ctx.fillStyle = o.burnt ? '#4a443c' : o.col; rr(ctx, -19, -10, 38, 20, 5); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = o.burnt ? '#2b2722' : '#2c3a48'; rr(ctx, -9, -8, 8, 16, 2); ctx.fill(); rr(ctx, 5, -8, 6, 16, 2); ctx.fill();
+    ctx.fillStyle = o.burnt ? '#3a352e' : 'rgba(255,255,255,0.22)'; ctx.fillRect(-1, -8, 6, 16);
+    if (o.burnt) { ctx.fillStyle = 'rgba(20,16,12,0.5)'; ctx.beginPath(); ctx.ellipse(6, 2, 9, 6, 0.4, 0, TAU); ctx.fill(); } else { ctx.fillStyle = '#f2d98a'; ctx.fillRect(17, -8, 2, 4); ctx.fillRect(17, 4, 2, 4); }
+    ctx.restore();
+  } else if (t === 'hay') {
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.arc(x + 3, y + 4, 11, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#d4b14c'; ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#a98432'; ctx.lineWidth = 1.2; for (const r of [7.5, 4.5, 1.8]) { ctx.beginPath(); ctx.arc(x, y, r, o.seed * 6, o.seed * 6 + 5); ctx.stroke(); }
+  } else if (t === 'barrel') {
+    for (const [dx, dy, c] of [[-5, 2, '#a23a2c'], [5, -3, '#2f5f8a']]) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.arc(x + dx + 2, y + dy + 3, 7, 0, TAU); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + dx, y + dy, 7, 0, TAU); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x + dx, y + dy, 4, 0, TAU); ctx.stroke(); ctx.fillStyle = INK; ctx.fillRect(x + dx + 1, y + dy - 3, 2, 2); }
   } else if (t === 'tree') {
     ctx.fillStyle = '#5a4127'; ctx.beginPath(); ctx.arc(x, y, 5, 0, TAU); ctx.fill(); ctx.stroke();
   }
+}
+const TREE_TONES = [['#2f5a2a', '#3f7437', '#56913f'], ['#a85a1a', '#cc7f28', '#e8a23e'], ['#a2811d', '#c7a22b', '#e2c24c'], ['#74381b', '#99501f', '#bb6b2e']];
+function drawDeco(ctx, d) {
+  const x = d.x, y = d.y; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+  if (d.type === 'pole') { ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 16, y + 22); ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.stroke(); ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#4a3320'; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, TAU); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke(); }
+  else if (d.type === 'sandbox') { ctx.fillStyle = '#7a5c38'; ctx.fillRect(x - 14, y - 12, 28, 24); ctx.strokeRect(x - 14, y - 12, 28, 24); ctx.fillStyle = '#dcc48a'; ctx.fillRect(x - 11, y - 9, 22, 18); ctx.fillStyle = '#c23b2e'; ctx.beginPath(); ctx.arc(x + 4, y + 2, 3, 0, TAU); ctx.fill(); }
+  else if (d.type === 'swing') { ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 16, y - 9); ctx.lineTo(x + 16, y - 9); ctx.stroke(); ctx.strokeStyle = '#3f6fb0'; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; for (const sx of [-8, 8]) { ctx.beginPath(); ctx.moveTo(x + sx - 3, y - 9); ctx.lineTo(x + sx - 3, y + 6); ctx.moveTo(x + sx + 3, y - 9); ctx.lineTo(x + sx + 3, y + 6); ctx.stroke(); ctx.fillStyle = '#c9a227'; ctx.fillRect(x + sx - 4, y + 5, 8, 3); } for (const sx of [-16, 16]) { ctx.fillStyle = '#2c3a48'; ctx.fillRect(x + sx - 2, y - 11, 4, 4); } }
+  else if (d.type === 'well') { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(x + 3, y + 4, 11, 0, TAU); ctx.fill(); ctx.fillStyle = '#9c9990'; ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1d2b33'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, TAU); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y); ctx.stroke(); }
 }
 function drawCanopy(ctx, o) {
   const x = o.x, y = o.y, r = o.rad || 24, s = o.seed;
   ctx.globalAlpha = 0.2; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + 7, y + 10, r, 0, TAU); ctx.fill();
   ctx.globalAlpha = 0.86; ctx.lineWidth = 1.5; ctx.strokeStyle = INK;
-  ctx.fillStyle = s < 0.5 ? '#2f5a2a' : '#366030'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = s < 0.5 ? '#3f7437' : '#48793b'; ctx.beginPath(); ctx.arc(x - r * 0.22, y - r * 0.25, r * 0.62, 0, TAU); ctx.fill();
-  ctx.fillStyle = s < 0.5 ? '#56913f' : '#5d9645'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.35, r * 0.3, 0, TAU); ctx.fill();
+  const tn = TREE_TONES[o.tone || 0];
+  ctx.fillStyle = tn[0]; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = tn[1]; ctx.beginPath(); ctx.arc(x - r * 0.22, y - r * 0.25, r * 0.62, 0, TAU); ctx.fill();
+  if (s > 0.4) { ctx.beginPath(); ctx.arc(x + r * 0.35, y + r * 0.28, r * 0.34, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = tn[2]; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.35, r * 0.3, 0, TAU); ctx.fill();
   ctx.globalAlpha = 1;
 }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -190,6 +231,7 @@ function draw() {
   // obstacles
   const obs = World.obstacles, trees = [];
   for (let i = 1; i < obs.length; i++) { const o = obs[i]; if (!o || o.type === 'struct' || !inView(o.x, o.y, 120)) continue; drawObs(ctx, o); if (o.type === 'tree') trees.push(o); }
+  for (const d of World.deco) if (inView(d.x, d.y, 40)) drawDeco(ctx, d);
   // unités par couche
   const selSet = new Set(G.sel), structs = [], inf = [], veh = [], air = [], vis = [];
   for (const u of G.units) {
@@ -223,10 +265,12 @@ function draw() {
   // traçantes
   ctx.lineCap = 'round';
   ctx.globalCompositeOperation = 'lighter';
-  for (const t of G.tracers) {   // traçante : halo large + trait vif, la tête en avant
-    const k = clamp(t.life / 0.075, 0, 1), h0 = 0.25 + (1 - k) * 0.45, x0 = t.x1 + (t.x2 - t.x1) * h0, y0 = t.y1 + (t.y2 - t.y1) * h0, x1 = t.x1 + (t.x2 - t.x1) * Math.min(1, h0 + 0.5), y1 = t.y1 + (t.y2 - t.y1) * Math.min(1, h0 + 0.5);
-    ctx.globalAlpha = 0.28; ctx.strokeStyle = t.team === 1 ? '#ff7a3a' : '#ffd060'; ctx.lineWidth = t.heavy ? 6 : 4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.globalAlpha = 0.95; ctx.strokeStyle = t.team === 1 ? '#ffd2b0' : '#fff6cf'; ctx.lineWidth = t.heavy ? 2.2 : 1.3; ctx.stroke();
+  for (const t of G.tracers) {   // la balle en vol : tête vive, traînée qui s'estompe
+    const k = t.t / t.T, len = (t.heavy ? 46 : 32) / (t.d || 1), h1 = Math.min(1, k), h0 = Math.max(0, k - len), dx = t.x2 - t.x1, dy = t.y2 - t.y1;
+    const xa = t.x1 + dx * h0, ya = t.y1 + dy * h0, xb = t.x1 + dx * h1, yb = t.y1 + dy * h1; if (!inView(xb, yb, 60)) continue;
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = t.team === 1 ? '#ff7a3a' : '#ffd060'; ctx.lineWidth = t.heavy ? 6 : 4; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = t.team === 1 ? '#ffd2b0' : '#fff6cf'; ctx.lineWidth = t.heavy ? 2.2 : 1.4; ctx.beginPath(); ctx.moveTo(xa + (xb - xa) * 0.45, ya + (yb - ya) * 0.45); ctx.lineTo(xb, yb); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(xb, yb, t.heavy ? 1.8 : 1.2, 0, TAU); ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // projectiles au sol
@@ -246,6 +290,7 @@ function draw() {
     } else { const s = f.s1 !== undefined ? f.s + (f.s1 - f.s) * k : f.s; drawSprite(ctx, f.name, 0, f.x, f.y, f.rot, s, f.a * (1 - k * k)); }
   }
   for (const o of trees) drawCanopy(ctx, o);
+  if (World.wires.length) { ctx.strokeStyle = 'rgba(20,20,18,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); for (const wv of World.wires) { if (!inView((wv[0] + wv[2]) / 2, wv[1], 120)) continue; for (const off of [-7, 7]) { ctx.moveTo(wv[0] + off, wv[1]); ctx.quadraticCurveTo((wv[0] + wv[2]) / 2 + off, wv[1] + 7, wv[2] + off, wv[3]); } } ctx.stroke(); }
   // foyers : lueur vacillante au sol
   if (G.fires.length) { ctx.globalCompositeOperation = 'lighter'; for (const f of G.fires) { if (!inView(f.x, f.y, 80)) continue; const r = f.r * (2.6 + 0.5 * Math.sin(G.time * 17 + f.x)), a = Math.min(1, f.life / 3) * 0.34, gr = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r); gr.addColorStop(0, `rgba(255,170,60,${a})`); gr.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; }
   drawParts(ctx, true, inView);

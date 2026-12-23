@@ -43,11 +43,20 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 - **Effets** — traçantes lumineuses, impacts différenciés (terre, pierre, métal), départs de coup des armes
   lourdes, explosions à éclair, onde de choc, éclats et panache de fumée, épaves en feu. Un bâtiment se
   fissure, perd un angle de toiture, fume, puis s'effondre dans un nuage de poussière en laissant des pans de mur.
+- **Balles visibles** — chaque tir est un trait lumineux qui part du canon et file jusqu'à sa cible ; l'impact
+  se produit à l'arrivée.
+- **Carte** — campagne d'arrière-saison coupée par une rivière : trois ponts de bois pour les véhicules,
+  l'infanterie passe à gué (lente et exposée). Villes distinctes avec immeubles à toit plat, maisons,
+  potagers clôturés, voitures, barils qui explosent, aire de jeux, puits, poteaux et fils ; champs clôturés
+  (les blés dissimulent l'infanterie immobile, les prés ont leurs bottes de foin), ruines, bosquets,
+  cratères et vieilles tranchées. Les véhicules laissent des traces.
+- **Pelleteuse et passerelle** — la pelleteuse creuse cinq fois plus vite qu'un sapeur ; une passerelle de
+  planches fait franchir une tranchée aux véhicules.
 - **Terrain destructible** — les obus rasent bâtiments et murets et creusent des cratères qui servent de couvert.
 - **Génie** — sacs de sable, tranchées, mines, nids de mitrailleuse, postes antichar, sol-air, radar, QG avancé.
 - **Armes combinées** — infanterie (fusilier, mitrailleur, antichar, éclaireur, mortier, sol-air portable,
   opérateur drone, infirmier, sapeur), véhicules (buggy, buggy antichar, blindé léger, VCI, char, DCA,
-  blindé sol-air, camions, ambulance), artillerie (obusier automoteur, lance-roquettes multiple), aérien
+  blindé sol-air, camions, ambulance, pelleteuse), artillerie (obusier automoteur, lance-roquettes multiple), aérien
   (drone FPV, munition rôdeuse, drone de reconnaissance, drone armé, hélicoptères), frappe aérienne.
 - **Économie** — cinq points de contrôle (A–E) financent l'armée ; on gagne en détruisant le QG adverse.
 - **IA adverse** — produit, forme des escouades, capture, fortifie, envoie des drones et des frappes.
@@ -84,7 +93,7 @@ js/main.js            boucle principale
 assets/atlas_original.png   planche d'origine
 assets/rts/*.png            sprites découpés (équipe bleue)
 assets/rts/red/*.png        variantes recolorées (équipe rouge)
-                            (ambulance, mortar, manpads, droneop, droneop_armed, mlrs, atgm_buggy, sam_apc, ucav, loiter :
+                            (ambulance, excavator, mortar, manpads, droneop, droneop_armed, mlrs, atgm_buggy, sam_apc, ucav, loiter :
                             modèles composés à partir de la planche par tools/extract_sprites.py)
 tools/extract_sprites.py    régénère assets/rts depuis la planche
 ```
