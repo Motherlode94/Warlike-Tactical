@@ -124,3 +124,5 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; } td { padding:
 #obs tr:first-child td { color: var(--mute); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; } #obs tr.t0 th { color: #6db6ff; } #obs tr.t1 th { color: #ff7a6b; }
 
 #obs-note { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; background: rgba(16,20,14,0.86); border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 5px 12px; font-size: 12.5px; color: var(--text); pointer-events: none; white-space: nowrap; }
+
+#obs .perf { margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--line); color: var(--mute); font-size: 11px; font-variant-numeric: tabular-nums; }

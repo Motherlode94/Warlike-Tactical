@@ -158,6 +158,14 @@ function drawCanopy(ctx, o, fade) {
 }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
+// Versions réduites des modèles : réduire une grande image à chaque dessin coûte cher, on le fait une fois
+const MIPS = new WeakMap();
+function mip(im, eff) {   // eff : taille à l'écran par rapport à l'image d'origine
+  const k = eff < 0.2 ? 0.25 : eff < 0.42 ? 0.5 : 1; if (k === 1) return null;
+  let m = MIPS.get(im); if (!m) { m = {}; MIPS.set(im, m); }
+  if (!m[k]) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); m[k] = c; }
+  return m[k];
+}
 function drawSprite(ctx, name, team, x, y, rot, s, alpha) {
   const im = Assets.get(name, team); if (!im || !im.width) return;
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); if (alpha !== undefined) ctx.globalAlpha = alpha;
@@ -184,7 +192,7 @@ function drawUnit(ctx, u) {
   } else if (u.kind === 'veh' || u.kind === 'air') ctx.rotate(u.ang + Math.PI / 2 + (d.rear ? Math.PI : 0));   // rear : sprite dessiné l'avant vers le bas
   else if (u.type === 'turret') { if (Math.cos(u.ang) < 0) ctx.scale(-1, 1); }
   else if (u.type === 'cover') { if (Math.cos(u.ang) > 0) ctx.scale(-1, 1); }
-  ctx.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
+  ctx.drawImage(mip(im, s * G.cam.z * R.dpr) || im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
   if (d.digger) drawArm(ctx, u, im.width * s, im.height * s);
   ctx.restore();
 }
@@ -252,6 +260,40 @@ function drawBars(ctx, u, sel) {
   if (u.aid || u.carry) drawSprite(ctx, 'medkit', 0, u.x, y - 11, 0, 0.11);
 }
 
+// ---- Calque des obstacles : murs, bâtiments, arbres ne sont plus redessinés à chaque image.
+// Ils sont peints une fois dans une grande image ; seule la zone d'un obstacle qui change (dégâts, destruction, construction) est refaite.
+const OBS = { cv: null, ctx: null, ref: null, sig: [], box: [] };
+function obsSig(o) { return !o || o.type === 'struct' ? 0 : o.type === 'building' ? 1 + Math.floor(8 * Math.max(0, o.hp) / (o.maxHp || 1)) : 1; }
+function obsBox(o) {
+  if (o.type === 'building') return [o.bx * CELL - 12, o.by * CELL - 16, (o.bx + o.bw) * CELL + 40, (o.by + o.bh) * CELL + 56];
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const i of o.cells) { const x = (i % GW) * CELL, y = Math.floor(i / GW) * CELL; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  if (x0 > x1) { x0 = x1 = o.x; y0 = y1 = o.y; } return [x0 - 44, y0 - 44, x1 + CELL + 44, y1 + CELL + 50];
+}
+function obsBake(rect) {
+  const c = OBS.ctx, obs = World.obstacles; c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  if (rect) { c.beginPath(); c.rect(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]); c.clip(); c.clearRect(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]); } else c.clearRect(0, 0, WORLD_W, WORLD_H);
+  const hit = i => { const b = OBS.box[i]; return OBS.sig[i] && b && (!rect || (b[0] < rect[2] && b[2] > rect[0] && b[1] < rect[3] && b[3] > rect[1])); };
+  for (let i = 1; i < obs.length; i++) if (hit(i) && obs[i].type === 'building') drawObs(c, obs[i]);   // bâtiments d'abord : leur façade passe sous le reste
+  for (let i = 1; i < obs.length; i++) if (hit(i) && obs[i].type !== 'building') drawObs(c, obs[i]);
+  c.restore();
+}
+function obsSync() {
+  const obs = World.obstacles;
+  if (!OBS.cv) { OBS.cv = document.createElement('canvas'); OBS.cv.width = WORLD_W; OBS.cv.height = WORLD_H; OBS.ctx = OBS.cv.getContext('2d'); }
+  if (OBS.ref !== obs) {   // nouvelle carte : tout repeindre
+    OBS.ref = obs; OBS.sig = []; OBS.box = []; for (let i = 1; i < obs.length; i++) { OBS.sig[i] = obsSig(obs[i]); if (OBS.sig[i]) OBS.box[i] = obsBox(obs[i]); } obsBake(null); return;
+  }
+  let dirty = null;
+  for (let i = 1; i < obs.length; i++) { const s = obsSig(obs[i]); if (s === (OBS.sig[i] || 0)) continue; (dirty || (dirty = [])).push(OBS.box[i] || obsBox(obs[i])); OBS.sig[i] = s; if (s) { OBS.box[i] = obsBox(obs[i]); dirty.push(OBS.box[i]); } }
+  if (!dirty) return; if (dirty.length > 60) { obsBake(null); return; }
+  for (const r of dirty) obsBake([Math.max(0, Math.floor(r[0])), Math.max(0, Math.floor(r[1])), Math.min(WORLD_W, Math.ceil(r[2])), Math.min(WORLD_H, Math.ceil(r[3]))]);
+}
+// Mesure en continu : images par seconde, coût de la simulation, et qualité des effets ajustée pour tenir la cadence
+const PERF = { q: 1, ft: 16.7, sim: 0, fps: 60, steps: 0 };
+function perfFrame(dtMs, simMs, steps) {
+  PERF.ft += (Math.min(dtMs, 200) - PERF.ft) * 0.06; PERF.fps = 1000 / PERF.ft; if (steps) PERF.sim += (simMs / steps - PERF.sim) * 0.06; PERF.steps = steps;
+  if (PERF.ft > 26) PERF.q = Math.max(0.3, PERF.q - 0.01); else if (PERF.ft < 19) PERF.q = Math.min(1, PERF.q + 0.004);
+}
 function draw() {
   const ctx = R.ctx, cam = G.cam, z = cam.z; clampCam();
   Sfx.listener = { x: cam.x, y: cam.y, r: Math.max(R.w, R.h) / z * 0.6 };
@@ -276,8 +318,8 @@ function draw() {
   }
   // obstacles
   const obs = World.obstacles, trees = [];
-  for (let i = 1; i < obs.length; i++) { const o = obs[i]; if (o && o.type === 'building' && inView(o.x, o.y, 160)) drawObs(ctx, o); }   // bâtiments d'abord : leur façade passe sous le reste
-  for (let i = 1; i < obs.length; i++) { const o = obs[i]; if (!o || o.type === 'struct' || o.type === 'building' || !inView(o.x, o.y, 120)) continue; drawObs(ctx, o); if (o.type === 'tree') trees.push(o); }
+  obsSync(); if (gx1 > gx0 && gy1 > gy0) ctx.drawImage(OBS.cv, gx0, gy0, gx1 - gx0, gy1 - gy0, gx0, gy0, gx1 - gx0, gy1 - gy0);   // une seule copie d'image au lieu de centaines de tracés
+  for (let i = 1; i < obs.length; i++) { const o = obs[i]; if (o && o.type === 'tree' && inView(o.x, o.y, 120)) trees.push(o); }
   for (const d of World.deco) if (inView(d.x, d.y, 40)) drawDeco(ctx, d);
   // unités par couche
   const selSet = new Set(G.sel), structs = [], inf = [], veh = [], air = [], vis = [];
@@ -375,7 +417,7 @@ function draw() {
       const gr = f.createRadialGradient(x, y, r * 0.55, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       f.fillStyle = gr; f.beginPath(); f.arc(x, y, r, 0, TAU); f.fill();
     }
-    ctx.imageSmoothingEnabled = true; ctx.drawImage(R.fog, 0, 0, WORLD_W, WORLD_H);
+    ctx.imageSmoothingEnabled = true; if (gx1 > gx0 && gy1 > gy0) ctx.drawImage(R.fog, gx0 * FOG_S, gy0 * FOG_S, (gx1 - gx0) * FOG_S, (gy1 - gy0) * FOG_S, gx0, gy0, gx1 - gx0, gy1 - gy0);   // seulement la partie visible
   }
   // interface dans le monde
   for (const u of vis) { if (u.def.strike || u.def.mine || u.inB) continue; drawBars(ctx, u, selSet.has(u)); }
@@ -447,7 +489,7 @@ function drawMini(dt) {
   const m = R.mctx, W = R.mini.width, H = R.mini.height, sx = W / WORLD_W, sy = H / WORLD_H;
   R.miniT -= dt;
   if (R.miniT <= 0) {
-    R.miniT = 4; const b = R.miniBg.getContext('2d'); b.drawImage(World.ground, 0, 0, W, H);
+    R.miniT = 10; const b = R.miniBg.getContext('2d'); b.drawImage(World.ground, 0, 0, W, H);
     b.fillStyle = 'rgba(40,36,30,0.9)'; const obs = World.obstacles;
     for (let i = 1; i < obs.length; i++) { const o = obs[i]; if (!o) continue; if (o.type === 'building') b.fillRect(o.bx * CELL * sx, o.by * CELL * sy, o.bw * CELL * sx, o.bh * CELL * sy); else if (o.type === 'tree') { b.fillStyle = 'rgba(35,70,32,0.9)'; b.fillRect(o.x * sx - 1.5, o.y * sy - 1.5, 3, 3); b.fillStyle = 'rgba(40,36,30,0.9)'; } }
   }
@@ -474,7 +516,8 @@ function puffTex(col) {
 function drawParts(ctx, high, inView) {
   const ps = G.parts; if (!ps.length) return;
   for (let i = 0; i < ps.length; i++) {
-    const p = ps[i]; if (p.high !== high || p.t < 0 || !inView(p.x, p.y, 60)) continue; const k = p.t / p.life;
+    const p = ps[i]; if (p.high !== high || p.t < 0 || !inView(p.x, p.y, 60)) continue; if (PERF.q < 1 && p.rot > PERF.q * TAU) continue;   // machine à la peine : on dessine moins d'effets, toujours les mêmes
+    const k = p.t / p.life;
     if (p.kind === 'puff') {
       const s = Math.max(1, p.size); ctx.globalAlpha = p.a * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85);
       if (p.add) ctx.globalCompositeOperation = 'lighter';

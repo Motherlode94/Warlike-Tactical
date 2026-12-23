@@ -166,6 +166,19 @@ visible, un bouton fait passer la vitesse de ×1 à ×8 et un tableau de bord co
 - Une escouade ne se rue pas au contact d'un ennemi qu'elle ne domine pas : elle le fixe depuis les abris, à portée de fusil.
 - Ordre de déplacement simple vers le tireur : par bonds d'abri en abri ; en s'éloignant ou sous ordre impératif : au pas de course.
 
+## Performance (WT.PERF.01)
+
+Mesuré avant de modifier quoi que ce soit : la simulation coûte environ 0,2 ms par pas pour une quarantaine d'unités et
+2,4 à 2,9 ms pour 250 à 300 unités au contact, pour un budget de 33 ms. Le temps part dans le dessin. D'où :
+
+- les obstacles (murs, bâtiments, arbres) sont peints une fois dans un calque ; seule la zone d'un obstacle qui change est refaite ;
+- le brouillard n'est copié que sur la partie visible ; la mini-carte se rafraîchit toutes les 10 s ;
+- les modèles ont des versions réduites pour les vues éloignées ;
+- la part d'effets dessinés baisse d'elle-même quand la cadence tombe sous 38 images par seconde, et remonte ensuite.
+
+Le tableau du mode IA contre IA affiche en continu les images par seconde, le coût d'un pas de simulation et la qualité des effets.
+Les fréquences distinctes par système de la feuille de route ne sont pas mises en place : au vu des mesures, elles n'apporteraient rien.
+
 ## Non-régression (WT.CERT.01)
 
 `tests/scenarios.js` rejoue quinze situations à graines fixes (huit de certification, sept de cohérence des engagements) : refus d'ordre et ordre impératif, autonomie des deux camps,

@@ -26,7 +26,9 @@ function frame(now) {
   if (k.ArrowLeft || k.KeyA) mx--; if (k.ArrowRight || k.KeyD) mx++; if (k.ArrowUp || k.KeyW) my--; if (k.ArrowDown || k.KeyS) my++;
   if (m.in && document.hasFocus() && !UI.drag && !UI.pan && !params.has('noedge')) { if (m.x < 5) mx--; else if (m.x > R.w - 5) mx++; if (m.y < 5) my--; else if (m.y > R.h - 5) my++; }
   c.x += mx * sp; c.y += my * sp;
-  if (!G.paused && !Main.testing) { Main.acc += dt * Main.speed; let n = 0; const cap = Math.max(8, Main.speed * 3); while (Main.acc >= STEP && n < cap) { simStep(STEP); Main.acc -= STEP; n++; } if (n === cap) Main.acc = 0; }
+  let n = 0, simMs = 0;
+  if (!G.paused && !Main.testing) { Main.acc += dt * Main.speed; const cap = Math.max(8, Main.speed * 3), t0 = performance.now(); while (Main.acc >= STEP && n < cap) { simStep(STEP); Main.acc -= STEP; n++; } if (n === cap) Main.acc = 0; simMs = performance.now() - t0; }
+  perfFrame(dt * 1000, simMs, n);
   draw(); drawMini(dt); updateHud(dt);
   if (G.over && !Main.ended) { Main.ended = true; setTimeout(showEnd, 1800); }
 }
