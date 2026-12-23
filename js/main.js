@@ -6,6 +6,11 @@ const Main = { last: 0, acc: 0, diff: 'normal', running: false, ended: false, sp
 const STEP = 1 / 30;
 const params = new URLSearchParams(location.search);
 
+// Téléphone : plein écran et paysage quand le navigateur l'autorise (sinon on reste comme on est)
+function goFull() {
+  if (!UI.isTouch || Math.min(window.innerWidth, window.innerHeight) > 600) return;
+  try { const el = document.documentElement, p = el.requestFullscreen && el.requestFullscreen({ navigationUI: 'hide' }); if (p && p.then) p.then(() => { try { const l = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (l && l.catch) l.catch(() => { }); } catch (e) { } }).catch(() => { }); } catch (e) { }
+}
 function startGame() {
   const demo = params.has('demo') || !!Main.demo;
   initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap') });
@@ -37,7 +42,7 @@ window.addEventListener('load', () => {
   for (const b of document.querySelectorAll('.diff button[data-diff]')) b.onclick = () => { Main.diff = b.dataset.diff; for (const o of document.querySelectorAll('.diff button[data-diff]')) o.classList.toggle('on', o === b); };
   const facNote = () => { $('fac-note').textContent = FACTIONS[Main.fac || 0].desc; }; facNote();
   for (const b of document.querySelectorAll('.diff button[data-fac]')) b.onclick = () => { Main.fac = +b.dataset.fac; for (const o of document.querySelectorAll('.diff button[data-fac]')) o.classList.toggle('on', o === b); facNote(); };
-  $('b-start').onclick = () => { Sfx.init(); Main.demo = false; startGame(); }; $('b-watch').onclick = () => { Sfx.init(); Main.demo = true; startGame(); };
+  $('b-start').onclick = () => { Sfx.init(); Main.demo = false; goFull(); startGame(); }; $('b-watch').onclick = () => { Sfx.init(); Main.demo = true; startGame(); };
   $('b-speed').onclick = () => { Main.speed = Main.speed >= 8 ? 1 : Main.speed * 2; $('b-speed').textContent = 'Vitesse ×' + Main.speed; }; $('b-again').onclick = () => startGame();
   Assets.load(p => { $('loadbar').style.width = (p * 100) + '%'; }, () => {
     $('loading').classList.add('hidden'); const b = $('b-start'); b.disabled = false; b.textContent = 'Déployer'; $('b-watch').disabled = false;

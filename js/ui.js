@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const icon = n => Assets.base + n + '.png';
 
 function myUnits() { return G.observer ? [] : G.sel.filter(u => u.team === G.view && !u.dead); }
-function setMode(m, type) { UI.stroke = null; R.trench = null; UI.mode = m; UI.placeType = type || null; UI.rot = false; R.ghost = null; R.strikeAim = null; UI.sig = ''; }
+function setMode(m, type) { if (UI.isTouch && (m === 'place' || m === 'strike')) { UI.mouse.x = R.w / 2; UI.mouse.y = R.h * 0.42; } if (m) UI.boxSel = false; UI.stroke = null; R.trench = null; UI.mode = m; UI.placeType = type || null; UI.rot = false; R.ghost = null; R.strikeAim = null; UI.sig = ''; }
 function marker(kind, x, y) { R.markers.push({ kind, x, y, t: 0 }); }
 
 function pickUnit(x, y, ownFirst) {
@@ -17,7 +17,7 @@ function pickUnit(x, y, ownFirst) {
     if (u.dead || u.def.strike || !shown(u)) continue;
     let d;
     if (u.kind === 'struct' && u.def.fw) { const hw = (u.rot ? u.def.fh : u.def.fw) * CELL / 2 + 2, hh = (u.rot ? u.def.fw : u.def.fh) * CELL / 2 + 2; if (Math.abs(x - u.x) > hw || Math.abs(y - u.y) > hh) continue; d = dist(x, y, u.x, u.y) * 0.5 + 20; }
-    else { d = dist(x, y, u.x, u.y); if (d > Math.max(u.r, 11) + 5) continue; }
+    else { d = dist(x, y, u.x, u.y); if (d > Math.max(u.r, 11) + (UI.isTouch ? 13 / Math.max(0.6, G.cam.z) : 5)) continue; }
     if (u.kind === 'air') d -= 12; if (ownFirst && u.team === G.view) d -= 8;
     if (d < bd) { bd = d; best = u; }
   }
@@ -178,8 +178,127 @@ function tryPlace(w, keep) {
 }
 function selectUnits(list, add, raw) {
   if (!raw) { const s = new Set(list); for (const u of list) if (u.sq && u.team === G.view) for (const m of u.sq.members) if (!m.dead && !m.down) s.add(m); list = [...s]; }   // un membre = toute l'escouade
+  if (list.length && UI.isTouch && document.body.classList.contains('nopanel')) { document.body.classList.remove('nopanel'); const pb = document.querySelector('#tbar [data-t=pan]'); if (pb) pb.classList.add('on'); }   // nouvelle sélection : le panneau revient
   if (add) { const s = new Set(G.sel); for (const u of list) s.add(u); G.sel = [...s]; } else G.sel = list; UI.sig = ''; }
 
+// Barre d'escouades (écran tactile) : chaque escouade, le QG, les blindés et l'aérien à portée de pouce
+function railGroups() {
+  const out = [], hq = teamHQ(G.view), mine = u => u.team === G.view && !u.dead && !u.down && !u.inTent && !u.def.strike && !u.def.mine && u.type !== 'site';
+  if (hq) out.push({ k: 'hq', n: 'QG', us: [hq], raw: true });
+  for (const q of G.squads) { if (q.team !== G.view) continue; const us = q.members.filter(m => !m.dead && !m.down); if (us.length) out.push({ k: 'q' + G.squads.indexOf(q), n: q.name.slice(0, 7), us, q }); }
+  const veh = G.units.filter(u => mine(u) && u.kind === 'veh' && !u.haul && u.type !== 'lorry'), air = G.units.filter(u => mine(u) && u.kind === 'air'), solo = G.units.filter(u => mine(u) && u.kind === 'inf' && !u.sq && !u.inV);
+  if (solo.length) out.push({ k: 'solo', n: 'Isolés', us: solo, raw: true });
+  if (veh.length) out.push({ k: 'veh', n: 'Blindés', us: veh, raw: true });
+  if (air.length) out.push({ k: 'air', n: 'Aérien', us: air, raw: true });
+  return out;
+}
+function updateRail() {
+  const el = $('rail'); if (!UI.isTouch || G.observer || !G.teams.length) { if (el.innerHTML) el.innerHTML = ''; return; }
+  const gs = UI.railG = railGroups(), sel = new Set(G.sel); let h = '';
+  for (const g of gs) {
+    let hp = 0, mx = 0, fire = false, pin = false; for (const u of g.us) { hp += u.hp; mx += u.def.hp; if (G.time - (u.fireT || -9) < 2.5 || (u.target && G.time - (u.shotT || -9) < 2.5)) fire = true; if (u.pinned) pin = true; }
+    const lost = g.q ? (g.q.members.length - g.us.length) : 0, on = g.us.every(u => sel.has(u)) && g.us.length > 0 && sel.size <= g.us.length + 2, r = mx ? hp / mx : 1;
+    h += `<button class="rc${on ? ' on' : ''}${pin ? ' pin' : fire ? ' fire' : ''}" data-r="${g.k}"><b>${g.n}</b><i>${g.k === 'hq' ? (g.us[0].queue.length ? '⚙ ' + g.us[0].queue.length : '+') : g.us.length + (lost ? '<s>−' + lost + '</s>' : '')}</i><em style="width:${Math.round(r * 100)}%;background:${r > 0.6 ? '#7dff8a' : r > 0.3 ? '#f0c23a' : '#ff6a5a'}"></em></button>`;
+  }
+  if (h !== UI.railH) { UI.railH = h; el.innerHTML = h; }
+}
+function railTap(k) {
+  const g = (UI.railG || railGroups()).find(g => g.k === k); if (!g || !g.us.length) return;
+  const same = g.us.every(u => G.sel.includes(u)) && G.sel.length === g.us.length;
+  if (same) { let x = 0, y = 0; for (const u of g.us) { x += u.x; y += u.y; } G.cam.x = x / g.us.length; G.cam.y = y / g.us.length; }   // second toucher : la caméra y va
+  else { setMode(null); selectUnits(g.us.slice(), false, true); }
+  Sfx.play('click', 0.4); UI.railH = '';
+}
+function finishRd() {   // fin d'un ordre orienté (clic droit maintenu, ou appui long au doigt)
+  const r = UI.rd; UI.rd = null; R.preview = null; if (!r) return;
+  if (r.ang === null) contextOrder(r.w); else { for (const u of myUnits()) if (G.time - (u.refT || -99) < 12 || stNow(u) === 'withdraw') { u.forceT = G.time + 25; u.st = null; if (u.sq) u.sq.holdT = 0; } groupMove(myUnits(), r.w.x, r.w.y, 'move', r.ang); }
+}
+function boxSelect(b, add, raw) {
+  const a = toWorld(b.x0, b.y0), c = toWorld(b.x1, b.y1); let list = [];
+  for (const u of G.units) if (!u.dead && !u.inTent && !u.inV && u.team === G.view && !u.def.strike && !u.def.mine && u.type !== 'site' && u.x >= a.x && u.x <= c.x && u.y >= a.y && u.y <= c.y) list.push(u);
+  if (list.some(u => u.kind !== 'struct')) list = list.filter(u => u.kind !== 'struct' && !u.down);
+  if (list.length || !add) selectUnits(list, add, raw);
+}
+// Écran tactile : un doigt déplace la carte, un toucher sélectionne ou ordonne, deux doigts zooment, un appui long oriente
+function initTouch() {
+  const cv = R.cv, T = { one: null, pinch: null };
+  const stamp = () => { UI.touchT = performance.now(); }; document.addEventListener('touchstart', stamp, { passive: true, capture: true }); document.addEventListener('touchend', stamp, { passive: true, capture: true });
+  const setTouch = () => { if (!UI.isTouch) { UI.isTouch = true; document.body.classList.add('touch'); UI.sig = ''; } };
+  if (window.matchMedia && matchMedia('(pointer: coarse)').matches) setTouch();
+  const pinchOf = e => { const a = e.touches[0], b = e.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+  const cancel = () => { const o = T.one; if (o) clearTimeout(o.timer); T.one = null; UI.rd = null; R.preview = null; R.box = null; if (UI.stroke) { UI.stroke = null; R.trench = null; } };
+  const hasMob = () => myUnits().some(u => u.kind !== 'struct' && !u.down);
+  function tap(w) {
+    if (G.over) return;
+    if (UI.mode === 'secure') { secureSel(w); setMode(null); return; }
+    if (UI.mode === 'amove') { groupMove(myUnits(), w.x, w.y, 'amove'); setMode(null); return; }
+    if (UI.mode) return;
+    const u = pickUnit(w.x, w.y, true), now = performance.now();
+    if (u && (u.team === G.view || G.observer)) {
+      if (now - UI.lastClick < 380 && UI.lastType === u.type && !G.observer) { const a = toWorld(0, 0), c = toWorld(R.w, R.h); selectUnits(G.units.filter(v => !v.dead && !v.down && v.team === G.view && v.type === u.type && v.x >= a.x && v.x <= c.x && v.y >= a.y && v.y <= c.y), false, true); }
+      else selectUnits([u]);
+    } else if (hasMob()) { contextOrder(w); if (navigator.vibrate) navigator.vibrate(8); }
+    else if (u) selectUnits([u]);
+    else { const ob = pickBuilding(w.x, w.y), g = ob ? liveGarrison(ob).filter(m => m.team === G.view) : []; selectUnits(g.length ? g.slice() : [], false, true); }
+    UI.lastClick = now; UI.lastType = u ? u.type : null;
+  }
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault(); setTouch(); Sfx.init(); if (!G.teams.length) return;
+    if (e.touches.length >= 2) { cancel(); T.pinch = pinchOf(e); return; }
+    const t = e.touches[0], w = toWorld(t.clientX, t.clientY), o = T.one = { x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, w, moved: false, kind: 'pan' };
+    if (G.over) return;
+    if (UI.mode === 'trench') { o.kind = 'stroke'; UI.stroke = { cells: [] }; strokeAdd(w); }
+    else if (UI.mode === 'place' || UI.mode === 'strike') { o.kind = 'aim'; UI.mouse.x = o.x; UI.mouse.y = o.y; }
+    else if (UI.boxSel) o.kind = 'box';
+    else if (!UI.mode && !G.observer && myUnits().length) o.timer = setTimeout(() => {
+      if (T.one !== o || o.moved) return; if (navigator.vibrate) navigator.vibrate(12);
+      if (hasMob() && !pickUnit(w.x, w.y, false) && !pickBuilding(w.x, w.y)) { o.kind = 'face'; UI.rd = { w, x0: o.x0, y0: o.y0, ang: null }; R.preview = previewSlots(myUnits(), w.x, w.y, null); }
+      else o.kind = 'ctx';
+    }, 380);
+  }, { passive: false });
+  cv.addEventListener('touchmove', e => {
+    e.preventDefault(); if (!G.teams.length) return; const c = G.cam;
+    if (T.pinch && e.touches.length >= 2) {
+      const p = pinchOf(e), q = T.pinch; c.x -= (p.x - q.x) / c.z; c.y -= (p.y - q.y) / c.z;
+      const before = toWorld(p.x, p.y); c.z = clamp(c.z * p.d / q.d, 0.45, 2.2); const after = toWorld(p.x, p.y); c.x += before.x - after.x; c.y += before.y - after.y; T.pinch = p; return;
+    }
+    const o = T.one, t = e.touches[0]; if (!o || !t) return;
+    if (!o.moved && Math.hypot(t.clientX - o.x0, t.clientY - o.y0) > 10) { o.moved = true; if (o.kind === 'pan') clearTimeout(o.timer); }
+    if (o.kind === 'pan') { if (o.moved) { c.x -= (t.clientX - o.x) / c.z; c.y -= (t.clientY - o.y) / c.z; } }
+    else if (o.kind === 'stroke') strokeAdd(toWorld(t.clientX, t.clientY));
+    else if (o.kind === 'aim') { UI.mouse.x = t.clientX; UI.mouse.y = t.clientY - 46; }   // décalé au-dessus du doigt pour rester visible
+    else if (o.kind === 'box') { if (o.moved) R.box = { x0: Math.min(o.x0, t.clientX), y0: Math.min(o.y0, t.clientY), x1: Math.max(o.x0, t.clientX), y1: Math.max(o.y0, t.clientY) }; }
+    else if (o.kind === 'face' && UI.rd) { const r = UI.rd, w2 = toWorld(t.clientX, t.clientY); r.ang = Math.hypot(t.clientX - r.x0, t.clientY - r.y0) > 22 ? Math.atan2(w2.y - r.w.y, w2.x - r.w.x) : null; R.preview = previewSlots(myUnits(), r.w.x, r.w.y, r.ang); if (R.preview) R.preview.turn = r.ang !== null; }
+    o.x = t.clientX; o.y = t.clientY;
+  }, { passive: false });
+  const end = e => {
+    e.preventDefault();
+    if (e.touches.length) { if (T.pinch) { T.pinch = null; T.one = null; } return; }   // un doigt reste après un pincement : on attend qu'il se lève
+    T.pinch = null; const o = T.one; T.one = null; if (!o) return; clearTimeout(o.timer);
+    if (o.kind === 'stroke') { if (UI.stroke) strokeEnd(false); }
+    else if (o.kind === 'box') { const b = R.box; R.box = null; if (b) { boxSelect(b, false, false); UI.boxSel = false; } }
+    else if (o.kind === 'face') finishRd();
+    else if (o.kind === 'ctx') contextOrder(o.w);
+    else if (o.kind === 'pan' && !o.moved) tap(o.w);
+  };
+  cv.addEventListener('touchend', end, { passive: false });
+  cv.addEventListener('touchcancel', e => { cancel(); T.pinch = null; }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  const mini = R.mini, mt = e => { e.preventDefault(); setTouch(); if (G.teams.length && e.touches[0]) miniGo(e.touches[0]); };
+  mini.addEventListener('touchstart', mt, { passive: false }); mini.addEventListener('touchmove', mt, { passive: false });
+  $('rail').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) railTap(b.dataset.r); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && UI.isTouch && G.teams.length && !G.over && !G.paused && !G.observer) togglePause(); });   // appel, changement d'appli : la partie attend
+  $('tbar').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b || !G.teams.length) return; const a = b.dataset.t;
+    if (a === 'box') { const v = !UI.boxSel; setMode(null); UI.boxSel = v; }
+    else if (a === 'army') { if (!G.observer) boxSelect({ x0: 0, y0: 0, x1: R.w, y1: R.h }, false, false); }
+    else if (a === 'none') { if (UI.mode || UI.boxSel) { setMode(null); UI.boxSel = false; } else selectUnits([]); }
+    else if (a === 'rot') UI.rot = !UI.rot;
+    else if (a === 'pan') b.classList.toggle('on', !document.body.classList.toggle('nopanel'));
+    else if (a === 'ok') { const w = toWorld(UI.mouse.x, UI.mouse.y); if (UI.mode === 'place') tryPlace(w, false); else if (UI.mode === 'strike') { if (!callStrike(G.view, w.x, w.y, UI.strikeKind)) say('Frappe indisponible', 'bad'); setMode(null); } }
+    else if (a === 'zin' || a === 'zout') G.cam.z = clamp(G.cam.z * (a === 'zin' ? 1.25 : 0.8), 0.45, 2.2);
+  });
+}
 function initInput() {
   const cv = R.cv;
   if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(m => { for (const k in UI.keyLabel) { const v = m.get(k); if (v) UI.keyLabel[k] = v.toUpperCase(); } labelKeys(); }).catch(() => { });
@@ -199,6 +318,7 @@ function initInput() {
     else if (e.button === 1) { UI.pan = { x: e.clientX, y: e.clientY }; e.preventDefault(); }
   });
   window.addEventListener('mousemove', e => {
+    if (performance.now() - (UI.touchT || -1e9) < 900) return;   // souris simulée par le navigateur après un toucher : on l'ignore
     const m = UI.mouse; m.x = e.clientX; m.y = e.clientY; m.in = true;
     if (UI.pan) { G.cam.x -= (e.clientX - UI.pan.x) / G.cam.z; G.cam.y -= (e.clientY - UI.pan.y) / G.cam.z; UI.pan = { x: e.clientX, y: e.clientY }; }
     if (UI.stroke) strokeAdd(toWorld(e.clientX, e.clientY));
@@ -211,14 +331,11 @@ function initInput() {
   window.addEventListener('blur', () => { UI.keys = {}; UI.mouse.in = false; });
   window.addEventListener('mouseup', e => {
     if (e.button === 1) UI.pan = null; UI.miniDrag = false;
-    if (e.button === 2 && UI.rd) { const r = UI.rd; UI.rd = null; R.preview = null; if (r.ang === null) contextOrder(r.w); else { for (const u of myUnits()) if (G.time - (u.refT || -99) < 12 || stNow(u) === 'withdraw') { u.forceT = G.time + 25; u.st = null; if (u.sq) u.sq.holdT = 0; } groupMove(myUnits(), r.w.x, r.w.y, 'move', r.ang); } return; }
+    if (e.button === 2 && UI.rd) { finishRd(); return; }
     if (e.button === 0 && UI.stroke) { strokeEnd(e.shiftKey); return; }
     const d = UI.drag; if (e.button !== 0 || !d) return; UI.drag = null; const b = R.box; R.box = null;
     if (d.moved && b) {
-      const a = toWorld(b.x0, b.y0), c = toWorld(b.x1, b.y1); let list = [];
-      for (const u of G.units) if (!u.dead && !u.inTent && !u.inV && u.team === G.view && !u.def.strike && !u.def.mine && u.type !== 'site' && u.x >= a.x && u.x <= c.x && u.y >= a.y && u.y <= c.y) list.push(u);
-      if (list.some(u => u.kind !== 'struct')) list = list.filter(u => u.kind !== 'struct' && !u.down);
-      if (list.length || !e.shiftKey) selectUnits(list, e.shiftKey, e.altKey);
+      boxSelect(b, e.shiftKey, e.altKey);
     } else {
       const w = toWorld(e.clientX, e.clientY), u = pickUnit(w.x, w.y, true), now = performance.now();
       if (u && u.team === G.view && now - UI.lastClick < 320 && UI.lastType === u.type) {
@@ -258,6 +375,7 @@ function initInput() {
     if (e.code.startsWith('Arrow')) e.preventDefault();
   });
   window.addEventListener('keyup', e => { UI.keys[e.code] = false; });
+  initTouch();
   // mini-carte
   const mini = R.mini;
   const miniPos = e => { const r = mini.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * WORLD_W, y: (e.clientY - r.top) / r.height * WORLD_H }; };
@@ -270,7 +388,7 @@ function initInput() {
   $('b-strike').onclick = () => startStrike('bomb'); $('b-cas').onclick = () => startStrike('cas');
   $('cmds').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) doAct(b.dataset.act, e.shiftKey); });
   // survol d'un bouton de formation : aperçu des places autour de l'escouade, sans rien ordonner
-  $('cmds').addEventListener('mouseover', e => { const b = e.target.closest('[data-act^="form:"]'); UI.hoverForm = b ? b.dataset.act.split(':')[1] : null; });
+  $('cmds').addEventListener('mouseover', e => { if (UI.isTouch) return; const b = e.target.closest('[data-act^="form:"]'); UI.hoverForm = b ? b.dataset.act.split(':')[1] : null; });
   $('cmds').addEventListener('mouseleave', () => { UI.hoverForm = null; });
   $('sel-info').addEventListener('click', e => { const b = e.target.closest('[data-type]'); if (b) selectUnits(G.sel.filter(u => u.type === b.dataset.type), false, true); });
   document.addEventListener('mouseover', e => {
@@ -280,6 +398,7 @@ function initInput() {
     const r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
     tip.style.left = clamp(r.left + r.width / 2 - tw / 2, 6, window.innerWidth - tw - 6) + 'px';
     tip.style.top = (r.top > th + 14 ? r.top - th - 8 : r.bottom + 8) + 'px';
+    if (UI.isTouch) { clearTimeout(UI.tipT); UI.tipT = setTimeout(() => tip.classList.add('hidden'), 2600); }   // au doigt, pas de « survol » qui se termine : la bulle s'efface seule
   });
 }
 function labelKeys() { const L = UI.keyLabel; $('k-amove').textContent = L.KeyQ; $('k-pan').textContent = L.KeyW + L.KeyA + L.KeyS + L.KeyD; UI.sig = ''; }
@@ -351,8 +470,8 @@ function rebuildPanel() {
   if (own) {
     const hq = sel.find(u => u.def.hq), eng = sel.some(u => u.def.engineer), mob = sel.some(u => u.kind !== 'struct');
     if (hq && !mob) c += trainPanel();
-    if (mob) c += `<div class="cgrp"><span class="cl">Ordres</span><button class="cmd txt${UI.mode === 'amove' ? ' on' : ''}" data-act="amove" data-tip="Attaque-déplacement|Avance vers le point et engage tout ennemi croisé. L’infanterie se met à couvert pour combattre.">Attaquer vers [${L.KeyQ}]</button><button class="cmd txt" data-act="stop" data-tip="Halte|Annule l’ordre en cours.">Halte [X]</button>` +
-      `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser [V]</button></div>`;
+    if (mob) c += `<div class="cgrp"><span class="cl">Ordres</span><button class="cmd txt${UI.mode === 'amove' ? ' on' : ''}" data-act="amove" data-tip="Attaque-déplacement|Avance vers le point et engage tout ennemi croisé. L’infanterie se met à couvert pour combattre.">Attaquer vers<kbd>${L.KeyQ}</kbd></button><button class="cmd txt" data-act="stop" data-tip="Halte|Annule l’ordre en cours.">Halte<kbd>X</kbd></button>` +
+      `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser<kbd>V</kbd></button></div>`;
     if (mob) {
       const cur = sq.length ? sq[0].formation : UI.formation, grd = sel.filter(u => u.kind === 'inf' || u.kind === 'veh').length;
       c += '<div class="cgrp"><span class="cl">Formation</span>' + Object.keys(FORMATIONS).map(f => `<button class="cmd txt sm${cur === f ? ' on' : ''}" data-act="form:${f}" data-tip="Formation : ${FORMATIONS[f]}|${{ line: 'De front : puissance de feu maximale vers l’avant.', column: 'En file : rapide sur route, vulnérable de face.', wedge: 'En pointe : bon compromis en terrain inconnu.', spread: 'Espacée : limite les pertes sous l’artillerie.' }[f]} Touche C pour changer."><i class="fi fi-${f}"></i>${FORMATIONS[f]}</button>`).join('') + '</div>';
@@ -388,7 +507,7 @@ function unitState(u) {
   if (u.def.supply) return u.returning ? 'Retour au dépôt' : 'Ravitaille (' + Math.round(u.cargo) + '/' + u.def.cargo + ')';
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
   if (u.def.hq && u.patients.length && !u.queue.length) return 'Infirmerie : ' + u.patients.length + ' blessé(s) en soins';
-  if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : 'Clic droit : point de ralliement';
+  if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : (UI.isTouch ? 'Appui long : point de ralliement' : 'Clic droit : point de ralliement');
   if (u.kind === 'veh' && !u.abandoned && (u.immob || u.engine || u.gunOut)) { const p = []; if (u.immob) p.push('immobilisé'); if (u.engine) p.push('moteur touché'); if (u.gunOut) p.push('armement hors service'); if (stNow(u) !== 'withdraw') return 'Avarie : ' + p.join(', ') + ' — à réparer'; }
   if (u.abandoned) return 'Abandonné — clic droit avec ' + crewNeed(u) + ' fantassins pour le reprendre';
   if (u.def.bridger) return u.bridgeUsed ? 'Pont posé' : 'Pont replié — à poser au bord de la rivière';
@@ -411,6 +530,8 @@ function updateObs() {
 }
 function updateHud(dt) {
   updateObs();
+  if (UI.isTouch && (UI.railT = (UI.railT || 0) - dt) <= 0) { UI.railT = 0.3; updateRail(); }
+  if (UI.isTouch) { const k = (UI.mode === 'place' ? 'p' : UI.mode === 'strike' ? 's' : '') + (UI.boxSel ? 'b' : '') + (UI.mode ? 'm' : ''); if (k !== UI.tbK) { UI.tbK = k; const tb = $('tbar'); tb.classList.toggle('aim', UI.mode === 'place' || UI.mode === 'strike'); tb.classList.toggle('plc', UI.mode === 'place'); tb.querySelector('[data-t=box]').classList.toggle('on', !!UI.boxSel); tb.querySelector('[data-t=ok]').textContent = UI.mode === 'strike' ? 'Tirer' : 'Poser'; } }
   if (!UI.rd) {   // aperçu au survol d'une formation : places autour du centre actuel, face à la direction moyenne du groupe
     const us = UI.hoverForm ? myUnits().filter(u => u.kind !== 'struct' && !u.down) : null;
     if (us && us.length) { let cx = 0, cy = 0, ax = 0, ay = 0; for (const u of us) { cx += u.x; cy += u.y; ax += Math.cos(u.ang); ay += Math.sin(u.ang); } R.preview = previewSlots(us, cx / us.length, cy / us.length, Math.atan2(ay, ax), UI.hoverForm); if (R.preview) R.preview.turn = true; }
@@ -434,10 +555,12 @@ function updateHud(dt) {
   $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + Math.round(T.pending || 0) + ' dans ' + Math.max(0, Math.ceil(T.convT || 0)) + ' s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
   $('r-pts').innerHTML = G.points.map(p => `<span class="${p.owner >= 0 ? 't' + p.owner : ''}">${p.name}</span>`).join('');
   const t = Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
-  const bc = $('b-cas'); bc.textContent = !T.hasCommand ? 'Appui (radar requis)' : T.strikeT > 0 ? 'Appui ' + Math.ceil(T.strikeT) + ' s' : 'Appui rapproché [Maj+F]'; bc.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= STRIKES.cas.cost);
-  const bs = $('b-strike'); bs.textContent = !T.hasCommand ? 'Frappe (radar requis)' : T.strikeT > 0 ? 'Frappe ' + Math.ceil(T.strikeT) + ' s' : 'Frappe aérienne [F]'; bs.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost);
+  const sm = UI.isTouch || window.innerWidth < 900;
+  const bc = $('b-cas'); bc.textContent = !T.hasCommand ? (sm ? 'Appui ✕' : 'Appui (radar requis)') : T.strikeT > 0 ? 'Appui ' + Math.ceil(T.strikeT) + ' s' : (sm ? 'Appui' : 'Appui rapproché [Maj+F]'); bc.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= STRIKES.cas.cost);
+  const bs = $('b-strike'); bs.textContent = !T.hasCommand ? (sm ? 'Frappe ✕' : 'Frappe (radar requis)') : T.strikeT > 0 ? 'Frappe ' + Math.ceil(T.strikeT) + ' s' : (sm ? 'Frappe' : 'Frappe aérienne [F]'); bs.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost);
   $('msgs').innerHTML = G.msgs.filter(m => G.time - m.t < 5).map(m => `<div class="${m.cls}">${m.text}</div>`).join('');
-  $('mode').textContent = UI.mode === 'place' ? 'Construire : ' + UNITS[UI.placeType].name + ' — clic pour placer, R pour pivoter, Échap pour annuler' : UI.mode === 'trench' ? 'Tranchée — maintenez le clic et tracez (Maj : enchaîner, Échap : annuler)' : UI.mode === 'secure' ? 'Sécuriser la zone — cliquez le centre de la zone' : UI.mode === 'amove' ? 'Attaque-déplacement — cliquez la destination' : UI.mode === 'strike' ? 'Frappe aérienne — cliquez la cible' : G.paused ? 'PAUSE' : '';
+  if (UI.isTouch) $('mode').textContent = UI.boxSel ? 'Cadre — glissez pour entourer vos unités' : UI.mode === 'place' ? 'Construire : ' + UNITS[UI.placeType].name + ' — glissez pour viser, puis Poser' : UI.mode === 'trench' ? 'Tranchée — tracez au doigt' : UI.mode === 'secure' ? 'Sécuriser la zone — touchez le centre de la zone' : UI.mode === 'amove' ? 'Attaque-déplacement — touchez la destination' : UI.mode === 'strike' ? 'Frappe — glissez pour viser, puis Tirer' : '';
+  else $('mode').textContent = UI.mode === 'place' ? 'Construire : ' + UNITS[UI.placeType].name + ' — clic pour placer, R pour pivoter, Échap pour annuler' : UI.mode === 'trench' ? 'Tranchée — maintenez le clic et tracez (Maj : enchaîner, Échap : annuler)' : UI.mode === 'secure' ? 'Sécuriser la zone — cliquez le centre de la zone' : UI.mode === 'amove' ? 'Attaque-déplacement — cliquez la destination' : UI.mode === 'strike' ? 'Frappe aérienne — cliquez la cible' : G.paused ? 'PAUSE' : '';
   // panneau
   const sig = G.sel.map(u => (u.inB ? 'B' : '') + (u.pax ? 'P' + u.pax.length : '') + u.id + (u.sq ? 'q' + u.sq.id + u.sq.formation + (u.sq.secure ? 's' : '') + u.sq.teams + u.ft : '')).join(',') + '|' + UI.mode + UI.placeType + UI.formation;
   if (sig !== UI.sig) { UI.sig = sig; rebuildPanel(); }

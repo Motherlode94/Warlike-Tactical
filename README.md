@@ -233,3 +233,14 @@ directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois e
 `python3 tools/extract_sprites.py` régénère tous les modèles à partir de `assets/atlas_original.png`.
 `python3 tools/check_sprites.py` compare ensuite chaque image à l'empreinte enregistrée dans `tools/sprites.sha1.json`
 et liste celles qui ont changé, manquent ou sont nouvelles ; `--update` enregistre l'état courant comme référence.
+
+## Téléphone et tablette
+
+Le jeu se joue au doigt, sans clavier ni souris.
+
+- **Barre d'escouades** en haut : QG, chaque escouade, isolés, blindés, aérien. Un toucher sélectionne, un second amène la caméra. La pastille passe au rouge sous le feu, au jaune quand l'escouade est clouée.
+- **Toucher** : sélectionner une unité ; avec une sélection, toucher le sol, un ennemi ou un bâtiment donne l'ordre.
+- **Glisser** déplace la carte, **pincer** zoome, **appui long puis glisser** oriente la formation, **double toucher** prend tout le type à l'écran.
+- **Cadre** pour entourer des unités, **✕** pour désélectionner ou annuler.
+- Construction et frappes : glisser pour viser, puis **Poser** ou **Tirer**.
+- Sur téléphone, le panneau devient une bande d'ordres à faire défiler ; la partie se met en pause quand on quitte l'application.

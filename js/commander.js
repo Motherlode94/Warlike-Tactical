@@ -34,7 +34,7 @@ function initGame(opts) {
     }
     makeSquad(t, first);
   }
-  G.cam = { x: World.hq[sw ? 1 : 0].cx * CELL + G.teams[0].dir * 260, y: World.hq[0].cy * CELL, z: 1 };
+  G.cam = { x: World.hq[sw ? 1 : 0].cx * CELL + G.teams[0].dir * 260, y: World.hq[0].cy * CELL, z: (typeof window !== 'undefined' && (window.innerHeight < 520 || window.innerWidth < 720)) ? 0.72 : 1 };
   rebuildHash(); updateVision();
 }
 
