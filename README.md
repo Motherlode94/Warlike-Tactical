@@ -1,1 +1,1 @@
-# warlike-tactical
+# Warlike-tactical
