@@ -236,12 +236,32 @@ WT.scenarios = [
       const h0 = tk.hp; damage(tk, 200, src, false); r[nom] = Math.round(h0 - tk.hp); r['z' + nom] = tk.lastZone; Math.random = real; tk.dead = true; src.dead = true; WT.run(0.1);
     }
     // avarie imposée : chenille coupée par un coup de flanc
-    const tk = WT.spawn('tank', 0, bx, by, true); tk.ang = 0; const src = WT.spawn('tank', 1, bx, by + 200, true); src.cd = src.cd.map(() => 9999); Math.random = () => 0.1; damage(tk, 200, src, false); Math.random = mulberry32(501);
+    const tk = WT.spawn('tank', 0, bx, by, true); tk.ang = 0; const src = WT.spawn('tank', 1, bx, by + 200, true); src.cd = src.cd.map(() => 9999); Math.random = (() => { let n = 0; return () => (n++ === 0 ? 0.9 : 0.1); })(); damage(tk, 200, src, false); Math.random = mulberry32(501);   // caisse touchée (pas la tourelle), puis avarie
     r.immob = tk.immob === true; src.dead = true; orderMove(tk, bx - 300, by, 'move'); WT.run(6); r.bouge = Math.round(dist(tk.x, tk.y, bx, by));
     const at = WT.spawn('repair_truck', 0, bx - 60, by + 50); let tRep = -1; for (let i = 0; i < 30 * 20 && tRep < 0; i++) { simStep(1 / 30); if (!tk.immob) tRep = i / 30; }
     orderMove(tk, bx - 300, by, 'move'); WT.run(8); r.repart = Math.round(dist(tk.x, tk.y, bx, by));
     return { ok: r.zavant === 'front' && r.zflanc === 'side' && r.zarriere === 'rear' && r.avant < r.flanc && r.flanc < r.arriere && r.immob && r.bouge < 12 && tRep > 0 && r.repart > 120,
       detail: `même coup de 200 : ${r.avant} de face, ${r.flanc} de flanc, ${r.arriere} par l’arrière ; chenille coupée : le char bouge de ${r.bouge} px en 6 s ; camion atelier : réparé en ${tRep.toFixed(1)} s, puis le char parcourt ${r.repart} px` };
+  } },
+  { id: 'zones_trajectoire_tourelle', titre: 'Trajectoire réelle, tourelle à part, véhicules non blindés', seed: 502, run() {
+    const hq = teamHQ(0), bx = hq.x + 400, by = hq.y + 260, real = Math.random, r = {};
+    const tk = WT.spawn('tank', 0, bx, by, true); tk.ang = 0; tk.tur = Math.PI; const src = WT.spawn('tank', 1, bx + 200, by, true); src.cd = src.cd.map(() => 9999);
+    Math.random = () => 0.99; let h = tk.hp; damage(tk, 200, src, false, { x: bx - 200, y: by }); r.traj = tk.lastZone + ' ' + Math.round(h - tk.hp);   // tireur devant, mais le coup arrive par derrière
+    Math.random = (() => { let n = 0; return () => (n++ === 0 ? 0.2 : 0.99); })(); h = tk.hp; damage(tk, 200, src, false, { x: bx - 200, y: by }); r.tour = tk.lastZone + ' ' + Math.round(h - tk.hp);   // tourelle retournée vers l'arrière : elle présente sa face
+    h = tk.hp; Math.random = () => 0.99; damage(tk, 200, src, true, 'top'); r.top = tk.lastZone + ' ' + Math.round(h - tk.hp); damage(tk, 100, src, true, 'mine'); r.mine = tk.lastZone;
+    const tr = WT.spawn('supply_truck', 0, bx, by + 120, true); tr.ang = 0; tr.wdT = 1e9; h = tr.hp; Math.random = () => 0.1; damage(tr, 60, src, false, { x: bx, y: by + 320 }); r.camion = tr.lastZone + ' ' + Math.round(h - tr.hp) + (tr.immob ? ' immobilisé' : ' roule');
+    Math.random = real;
+    return { ok: r.traj === 'rear 290' && r.tour === 'tfront 130' && r.top === 'top 240' && r.mine === 'belly' && r.camion === 'side 60 immobilisé',
+      detail: `tireur devant, obus arrivé par derrière : ${r.traj} ; tourelle tournée vers le coup : ${r.tour} ; obus d’artillerie : ${r.top} ; mine : ${r.mine} ; camion touché de flanc : ${r.camion}` };
+  } },
+  { id: 'antichar_cherche_le_flanc', titre: 'Face à un char, l’antichar gagne le flanc avant de tirer', seed: 503, run() {
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const tk = WT.spawn('tank', 1, L.x + 250, L.y, true); tk.ang = Math.PI; tk.cd = tk.cd.map(() => 9999); tk.hp = tk.maxHp = 9e5; tk.wdT = 1e9; tk.manualT = 1e9; tk.autoT = 1e9;
+    const at = WT.spawn('antiarmor', 0, L.x, L.y, true), zones = []; const z0 = hitZone(tk, at, null, true);
+    const d0 = damage; let tirs = 0; const stop = WT.spy((u, w) => { if (u === at && w.proj) tirs++; });
+    for (let i = 0; i < 30 * 26; i++) { simStep(1 / 30); tk.ang = Math.PI; tk.path = null; tk.want = null; tk.order = null; }
+    stop(); const z1 = hitZone(tk, at, null, true), fl = G.teams[0].flanks || 0;
+    return { ok: z0 === 'front' && z1 !== 'front' && fl >= 1 && tirs >= 1, detail: `au départ, l’antichar est ${HIT_ZONE[z0].nom} du char ; après 26 s il est ${HIT_ZONE[z1].nom}, ${fl} manœuvre(s) de flanc, ${tirs} roquette(s) tirée(s), dernier coup reçu par le char : ${tk.lastZone ? HIT_ZONE[tk.lastZone].nom : 'aucun'}` };
   } },
   // ---- WT.UI.01 : lisibilité tactique
   { id: 'apercu_et_orientation', titre: 'L’aperçu ne donne aucun ordre ; l’orientation choisie est respectée', seed: 401, run() {

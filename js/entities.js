@@ -220,7 +220,7 @@ function updateProjs(dt) {
   for (const p of G.projs) {
     if (p.T) {   // trajectoire en cloche : obus d'artillerie, grenade, bombe
       p.t += dt; const f = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * f; p.y = p.sy + (p.ty - p.sy) * f; p.h = Math.sin(f * Math.PI);
-      if (f >= 1) { p.done = true; explode(p.tx, p.ty, p.dmg, p.ap, p.splash, p.team, p.owner, null, false); }
+      if (f >= 1) { p.done = true; explode(p.tx, p.ty, p.dmg, p.ap, p.splash, p.team, p.owner, null, false, 'top'); }
       continue;
     }
     if (p.homing && p.target && !p.target.dead) { p.tx = p.target.x; p.ty = p.target.y; }
@@ -228,13 +228,13 @@ function updateProjs(dt) {
     if (p.kind !== 'shell') { p.trail -= dt; if (p.trail <= 0) { p.trail = 0.035; addFx('smoke_small', p.x, p.y, { life: 0.45, s: 0.1, s1: 0.2, a: 0.6, rot: rand(0, TAU) }); } }
     if (L <= step) {
       p.done = true; const t = p.target;
-      if (t && !t.dead && dist(t.x, t.y, p.tx, p.ty) <= t.r + 10 && (t.kind !== 'inf' || Math.random() < 0.5)) damage(t, p.dmg * armorMult(p.ap, t.def.armor), p.owner, true);
+      if (t && !t.dead && dist(t.x, t.y, p.tx, p.ty) <= t.r + 10 && (t.kind !== 'inf' || Math.random() < 0.5)) damage(t, p.dmg * armorMult(p.ap, t.def.armor), p.owner, true, { x: p.x, y: p.y });   // le côté touché est celui par où le projectile arrive
       explode(p.tx, p.ty, p.dmg * 0.55, p.ap, p.splash, p.team, p.owner, t, p.air);
     } else { p.x += dx / L * step; p.y += dy / L * step; }
   }
   if (G.projs.some(p => p.done)) G.projs = G.projs.filter(p => !p.done);
 }
-function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
+function explode(x, y, dmg, ap, splash, team, owner, skip, air, from) {
   if (splash > 0) {
     forNear(x, y, splash + 40, e => {
       if (e.dead || e === skip || (e.kind === 'air') !== !!air) return;
@@ -244,7 +244,7 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
       else if (e.order && e.order.type === 'escort') { const v = e.order.v; if (v && !v.dead && v.def.armor >= 1 && dist(e.x, e.y, v.x, v.y) < v.r + 50 && segPt(x, y, e.x, e.y, v.x, v.y) < Math.min(v.r, 30) * 0.85) f *= 0.4; }   // la caisse arrête le souffle et les éclats
       if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (z > 0.3) f *= (1 - z * 0.85); else if (e.prone) f *= 0.7; e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }
       if (e.team === team) f *= 0.5;
-      damage(e, dmg * f * armorMult(Math.max(0, ap - 1), e.def.armor), owner, true);
+      damage(e, dmg * f * armorMult(Math.max(0, ap - 1), e.def.armor), owner, true, from || { x, y });   // le souffle frappe le côté tourné vers l'explosion
     });
     if (!air) {   // terrain destructible
       const rr = splash * 0.6 + 10, seen = new Set();
@@ -275,15 +275,23 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
 // ---- Dégâts localisés des véhicules (WT.VEH.01)
 // Le côté touché compte : l'avant encaisse, l'arrière est fragile, le dessus aussi. Un coup sérieux peut casser un organe :
 // chenille ou roue (immobilisé), moteur (demi-vitesse), armement principal (muet). Un sapeur ou un camion atelier les remet en état.
-const HIT_ZONE = { front: { k: 0.75, nom: 'avant' }, side: { k: 1, nom: 'flanc' }, rear: { k: 1.45, nom: 'arrière' }, top: { k: 1.2, nom: 'dessus' } };
-function hitZone(t, src) {
-  if (!src) return 'side'; if (src.kind === 'air' || (src.def.weapons || []).some(n => WEAPONS[n].indirect)) return 'top';
-  const rel = Math.abs(angDiff(Math.atan2(src.y - t.y, src.x - t.x), t.ang)); return rel < 0.95 ? 'front' : rel > 2.2 ? 'rear' : 'side';
+const HIT_ZONE = { front: { k: 0.75, nom: 'avant' }, side: { k: 1, nom: 'flanc' }, rear: { k: 1.45, nom: 'arrière' }, top: { k: 1.2, nom: 'dessus' }, belly: { k: 1.3, nom: 'dessous' },
+  tfront: { k: 0.65, nom: 'tourelle, de face' }, tside: { k: 0.95, nom: 'tourelle, de flanc' }, trear: { k: 1.3, nom: 'tourelle, par l’arrière' } };
+// from : le point d'où arrive réellement le coup (position du projectile juste avant l'impact, ou du tireur pour une balle), ou 'top' / 'mine'
+function hitZone(t, src, from, noTurret) {
+  if (from === 'top') return 'top'; if (from === 'mine') return 'belly';
+  if (src && src.kind === 'air') return 'top';
+  const p = from || src; if (!p) return 'side';
+  const dir = Math.atan2(p.y - t.y, p.x - t.x), zone = a => { const rel = Math.abs(angDiff(dir, a)); return rel < 0.95 ? 'front' : rel > 2.2 ? 'rear' : 'side'; };
+  if (!noTurret && t.def.turret && Math.random() < 0.35) return 't' + zone(t.tur === undefined ? t.ang : t.tur);   // un bon tiers des coups prend la tourelle, qui a son propre blindage et sa propre orientation
+  return zone(t.ang);
 }
 function sysHit(t, zone, amt) {
   if (amt < t.maxHp * 0.07 || t.def.convoy) return; const r = Math.random(), T = G.teams[t.team];
   let what = null;
-  if (zone === 'side') { if (r < 0.28) what = 'immob'; else if (r < 0.36) what = 'engine'; }
+  if (zone === 'belly') { if (r < 0.6) what = 'immob'; else if (r < 0.75) what = 'engine'; }
+  else if (zone[0] === 't' && zone !== 'top') { if (r < (zone === 'tfront' ? 0.2 : 0.3) && t.def.weapons.length) what = 'gunOut'; }
+  else if (zone === 'side') { if (r < 0.28) what = 'immob'; else if (r < 0.36) what = 'engine'; }
   else if (zone === 'rear') { if (r < 0.34) what = 'engine'; else if (r < 0.46) what = 'immob'; }
   else if (zone === 'front') { if (r < 0.13 && t.def.weapons.length) what = 'gunOut'; else if (r < 0.2) what = 'immob'; }
   else { if (r < 0.16) what = 'engine'; else if (r < 0.26 && t.def.weapons.length) what = 'gunOut'; }
@@ -296,9 +304,10 @@ function sysRepair(t, dt) {   // appelé par ceux qui réparent : six secondes d
   const what = t.immob ? 'immob' : t.gunOut ? 'gunOut' : 'engine'; t[what] = false;
   if (t.team === G.view && !G.observer) say(t.def.name + ' : ' + { immob: 'train de roulement réparé', engine: 'moteur réparé', gunOut: 'armement remis en service' }[what], 'good');
 }
-function damage(t, amt, src, explosive) {
+function damage(t, amt, src, explosive, from) {
   if (t.dead || amt <= 0 || t.inTent || t.inV) return;
-  if (t.kind === 'veh' && t.def.armor >= 1 && !t.abandoned) { const z = hitZone(t, src); amt *= HIT_ZONE[z].k; t.lastZone = z; sysHit(t, z, amt); }
+  if (t.kind === 'veh' && !t.abandoned) { const z = hitZone(t, src, from); if (t.def.armor >= 1) amt *= HIT_ZONE[z].k;   // sans blindage, pas de côté plus solide qu'un autre, mais des organes à casser
+    t.lastZone = z; sysHit(t, z, amt); }
   if (t.down) { if (explosive && amt > 75) killUnit(t); return; }   // un blessé à terre n'est achevé que par une explosion toute proche
   t.hp -= amt; t.lastHitT = G.time;
   if (t.kind === 'veh' && !t.abandoned && !t.bailRoll && t.hp > 0 && t.hp < t.maxHp * 0.3) { t.bailRoll = true; if (Math.random() < 0.55) abandonVehicle(t); }   // trop touché : l'équipage évacue
@@ -344,7 +353,7 @@ function addFx(name, x, y, o) { if (G.fx.length > 500) return; G.fx.push(Object.
 function updateFx(dt) {
   updateParts(dt);
   for (const f of G.fx) { if (f.delay > 0) f.delay -= dt; else f.t += dt; }
-  for (const t of G.tracers) { t.t += dt; if (t.t >= t.T) { if (t.hit) { const h = t.hit; t.hit = null; if (!h.t.dead) damage(h.t, h.dmg, h.src, false); } if (t.fx) { hitFx(t.fx, t.x2, t.y2, t.a); t.fx = null; } } }
+  for (const t of G.tracers) { t.t += dt; if (t.t >= t.T) { if (t.hit) { const h = t.hit; t.hit = null; if (!h.t.dead) damage(h.t, h.dmg, h.src, false, { x: t.x1, y: t.y1 }); } if (t.fx) { hitFx(t.fx, t.x2, t.y2, t.a); t.fx = null; } } }
   let k = 0; for (let i = 0; i < G.fx.length; i++) if (G.fx[i].t < G.fx[i].life) G.fx[k++] = G.fx[i]; G.fx.length = k;
   k = 0; for (let i = 0; i < G.tracers.length; i++) if (G.tracers[i].t < G.tracers[i].T) G.tracers[k++] = G.tracers[i]; G.tracers.length = k;
 }
@@ -424,6 +433,16 @@ function coverThink(u) {
   const o = u.order, free = !o || (o.type === 'amove' && u.engaged);
   if (!free) return;
   const underFire = G.time - u.lastHitT < 2 || G.time - u.fireT < 2;
+  if (u.def.at && !underFire && G.time > (u.flankT || 0)) {   // face à un blindé, un antichar ne tire pas dans la plaque avant s'il peut gagner le flanc
+    const t = u.target;
+    if (t && !t.dead && t.kind === 'veh' && t.def.armor >= 2 && !t.abandoned && hitZone(t, u, null, true) === 'front') {
+      u.flankT = G.time + 9; const dd = dist(u.x, u.y, t.x, t.y), R = clamp(dd, 130, rangeVs(u, t) * 0.82), side = angDiff(t.ang, Math.atan2(u.y - t.y, u.x - t.x)) >= 0 ? 1 : -1;
+      for (const off of [1.7, 1.3]) { const a = t.ang + side * off, px = t.x + Math.cos(a) * R, py = t.y + Math.sin(a) * R, ci = cellIdx(px, py);
+        if (ci < 0 || World.block[ci] || World.trench[ci] === 2 || dist(px, py, u.x, u.y) > 330) continue;
+        if (seekCover(u, px, py, 80, t)) { G.teams[u.team].flanks = (G.teams[u.team].flanks || 0) + 1; return; }
+        if (stEnter(u, 'cover', 4)) { releaseCover(u); u.want = { x: px, y: py }; u.path = null; u.coverGo = true; u.coverT = G.time + 4; G.teams[u.team].flanks = (G.teams[u.team].flanks || 0) + 1; return; } }
+    }
+  }
   if (u.inCover < 0.3 && (u.target || underFire)) { u.coverT = G.time + 3.5; seekCover(u, u.x, u.y, 105, th); return; }
   if (!o && !u.secure && !u.aid && !u.carry && !u.def.medic && G.time > u.manualT && G.time > (u.autoT || 0)) autoThink(u, th);
 }
@@ -924,7 +943,7 @@ function updateStruct(u, dt) {
   if (d.mine) {
     u.roleT -= dt; if (u.roleT > 0) return; u.roleT = 0.12; let hit = null;
     forNear(u.x, u.y, 40, e => { if (!hit && e.team !== u.team && !e.dead && e.kind === 'veh' && dist(u.x, u.y, e.x, e.y) < e.r + 4) hit = e; });
-    if (hit) { const m = d.mine; damage(hit, m.dmg * armorMult(m.ap, hit.def.armor), u, true); explode(u.x, u.y, m.dmg * 0.4, m.ap, m.splash, u.team, u, hit, false); killUnit(u); }
+    if (hit) { const m = d.mine; damage(hit, m.dmg * armorMult(m.ap, hit.def.armor), u, true, 'mine'); explode(u.x, u.y, m.dmg * 0.4, m.ap, m.splash, u.team, u, hit, false); killUnit(u); }
     return;
   }
   if (d.tent) {
