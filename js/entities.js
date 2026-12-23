@@ -147,7 +147,7 @@ function combat(u, dt) {
     fireWeapon(u, i, w, t, d, a, cover, hx, hy);
   }
   // grenades : on déloge l'ennemi retranché
-  if (u.grenades > 0 && !u.inV && t.kind === 'inf' && d > 55 && d < 175 && G.time > u.grenT && !u.moving && (t.inCover > 0.3 || Math.random() < 0.15)) {
+  if (u.grenades > 0 && !u.inV && t.kind === 'inf' && d > 55 && d < 175 && G.time > u.grenT && !u.moving && (t.inCover > 0.3 || Math.random() < 0.15) && !(losDone ? blocked : ray(u.x, u.y, t.x, t.y, u.obsId, t.obsId).blocked)) {
     u.grenades--; u.grenT = G.time + rand(7, 11);
     const tx = t.x + rand(-14, 14), ty = t.y + rand(-14, 14);
     G.projs.push({ kind: 'grenade', x: u.x, y: u.y, sx: u.x, sy: u.y, tx, ty, team: u.team, owner: u, dmg: 120, ap: 0, splash: 48, t: 0, T: 0.55 + d / 260 });
@@ -181,13 +181,14 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   const hit = Math.random() < ch; let ex = t.x, ey = t.y;
   if (t.kind === 'inf') { t.sup = Math.min(1, t.sup + w.sup * (hit ? 1.3 : 1)); t.fireT = G.time; if (!t.hitFrom || t.hitFrom.dead || G.time - t.lastHitT > 3) { t.hitFrom = u; } }
   let ifx = null;   // effet d'impact, déclenché quand la balle arrive
-  if (hit) { damage(t, w.dmg * armorMult(w.ap, t.def.armor), u, false); if (t.kind === 'inf') { if (Math.random() < 0.5) ifx = 'flesh'; } else if (t.kind !== 'air' || Math.random() < 0.5) { ifx = 'metal'; ex += rand(-6, 6); ey += rand(-6, 6); } }
+  const hitDmg = hit ? w.dmg * armorMult(w.ap, t.def.armor) : 0;   // appliqués quand la balle arrive, pas au départ du coup
+  if (hit) { if (t.kind === 'inf') { if (Math.random() < 0.5) ifx = 'flesh'; } else if (t.kind !== 'air' || Math.random() < 0.5) { ifx = 'metal'; ex += rand(-6, 6); ey += rand(-6, 6); } }
   else if (cover > 0.3 && hx && Math.random() < cover) { ex = hx; ey = hy; ifx = 'stone'; }
   else { const o = rand(0, TAU), m = rand(8, 24), k = rand(1.0, 1.22); ex = u.x + (t.x + Math.cos(o) * m - u.x) * k; ey = u.y + (t.y + Math.sin(o) * m - u.y) * k; if (t.kind !== 'air' && Math.random() < 0.6) ifx = 'dirt'; }
   // la balle : un trait lumineux qui part de la bouche du canon et file jusqu'au point d'impact
   const bd = Math.hypot(ex - mx, ey - my);
-  if (G.tracers.length < 500) G.tracers.push({ x1: mx, y1: my, x2: ex, y2: ey, d: bd, t: 0, T: Math.max(0.05, bd / (w.heavy ? 1500 : 1250)), heavy: !!w.heavy, team: u.team, fx: ifx, a });
-  else if (ifx) hitFx(ifx, ex, ey, a);
+  if (G.tracers.length < 500) G.tracers.push({ x1: mx, y1: my, x2: ex, y2: ey, d: bd, t: 0, T: Math.max(0.05, bd / (w.heavy ? 1500 : 1250)), heavy: !!w.heavy, team: u.team, fx: ifx, a, hit: hit ? { t, dmg: hitDmg, src: u } : null });
+  else { if (hit) damage(t, hitDmg, u, false); if (ifx) hitFx(ifx, ex, ey, a); }
   if (Math.random() < (w.heavy ? 0.9 : 0.5)) addFx('muzzle', mx, my, { rot: a, life: 0.06, s: w.heavy ? 0.3 : 0.2 });
 }
 function spawnProj(w, u, t, mx, my, d) {
@@ -259,7 +260,7 @@ function damage(t, amt, src, explosive) {
   if (t.down) { if (explosive && amt > 30) killUnit(t); return; }
   t.hp -= amt; t.lastHitT = G.time;
   if (t.kind === 'veh' && !t.abandoned && !t.bailRoll && t.hp > 0 && t.hp < t.maxHp * 0.3) { t.bailRoll = true; if (Math.random() < 0.55) abandonVehicle(t); }   // trop touché : l'équipage évacue
-  if (src && !src.dead && src.team !== t.team) { t.hitFrom = src; }
+  if (src && !src.dead && src.team !== t.team) { t.hitFrom = src; if (!explosive && src.kind !== 'air' && src.seenAt[t.team] < G.time + 1.2) { src.seenAt[t.team] = G.time + 1.2; src.everSeen[t.team] = true; } }   // on sait d'où vient le coup : on peut riposter
   if (t.def.hq) G.teams[t.team].hqHitT = G.time;
   G.teams[t.team].hitT = G.time; G.teams[t.team].hitAt = t;
   if (t.hp <= 0) {
@@ -300,7 +301,7 @@ function addFx(name, x, y, o) { if (G.fx.length > 500) return; G.fx.push(Object.
 function updateFx(dt) {
   updateParts(dt);
   for (const f of G.fx) { if (f.delay > 0) f.delay -= dt; else f.t += dt; }
-  for (const t of G.tracers) { t.t += dt; if (t.t >= t.T && t.fx) { hitFx(t.fx, t.x2, t.y2, t.a); t.fx = null; } }
+  for (const t of G.tracers) { t.t += dt; if (t.t >= t.T) { if (t.hit) { const h = t.hit; t.hit = null; if (!h.t.dead) damage(h.t, h.dmg, h.src, false); } if (t.fx) { hitFx(t.fx, t.x2, t.y2, t.a); t.fx = null; } } }
   let k = 0; for (let i = 0; i < G.fx.length; i++) if (G.fx[i].t < G.fx[i].life) G.fx[k++] = G.fx[i]; G.fx.length = k;
   k = 0; for (let i = 0; i < G.tracers.length; i++) if (G.tracers[i].t < G.tracers[i].T) G.tracers[k++] = G.tracers[i]; G.tracers.length = k;
 }
@@ -420,6 +421,9 @@ function nerveThink(u) {
     if (G.time > u.pinned.until && u.sup < 0.35 && G.time - u.fireT > 2.2 && !u.coverGo) { u.pinned = null; releaseCover(u); u.want = { x: o.x, y: o.y }; u.path = null; }
     return;
   }
+  if (o && o.type === 'amove' && u.def.ammo && u.ammo <= 0 && u.target && G.time > (u.forceT || 0)) {
+    const th = u.target; u.order = null; u.path = null; u.want = null; u.coverT = G.time + 4; seekCover(u, u.x, u.y, 100, th);
+    const T = G.teams[u.team]; if (u.team === G.view && G.time > (T.drySayT || 0)) { T.drySayT = G.time + 8; say(u.def.name + ' à court de munitions : il s’abrite au lieu d’avancer', 'bad'); } return; }
   if (!o || (o.type !== 'move' && o.type !== 'amove') || G.time < (u.forceT || 0) || u.aid || u.carry || u.coverGo || u.busy || (o.type === 'amove' && u.engaged)) return;
   if (G.time - u.fireT > 1.2) return;   // personne ne lui tire dessus
   const th = threatPoint(u), adv = Math.cos(Math.atan2(th.y - u.y, th.x - u.x) - Math.atan2(o.y - u.y, o.x - u.x)) > 0.25;
@@ -845,7 +849,9 @@ function updateVision() {
       if (e.def.hidden) { if (!(det || (eng && d < 100) || d < 26)) return; }
       else if (e.kind === 'inf' && !air && !det) { const ci = cellIdx(e.x, e.y); if (ci >= 0 && World.conceal[ci] && !e.moving && G.time - (e.shotT || -9) > 2) r *= 0.6;   // tapi dans les blés
         if (e.def.stealth && !e.moving) r *= 0.55; else if (e.prone || (e.inCover > 0.5 && !e.moving && G.time - (e.shotT || -9) > 2)) r *= 0.8; }
-      if (d <= r + Math.min(e.r, 40)) { if (e.seenAt[team] < G.time) e.seenAt[team] = G.time; e.everSeen[team] = true; }   // sans écourter une révélation en cours (départ de roquette)
+      if (d <= r + Math.min(e.r, 40)) {
+        if (!air && !det && e.kind !== 'air' && d > 70 && ray(u.x, u.y, e.x, e.y, u.obsId, e.obsId).blocked) return;   // même règle que pour le tir : ce qu'on ne peut pas viser, on ne le voit pas
+        if (e.seenAt[team] < G.time) e.seenAt[team] = G.time; e.everSeen[team] = true; }   // sans écourter une révélation en cours (départ de roquette)
     });
   }
 }

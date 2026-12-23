@@ -146,9 +146,24 @@ Vue isométrique, animations de marche, tourelles indépendantes,
 routes de ravitaillement coupables, campagne, multijoueur,
 commandes tactiles.
 
+## Mode observateur
+
+« Observer : IA contre IA » à l'écran d'accueil (ou `?demo`) : les deux camps sont joués par l'IA, toute la carte est
+visible, un bouton fait passer la vitesse de ×1 à ×8 et un tableau de bord compare les deux camps en direct
+(ravitaillement, points, effectifs, blessés, soldats sans ordre, cloués, refus, à sec, abandons, captures, frappes, coût perdu).
+
+## Cohérence des engagements (WT.COMBAT.01)
+
+- On ne voit pas à travers un bâtiment : même règle que pour le tir.
+- Les dégâts sont appliqués à l'arrivée de la balle, pas au départ du coup.
+- Lance-roquettes et missiles épaulés ne se tirent qu'à l'arrêt ; pas de grenade à travers un mur.
+- Un abri d'où l'on ne voit plus sa cible, ou hors de portée, n'est pas retenu pour combattre.
+- Celui qui vous touche se dévoile une seconde : on peut riposter.
+- Un soldat à sec s'abrite au lieu de poursuivre l'assaut ; l'IA ne relance pas une escouade qui vient de refuser.
+
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue huit situations à graines fixes : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue douze situations à graines fixes (huit de certification, quatre de cohérence des engagements) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 

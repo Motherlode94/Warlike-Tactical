@@ -116,3 +116,9 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; } td { padding:
 .mu img { width: 100%; height: 26px; object-fit: contain; }
 .mu b, .mu u, .mu em { position: absolute; left: 0; height: 2.5px; display: block; } .mu b { bottom: 6px; } .mu u { bottom: 3px; background: #ff8b3d; } .mu em { bottom: 0; background: #f2d98a; }
 .mu.c2 { border-color: #3fae55; box-shadow: inset 0 0 0 1px #3fae55; } .mu.c1 { border-color: #c9a53a; } .mu.c0 { border-color: #d9483a; box-shadow: inset 0 0 0 1px #d9483a; } .mu.dn { opacity: 0.45; border-color: #fff; }
+
+/* Mode observateur */
+.big.alt { background: transparent; color: var(--text); border: 1px solid var(--line); height: 38px; font-size: 14px; margin-bottom: 8px; } .big.alt:hover { border-color: var(--accent); color: var(--accent); filter: none; } .big.alt:disabled { background: transparent; }
+#obs { position: absolute; left: 10px; top: 52px; background: rgba(16,20,14,0.86); border: 1px solid var(--line); padding: 6px 8px; font-size: 12px; pointer-events: none; }
+#obs table { border-collapse: collapse; } #obs td, #obs th { padding: 2px 7px; text-align: right; font-variant-numeric: tabular-nums; } #obs th { text-align: left; font-weight: 600; }
+#obs tr:first-child td { color: var(--mute); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; } #obs tr.t0 th { color: #6db6ff; } #obs tr.t1 th { color: #ff7a6b; }

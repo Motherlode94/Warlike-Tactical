@@ -20,11 +20,13 @@
     <div class="spacer"></div>
     <button id="b-strike" class="tb" data-tip="Bombardement (260)|Six bombes lourdes sur une zone : ouvrages, bâtiments, infanterie retranchée. Nécessite un camion radar ou un radar fixe.">Frappe aérienne</button>
     <button id="b-cas" class="tb" data-tip="Appui rapproché (180)|Un avion d’appui tire quatorze roquettes perforantes le long de son axe : colonnes de blindés. Même délai que le bombardement.">Appui rapproché</button>
+    <button id="b-speed" class="tb hidden" data-tip="Vitesse|Mode observateur : ×1, ×2, ×4, ×8.">Vitesse ×1</button>
     <button id="b-pause" class="tb">Pause</button>
     <button id="b-snd" class="tb">Son : oui</button>
     <button id="b-help" class="tb">Aide</button>
   </div>
   <div id="msgs"></div>
+  <div id="obs" class="hidden"></div>
   <div id="mode"></div>
   <div id="bottom">
     <div id="mini-wrap"><canvas id="minimap" width="240" height="150"></canvas></div>
@@ -51,6 +53,7 @@
       <button data-fac="0" class="on">Coalition</button><button data-fac="1">Fédération</button>
     </div>
     <p id="fac-note" class="facnote"></p>
+    <button id="b-watch" class="big alt" disabled>Observer : IA contre IA</button>
     <button id="b-start" class="big" disabled>Chargement…</button>
   </div>
 </div>

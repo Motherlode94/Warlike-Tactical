@@ -171,6 +171,7 @@ function aiThink(T, dt) {
       s.objT = 6;
       const go = [], q = s.q && s.q.members.length ? s.q : null, point = obj.key !== 'hq' && obj.key !== 'def';
       if (q && !q.adv) for (const v of q.members) if (!v.dead && v.pax && v.pax.length) unloadVehicle(v);   // personne ne reste enfermé à l'arrêt
+      if (q && G.time - (q.refT || -99) < 15) { s.objT = 4; return; }   // elle vient de refuser d'avancer : on ne la relance pas dans la foulée
       if (q) {   // l'escouade reçoit un seul ordre ; marche, bonds et déploiement final sont gérés par elle
         const lv = q.members.filter(u => !u.dead && !u.down); let qx = 0, qy = 0; for (const u of lv) { qx += u.x; qy += u.y; }
         const far = lv.length && dist(qx / lv.length, qy / lv.length, obj.x, obj.y) > 170;

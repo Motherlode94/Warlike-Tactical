@@ -7,9 +7,10 @@ const STEP = 1 / 30;
 const params = new URLSearchParams(location.search);
 
 function startGame() {
-  const demo = params.has('demo');
+  const demo = params.has('demo') || !!Main.demo;
   initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap') });
   Main.speed = +params.get('speed') || 1;
+  $('b-speed').classList.toggle('hidden', !demo); $('obs').classList.toggle('hidden', !demo); $('b-speed').textContent = 'Vitesse ×' + Main.speed;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.remove('hidden');
   Main.ended = false; UI.sig = ''; R.miniT = 0; setMode(null);
   if (!demo) { const F = FACTIONS[G.teams[G.view].fac], E = FACTIONS[G.teams[1 - G.view].fac]; say('Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
@@ -23,7 +24,7 @@ function frame(now) {
   if (k.ArrowLeft || k.KeyA) mx--; if (k.ArrowRight || k.KeyD) mx++; if (k.ArrowUp || k.KeyW) my--; if (k.ArrowDown || k.KeyS) my++;
   if (m.in && document.hasFocus() && !UI.drag && !UI.pan && !params.has('noedge')) { if (m.x < 5) mx--; else if (m.x > R.w - 5) mx++; if (m.y < 5) my--; else if (m.y > R.h - 5) my++; }
   c.x += mx * sp; c.y += my * sp;
-  if (!G.paused && !Main.testing) { Main.acc += dt * Main.speed; let n = 0; while (Main.acc >= STEP && n < 8) { simStep(STEP); Main.acc -= STEP; n++; } if (n === 8) Main.acc = 0; }
+  if (!G.paused && !Main.testing) { Main.acc += dt * Main.speed; let n = 0; const cap = Math.max(8, Main.speed * 3); while (Main.acc >= STEP && n < cap) { simStep(STEP); Main.acc -= STEP; n++; } if (n === cap) Main.acc = 0; }
   draw(); drawMini(dt); updateHud(dt);
   if (G.over && !Main.ended) { Main.ended = true; setTimeout(showEnd, 1800); }
 }
@@ -32,9 +33,10 @@ window.addEventListener('load', () => {
   for (const b of document.querySelectorAll('.diff button[data-diff]')) b.onclick = () => { Main.diff = b.dataset.diff; for (const o of document.querySelectorAll('.diff button[data-diff]')) o.classList.toggle('on', o === b); };
   const facNote = () => { $('fac-note').textContent = FACTIONS[Main.fac || 0].desc; }; facNote();
   for (const b of document.querySelectorAll('.diff button[data-fac]')) b.onclick = () => { Main.fac = +b.dataset.fac; for (const o of document.querySelectorAll('.diff button[data-fac]')) o.classList.toggle('on', o === b); facNote(); };
-  $('b-start').onclick = () => { Sfx.init(); startGame(); }; $('b-again').onclick = () => startGame();
+  $('b-start').onclick = () => { Sfx.init(); Main.demo = false; startGame(); }; $('b-watch').onclick = () => { Sfx.init(); Main.demo = true; startGame(); };
+  $('b-speed').onclick = () => { Main.speed = Main.speed >= 8 ? 1 : Main.speed * 2; $('b-speed').textContent = 'Vitesse ×' + Main.speed; }; $('b-again').onclick = () => startGame();
   Assets.load(p => { $('loadbar').style.width = (p * 100) + '%'; }, () => {
-    $('loading').classList.add('hidden'); const b = $('b-start'); b.disabled = false; b.textContent = 'Déployer';
+    $('loading').classList.add('hidden'); const b = $('b-start'); b.disabled = false; b.textContent = 'Déployer'; $('b-watch').disabled = false;
     if (params.has('test')) { const sc = document.createElement('script'); sc.src = 'tests/scenarios.js'; sc.onload = () => { if (!params.has('headless')) WT.show(); window.__wtReady = true; }; document.head.appendChild(sc); }   // suite de non-régression
     if (params.has('demo') || params.has('auto')) startGame();
   });

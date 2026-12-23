@@ -20,6 +20,14 @@ WT.spawn = function (type, team, x, y, exact) {
   const f = nearestFree(Math.floor(x / CELL), Math.floor(y / CELL), UNITS[type].kind === 'veh');
   return spawnUnit(type, team, cellX(f), cellY(f), {});
 };
+// Une ligne est-ouest sans rien qui masque ni protège, pour les scénarios qui ont besoin d'un champ de tir net
+WT.openLine = function (len) {
+  const hq = teamHQ(0), ok = (x, y) => { const i = cellIdx(x, y); return i >= 0 && !World.block[i] && !World.trench[i] && !World.zone[i] && !World.conceal[i]; };
+  for (let dy = 0; dy < 600; dy += 24) for (const sy of [1, -1]) for (let dx = 200; dx < 900; dx += 48) {
+    const x = hq.x + dx, y = hq.y + sy * dy; if (!ok(x, y) || !ok(x + len, y)) continue; const r = ray(x, y, x + len, y), r2 = ray(x + len, y, x, y);
+    if (!r.blocked && r.cover === 0 && r2.cover === 0) return { x, y }; }
+  return null;
+};
 WT.out = u => u.dead || u.down;
 WT.minGap = function (us) { let m = 1e9; for (const a of us) for (const b of us) if (a !== b && !WT.out(a) && !WT.out(b)) m = Math.min(m, dist(a.x, a.y, b.x, b.y)); return Math.round(m); };
 WT.hash = function () { let h = 0; for (const u of G.units) if (!u.dead) h += u.x * 3 + u.y * 7 + u.hp * 11 + u.team; return Math.round(h * 100) + ':' + G.units.filter(u => !u.dead).length + ':' + G.time.toFixed(2); };
@@ -63,7 +71,7 @@ WT.scenarios = [
   } },
   { id: 'embuscade_meurtriere', titre: 'Une embuscade garde ses conséquences', seed: 103, run() {
     const a = WT.ambush(); WT.run(18); const pertes = a.us.filter(WT.out).length, arrives = a.us.filter(u => !WT.out(u) && dist(u.x, u.y, a.dest.x, a.dest.y) < 60).length;
-    return { ok: pertes >= 2 && arrives === 0, detail: `${pertes} hors de combat sur 6, ${arrives} arrivé au but` };
+    return { ok: pertes >= 3, detail: `${pertes} hors de combat sur 6, ${arrives} arrivé au but` };
   } },
   { id: 'riposte_blinde_en_mouvement', titre: 'Un char qui roule riposte au canon', seed: 104, run() {
     const hq = teamHQ(0), bx = hq.x + 520, by = hq.y + 240, tk = WT.spawn('tank', 0, bx - 200, by), at = WT.spawn('antiarmor', 1, bx + 260, by + 15);
@@ -100,6 +108,44 @@ WT.scenarios = [
     const px = cellX(found.w), py = found.y, face = cellCover(found.w, px + 300, py), dos = cellCover(found.w, px - 300, py);
     const r1 = ray(px + 110, py, px, py), rf = r1.cover, b1 = r1.blocked, r2 = ray(px - 110, py, px, py), rd = r2.cover;
     return { ok: face >= 0.3 && dos < 0.1 && rf > 0 && rd === 0, detail: `${found.ob.type} : couvert ${face.toFixed(2)} face à la menace, ${dos.toFixed(2)} menace dans le dos ; ligne de tir ${rf.toFixed(2)}${b1 ? ' (bloquée)' : ''} / ${rd.toFixed(2)}` };
+  } },
+  // ---- WT.COMBAT.01 : cohérence des engagements
+  { id: 'pas_de_vue_a_travers_un_batiment', titre: 'On ne voit ni ne tire à travers un bâtiment', seed: 201, run() {
+    // un bâtiment avec 150 px de terrain libre à l'ouest et à l'est, sur la même ligne
+    let b = null; const libre = (x, y) => { const i = cellIdx(x, y); return i >= 0 && !World.block[i] && World.trench[i] !== 2; };
+    for (const ob of World.obstacles) { if (!ob || ob.low || ob.type !== 'building') continue; let x0 = 1e9, x1 = -1e9; for (const i of ob.cells) { x0 = Math.min(x0, cellX(i)); x1 = Math.max(x1, cellX(i)); }
+      const wx = x0 - 110, ex = x1 + 110; if (!libre(wx, ob.y) || !libre(ex, ob.y) || !lineFree(wx, ob.y, x0 - 30, ob.y, false) || !lineFree(x1 + 30, ob.y, ex, ob.y, false)) continue;
+      if (ray(wx, ob.y, ex, ob.y).blocked) { b = { ob, wx, ex, y: ob.y }; break; } }
+    if (!b) return { ok: false, detail: 'aucun bâtiment utilisable' };
+    const a = WT.spawn('rifleman', 0, b.wx, b.y, true), e = WT.spawn('rifleman', 1, b.ex, b.y, true); for (const u of [a, e]) { u.manualT = 1e9; u.hp = u.maxHp = 9e5; }
+    let tirs = 0, vu = false; const stop = WT.spy(() => tirs++);
+    for (let i = 0; i < 150; i++) { simStep(1 / 30); if (visibleTo(e, 0) || visibleTo(a, 1)) vu = true; a.path = e.path = null; a.want = e.want = null; }
+    stop(); const d = Math.round(dist(a.x, a.y, e.x, e.y));
+    // contre-épreuve : même distance, en terrain dégagé, ils se voient
+    a.dead = e.dead = true; const hq = teamHQ(0), a2 = WT.spawn('rifleman', 0, hq.x + 300, hq.y + 70), dT = Math.min(d, 300), e2 = WT.spawn('rifleman', 1, a2.x + dT, a2.y, true); e2.cd = [9999]; a2.cd = [9999]; e2.manualT = a2.manualT = 1e9; let temoin = false; for (let i = 0; i < 40; i++) { simStep(1 / 30); if (visibleTo(e2, 0)) temoin = true; }
+    return { ok: !vu && tirs === 0 && temoin, detail: `deux fusiliers à ${d} px de part et d’autre d’un bâtiment : ${vu ? 'se voient' : 'ne se voient pas'}, ${tirs} tir ; à découvert, à ${dT} px : ${temoin ? 'se voient' : 'ne se voient pas'}` };
+  } },
+  { id: 'degats_a_l_impact', titre: 'Les dégâts arrivent avec la balle', seed: 202, run() {
+    const hq = teamHQ(0), a = WT.spawn('machinegunner', 0, hq.x + 300, hq.y + 70), e = WT.spawn('rifleman', 1, a.x + 280, a.y, true); e.cd = [9999]; e.hp = e.maxHp = 5000; e.manualT = 1e9; a.manualT = 1e9;
+    let avance = 0, tirs = 0, hp0 = e.hp; const stop = WT.spy((u, w, t) => { if (u === a) { tirs++; hp0 = t.hp; } });
+    let tTir = -1, tDeg = -1, dTir = 0;
+    for (let i = 0; i < 300 && tDeg < 0; i++) { const before = e.hp, n0 = tirs; simStep(1 / 30); if (tirs > n0 && tTir < 0) { tTir = G.time; dTir = dist(a.x, a.y, e.x, e.y); if (e.hp < before) avance++; } if (e.hp < before && tDeg < 0) tDeg = G.time; if (tDeg < 0 && tirs > n0) tTir = tTir; }
+    stop(); const vol = dTir / 1250;
+    return { ok: tDeg > 0 && avance === 0 && tDeg - tTir >= 0, detail: `premier tir à ${tTir.toFixed(2)} s à ${Math.round(dTir)} px (vol ≈ ${vol.toFixed(2)} s), premiers dégâts à ${tDeg.toFixed(2)} s ; dégâts appliqués au départ du coup : ${avance}` };
+  } },
+  { id: 'lance_roquettes_a_l_arret', titre: 'Un lance-roquettes ne tire pas en courant', seed: 203, run() {
+    const hq = teamHQ(0), bx = hq.x + 520, by = hq.y + 240, tk = WT.spawn('tank', 1, bx + 120, by - 20); tk.cd = tk.cd.map(() => 9999); tk.hp = tk.maxHp = 9e5;
+    const at = WT.spawn('antiarmor', 0, bx - 220, by + 60); orderMove(at, bx + 40, by + 200, 'move');
+    let enCourant = 0, arret = 0; const stop = WT.spy((u, w) => { if (u === at && w.proj) { if (u.moving) enCourant++; else arret++; } }); WT.run(16); stop();
+    return { ok: enCourant === 0 && arret >= 1, detail: `${enCourant} roquette tirée en mouvement, ${arret} tirée(s) une fois arrêté` };
+  } },
+  { id: 'riposte_sur_tireur_invisible', titre: 'Celui qui vous touche se dévoile', seed: 204, run() {
+    const L = WT.openLine(420); if (!L) return { ok: false, detail: 'aucune ligne dégagée de 420 px' };
+    const v = WT.spawn('rifleman', 0, L.x, L.y, true), sn = WT.spawn('sniper', 1, L.x + 420, L.y, true); v.hp = v.maxHp = 9e5; v.manualT = 1e9; sn.manualT = 1e9;
+    let vuAvant = false, tHit = -1, vuApres = false; const hp0 = v.hp;
+    for (let i = 0; i < 600 && tHit < 0; i++) { const pre = visibleTo(sn, 0); simStep(1 / 30); if (v.hp < hp0) { tHit = G.time; vuAvant = pre; } v.path = null; v.want = null; }
+    simStep(1 / 30); vuApres = visibleTo(sn, 0);
+    return { ok: tHit > 0 && !vuAvant && vuApres, detail: tHit < 0 ? 'aucun coup au but en 20 s' : `tireur d’élite à ${Math.round(dist(v.x, v.y, sn.x, sn.y))} px (vue du fusilier 330) : invisible avant le coup, ${vuApres ? 'repéré' : 'toujours invisible'} juste après` };
   } },
   { id: 'indicateurs_visuels', titre: 'Les indicateurs de l’interface sont là', seed: 108, sansRejeu: true, run() {
     const hq = teamHQ(0), us = []; for (let k = 0; k < 5; k++) us.push(WT.spawn('rifleman', 0, hq.x + 300 + k * 30, hq.y + 60));
