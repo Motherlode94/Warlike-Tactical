@@ -194,9 +194,18 @@ refus d'ordre · cloué au sol · gagne un abri · exécute un ordre · initiati
   surclassée à 1,7 contre 1, rompt derrière un fumigène et se replie d'environ 230 px hors de vue. Elle ne décroche pas si elle
   tient un bâtiment, a un blindé avec elle ou est sous ordre impératif.
 
+## Lisibilité tactique (WT.UI.01)
+
+- **Aperçu de placement** : clic droit maintenu, une silhouette par unité montre où chacun ira ; l'anneau est vert, jaune ou rouge
+  selon l'abri qu'il y trouverait face à l'ennemi le plus proche. Glisser oriente la formation, relâcher donne l'ordre.
+  Le survol d'un bouton de formation montre la même chose autour de l'escouade.
+- **Abris sous le curseur** : avec de l'infanterie sélectionnée, les cases protégées autour du curseur portent un arc du côté couvert.
+- **Direction de tir** : trait pointillé et cercle sur la cible des unités sélectionnées ; le tube des blindés à tourelle est dessiné
+  dans l'axe de tir quand il diffère de l'axe de la caisse.
+
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue vingt situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue vingt et une situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 

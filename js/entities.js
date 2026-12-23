@@ -1005,7 +1005,7 @@ function formationMove(units, x, y, f, type, opt) {
   const veh = units.filter(u => u.kind === 'veh'), air = units.filter(u => u.kind === 'air'), inf = units.filter(u => u.kind === 'inf');
   const fighters = inf.filter(u => !u.def.medic && !u.def.engineer), support = inf.filter(u => u.def.medic || u.def.engineer);
   let spd = Infinity; if (inf.length > 1) for (const u of inf) spd = Math.min(spd, u.def.speed);   // l'escouade avance au pas du plus lent
-  let depth = 0;
+  let depth = 0; const dry = opt && opt.dry ? [] : null;
   const lay = (arr, sp, form) => {
     if (!arr.length) return; const slots = formationSlots(arr.length, form, sp);
     if (form === 'column') arr.sort((u, v) => (v.x * fx + v.y * fy) - (u.x * fx + u.y * fy));
@@ -1013,12 +1013,14 @@ function formationMove(units, x, y, f, type, opt) {
     let maxD = 0;
     arr.forEach((u, i) => {
       const s = slots[i], oy = depth + s.oy; if (s.oy > maxD) maxD = s.oy;
+      if (dry) { dry.push({ u, x: x + px * s.ox - fx * oy, y: y + py * s.ox - fy * oy, a }); return; }
       orderMove(u, x + px * s.ox - fx * oy, y + py * s.ox - fy * oy, type);
       if (u.kind === 'inf') { if (isFinite(spd)) u.order.spd = spd; u.order.cov = 48; u.order.form = true; }
     });
     depth += maxD + sp;
   };
   lay(veh, 62, f); lay(fighters, 27, f); lay(support, 27, 'line'); depth = 0; lay(air, 60, f);
+  if (dry) return dry;
 }
 // Défense tous azimuts d'une zone : les deux tiers face à l'ennemi, le reste sur les flancs et l'arrière
 function secureArea(units, x, y, r, team, key) {
@@ -1082,7 +1084,7 @@ function assignTeams(q) {
   const n1 = Math.ceil(f.length / 2); f.forEach((u, i) => { u.ft = i < n1 ? 1 : 2; }); q.teams = 2;
 }
 // Ordre d'escouade. fin = { r, key } pour terminer par une sécurisation de zone.
-function squadAdvance(q, x, y, type, fin) { q.adv = { x, y, type, fin: fin || null, key: fin && fin.key, mode: null, mover: 2, t: 0, legs: 0, calm: 0 }; q.secure = null; G.boundT = 0; }
+function squadAdvance(q, x, y, type, fin, ang) { q.adv = { x, y, type, ang, fin: fin || null, key: fin && fin.key, mode: null, mover: 2, t: 0, legs: 0, calm: 0 }; q.secure = null; G.boundT = 0; }
 function squadContact(q, live, c) {
   for (const u of live) if (u.target || G.time - u.lastHitT < 6 || G.time - u.fireT < 6) return true;
   let seen = false;
@@ -1132,12 +1134,12 @@ function updateBounds() {
         a.mode = 'march'; a.t = 0;
         const sh = live.filter(v => v.def.shield), foot = live.filter(u => u.kind === 'inf');
         if (sh.length && foot.length) {   // à la Defilade : les blindés ouvrent la route, l'infanterie à pied marche dans leur sillage
-          formationMove(live.filter(u => u.kind !== 'inf'), a.x, a.y, q.formation, a.type);
+          formationMove(live.filter(u => u.kind !== 'inf'), a.x, a.y, q.formation, a.type, a.ang !== undefined ? { ang: a.ang } : undefined);
           const cnt = sh.map(() => 0), over = [];
           for (const u of foot) { let bi = -1, bd = 1e9; sh.forEach((v, i) => { if (cnt[i] < 9) { const d = dist(u.x, u.y, v.x, v.y) + cnt[i] * 40; if (d < bd) { bd = d; bi = i; } } }); if (bi < 0) over.push(u); else orderEscort(u, sh[bi], cnt[bi]++); }
-          if (over.length) formationMove(over, a.x, a.y, q.formation, a.type);
+          if (over.length) formationMove(over, a.x, a.y, q.formation, a.type, a.ang !== undefined ? { ang: a.ang } : undefined);
           a.shV = sh;
-        } else formationMove(live, a.x, a.y, q.formation, a.type);
+        } else formationMove(live, a.x, a.y, q.formation, a.type, a.ang !== undefined ? { ang: a.ang } : undefined);
         tag(live);
       }
       else if (a.t > 0.8 && !live.some(u => u.order && u.order.adv === a)) finish();

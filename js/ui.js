@@ -31,12 +31,26 @@ function selSquads() {
 }
 function manualFlags(units) { for (const u of units) { u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; if (u.sq) u.sq.adv = null; } }
 // Chaque escouade complète garde sa formation ; les unités isolées forment un groupe à part. Les groupes se rangent côte à côte.
-function groupMove(units, x, y, type) {
+// Aperçu : où irait chacun si l'ordre était donné ici, avec cette orientation (rien n'est ordonné)
+function previewSlots(units, x, y, ang, form) {
+  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead && !u.inV && !u.inB); if (!units.length) return null;
+  const set = new Set(units), squads = [], loose = [];
+  for (const u of units) { const q = u.sq; if (q && q.members.every(m => m.dead || m.down || m.inV || m.inB || set.has(m))) { if (!squads.includes(q)) squads.push(q); } else loose.push(u); }
+  let cx = 0, cy = 0; for (const u of units) { cx += u.x; cy += u.y; } cx /= units.length; cy /= units.length;
+  const a = ang !== undefined && ang !== null ? ang : Math.atan2(y - cy, x - cx), px = -Math.sin(a), py = Math.cos(a);
+  const groups = squads.map(q => ({ units: q.members.filter(m => !m.dead && !m.down && !m.inV && !m.inB), f: form || q.formation }));
+  if (loose.length) groups.push({ units: loose, f: form || UI.formation });
+  for (const g of groups) { g.w = formationWidth(g.units, g.f); let lx = 0; for (const u of g.units) lx += u.x * px + u.y * py; g.lat = lx / g.units.length; }
+  groups.sort((g, h) => g.lat - h.lat); let total = -30; for (const g of groups) total += g.w + 30; let off = -total / 2; const out = [];
+  for (const g of groups) { const c = off + g.w / 2; off += g.w + 30; const r = formationMove(g.units, x + px * c, y + py * c, g.f, 'move', { ang: a, dry: true }); if (r) for (const s of r) out.push(s); }
+  return { slots: out, a, x, y };
+}
+function groupMove(units, x, y, type, ang) {
   units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead); if (!units.length) return;
   const set = new Set(units), squads = [], loose = [];
   for (const u of units) { const q = u.sq; if (q && q.members.every(m => m.dead || m.down || set.has(m))) { if (!squads.includes(q)) squads.push(q); } else loose.push(u); }
   let cx = 0, cy = 0; for (const u of units) { cx += u.x; cy += u.y; } cx /= units.length; cy /= units.length;
-  const a = Math.atan2(y - cy, x - cx), px = -Math.sin(a), py = Math.cos(a);
+  const a = ang !== undefined && ang !== null ? ang : Math.atan2(y - cy, x - cx), px = -Math.sin(a), py = Math.cos(a);
   const groups = squads.map(q => ({ units: q.members.filter(m => !m.dead && !m.down), f: q.formation, sq: q }));
   if (loose.length) groups.push({ units: loose, f: UI.formation });
   for (const g of groups) { g.w = formationWidth(g.units, g.f); let lx = 0; for (const u of g.units) lx += u.x * px + u.y * py; g.lat = lx / g.units.length; }
@@ -45,7 +59,7 @@ function groupMove(units, x, y, type) {
   manualFlags(units);
   for (const g of groups) {
     const c = off + g.w / 2; off += g.w + 30;
-    if (g.sq) squadAdvance(g.sq, x + px * c, y + py * c, type);   // l'escouade gère seule marche en formation et bonds au contact
+    if (g.sq) squadAdvance(g.sq, x + px * c, y + py * c, type, null, ang !== undefined && ang !== null ? ang : undefined);   // l'escouade gère seule marche en formation et bonds au contact
     else formationMove(g.units, x + px * c, y + py * c, g.f, type, { ang: a });
   }
   marker(type === 'amove' ? 'amove' : 'move', x, y); Sfx.play('click', 0.5);
@@ -181,7 +195,7 @@ function initInput() {
       else if (UI.mode === 'amove') { groupMove(myUnits(), w.x, w.y, 'amove'); setMode(null); }
       else if (UI.mode === 'strike') { if (!callStrike(G.view, w.x, w.y, UI.strikeKind)) say('Frappe indisponible', 'bad'); setMode(null); }
       else UI.drag = { x0: e.clientX, y0: e.clientY, moved: false };
-    } else if (e.button === 2) { if (UI.mode) setMode(null); else contextOrder(w); }
+    } else if (e.button === 2) { if (UI.mode) setMode(null); else if (myUnits().some(u => u.kind !== 'struct' && !u.down) && !pickUnit(w.x, w.y, false) && !pickBuilding(w.x, w.y)) { UI.rd = { w, x0: e.clientX, y0: e.clientY, ang: null }; R.preview = previewSlots(myUnits(), w.x, w.y, null); } else contextOrder(w); }
     else if (e.button === 1) { UI.pan = { x: e.clientX, y: e.clientY }; e.preventDefault(); }
   });
   window.addEventListener('mousemove', e => {
@@ -190,11 +204,14 @@ function initInput() {
     if (UI.stroke) strokeAdd(toWorld(e.clientX, e.clientY));
     const d = UI.drag; if (d) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 5) d.moved = true; if (d.moved) R.box = { x0: Math.min(d.x0, e.clientX), y0: Math.min(d.y0, e.clientY), x1: Math.max(d.x0, e.clientX), y1: Math.max(d.y0, e.clientY) }; }
     if (UI.miniDrag) miniGo(e);
+    if (UI.rd) { const r = UI.rd, w2 = toWorld(e.clientX, e.clientY); r.ang = Math.hypot(e.clientX - r.x0, e.clientY - r.y0) > 18 ? Math.atan2(w2.y - r.w.y, w2.x - r.w.x) : null; R.preview = previewSlots(myUnits(), r.w.x, r.w.y, r.ang); if (R.preview) R.preview.turn = r.ang !== null; }
+    if (G.cam && G.teams.length) UI.hoverW = toWorld(e.clientX, e.clientY);
   });
   document.addEventListener('mouseleave', () => { UI.mouse.in = false; });
   window.addEventListener('blur', () => { UI.keys = {}; UI.mouse.in = false; });
   window.addEventListener('mouseup', e => {
     if (e.button === 1) UI.pan = null; UI.miniDrag = false;
+    if (e.button === 2 && UI.rd) { const r = UI.rd; UI.rd = null; R.preview = null; if (r.ang === null) contextOrder(r.w); else { for (const u of myUnits()) if (G.time - (u.refT || -99) < 12 || stNow(u) === 'withdraw') { u.forceT = G.time + 25; u.st = null; if (u.sq) u.sq.holdT = 0; } groupMove(myUnits(), r.w.x, r.w.y, 'move', r.ang); } return; }
     if (e.button === 0 && UI.stroke) { strokeEnd(e.shiftKey); return; }
     const d = UI.drag; if (e.button !== 0 || !d) return; UI.drag = null; const b = R.box; R.box = null;
     if (d.moved && b) {
@@ -252,6 +269,9 @@ function initInput() {
   $('b-snd').onclick = () => { Sfx.init(); Sfx.muted = !Sfx.muted; $('b-snd').textContent = 'Son : ' + (Sfx.muted ? 'non' : 'oui'); };
   $('b-strike').onclick = () => startStrike('bomb'); $('b-cas').onclick = () => startStrike('cas');
   $('cmds').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) doAct(b.dataset.act, e.shiftKey); });
+  // survol d'un bouton de formation : aperçu des places autour de l'escouade, sans rien ordonner
+  $('cmds').addEventListener('mouseover', e => { const b = e.target.closest('[data-act^="form:"]'); UI.hoverForm = b ? b.dataset.act.split(':')[1] : null; });
+  $('cmds').addEventListener('mouseleave', () => { UI.hoverForm = null; });
   $('sel-info').addEventListener('click', e => { const b = e.target.closest('[data-type]'); if (b) selectUnits(G.sel.filter(u => u.type === b.dataset.type), false, true); });
   document.addEventListener('mouseover', e => {
     const b = e.target.closest && e.target.closest('[data-tip]'), tip = $('tip');
@@ -390,6 +410,11 @@ function updateObs() {
 }
 function updateHud(dt) {
   updateObs();
+  if (!UI.rd) {   // aperçu au survol d'une formation : places autour du centre actuel, face à la direction moyenne du groupe
+    const us = UI.hoverForm ? myUnits().filter(u => u.kind !== 'struct' && !u.down) : null;
+    if (us && us.length) { let cx = 0, cy = 0, ax = 0, ay = 0; for (const u of us) { cx += u.x; cy += u.y; ax += Math.cos(u.ang); ay += Math.sin(u.ang); } R.preview = previewSlots(us, cx / us.length, cy / us.length, Math.atan2(ay, ax), UI.hoverForm); if (R.preview) R.preview.turn = true; }
+    else R.preview = null;
+  }
   UI.hudT -= dt; for (const m of R.markers) m.t += dt; R.markers = R.markers.filter(m => m.t < 0.5);
   // fantôme / visée
   const w = toWorld(UI.mouse.x, UI.mouse.y);

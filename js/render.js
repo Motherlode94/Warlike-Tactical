@@ -195,6 +195,10 @@ function drawUnit(ctx, u) {
   ctx.drawImage(mip(im, s * G.cam.z * R.dpr) || im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
   if (d.digger) drawArm(ctx, u, im.width * s, im.height * s);
   ctx.restore();
+  if (d.turret && u.tur !== undefined && !u.abandoned && u.target && !u.target.dead && Math.abs(angDiff(u.tur, u.ang)) > 0.18) {
+    const L = Math.min(u.r, 30) * 1.25, x1 = u.x + Math.cos(u.tur) * L, y1 = u.y + Math.sin(u.tur) * L; ctx.lineCap = 'round';
+    ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = u.team ? '#9a8f7c' : '#5d6b58'; ctx.lineWidth = 3.2; ctx.stroke();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(u.x, u.y, 6.5, 0, TAU); ctx.fill(); ctx.fillStyle = u.team ? '#b3a892' : '#6f7e69'; ctx.beginPath(); ctx.arc(u.x, u.y, 4.5, 0, TAU); ctx.fill(); ctx.lineCap = 'butt'; }
 }
 // Bras de la pelleteuse, dans le repère du véhicule (l'avant est vers -y) : flèche, balancier, godet. Il balaie et plonge quand elle creuse.
 function drawArm(ctx, u, w, h) {
@@ -419,6 +423,33 @@ function draw() {
     }
     ctx.imageSmoothingEnabled = true; if (gx1 > gx0 && gy1 > gy0) ctx.drawImage(R.fog, gx0 * FOG_S, gy0 * FOG_S, (gx1 - gx0) * FOG_S, (gy1 - gy0) * FOG_S, gx0, gy0, gx1 - gx0, gy1 - gy0);   // seulement la partie visible
   }
+  // ---- lisibilité tactique (WT.UI.01)
+  const selInf = !G.observer && G.sel.some(u => u.team === G.view && u.kind === 'inf' && !u.dead);
+  const uiThreat = (x, y) => { let b = null, bd = 520; for (const e of G.units) { if (e.team === G.view || e.dead || e.down || e.kind === 'air' || !visibleTo(e, G.view)) continue; const d = dist(x, y, e.x, e.y); if (d < bd) { bd = d; b = e; } } return b || G.teams[G.view].front; };
+  const covCol = c => c >= 0.55 ? '95,224,90' : c >= 0.3 ? '240,194,58' : '232,84,70';
+  // abris autour du curseur : un petit arc du côté protégé, vert ou jaune selon la qualité
+  if (selInf && UI.hoverW && UI.mouse.in && !UI.mode && !R.box && !R.preview) {
+    const w = UI.hoverW, th = uiThreat(w.x, w.y), c0x = Math.floor(w.x / CELL), c0y = Math.floor(w.y / CELL);
+    for (let yy = c0y - 4; yy <= c0y + 4; yy++) for (let xx = c0x - 4; xx <= c0x + 4; xx++) { if (!inb(xx, yy)) continue; const i = xx + yy * GW; if (World.block[i]) continue; const x = cellX(i), y = cellY(i), d = dist(x, y, w.x, w.y); if (d > 100) continue;
+      const c = Math.max(cellCover(i, th.x, th.y), World.zone[i]); if (c < 0.3) continue; const a = Math.atan2(th.y - y, th.x - x);
+      ctx.strokeStyle = `rgba(${covCol(c)},${0.85 * (1 - d / 130)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 8, a - 0.9, a + 0.9); ctx.stroke(); }
+  }
+  // aperçu de placement : une silhouette par unité, cerclée selon l'abri qu'elle trouverait là, et la direction de la formation
+  if (R.preview && R.preview.slots.length) {
+    const P = R.preview, th = uiThreat(P.x, P.y);
+    for (const s of P.slots) { const u = s.u, i = cellIdx(s.x, s.y), bad = i < 0 || World.block[i] || (u.kind !== 'inf' && World.trench[i]);
+      if (u.kind === 'inf') { const c = bad ? 0 : Math.max(cellCover(i, th.x, th.y), World.zone[i]);
+        ctx.fillStyle = 'rgba(255,255,255,0.20)'; ctx.beginPath(); ctx.arc(s.x, s.y, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = bad ? 'rgba(160,160,160,0.7)' : `rgba(${covCol(c)},0.95)`; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(s.x + Math.cos(P.a) * 6, s.y + Math.sin(P.a) * 6); ctx.lineTo(s.x + Math.cos(P.a) * 11, s.y + Math.sin(P.a) * 11); ctx.stroke();
+      } else { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(P.a); const L = Math.min(u.r, 30); ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.strokeStyle = bad ? 'rgba(160,160,160,0.7)' : 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.fillRect(-L, -L * 0.6, L * 2, L * 1.2); ctx.strokeRect(-L, -L * 0.6, L * 2, L * 1.2); ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(L + 9, 0); ctx.stroke(); ctx.restore(); }
+    }
+    if (P.turn) { const ax = P.x + Math.cos(P.a) * 46, ay = P.y + Math.sin(P.a) * 46; ctx.strokeStyle = 'rgba(255,214,102,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(ax, ay); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,214,102,0.95)'; ctx.beginPath(); ctx.moveTo(ax + Math.cos(P.a) * 12, ay + Math.sin(P.a) * 12); ctx.lineTo(ax + Math.cos(P.a + 2.5) * 9, ay + Math.sin(P.a + 2.5) * 9); ctx.lineTo(ax + Math.cos(P.a - 2.5) * 9, ay + Math.sin(P.a - 2.5) * 9); ctx.closePath(); ctx.fill(); }
+  }
+  // direction de tir des unités sélectionnées : un trait fin vers la cible, indépendant de l'orientation de la caisse
+  for (const u of G.sel) { const t = u.target; if (u.dead || u.inV || !t || t.dead || u.team !== G.view || !visibleTo(t, G.view)) continue;
+    ctx.strokeStyle = 'rgba(255,120,90,0.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 6]); ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,120,90,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(t.x, t.y, Math.min(t.r, 22) + 5, 0, TAU); ctx.stroke(); }
   // interface dans le monde
   for (const u of vis) { if (u.def.strike || u.def.mine || u.inB) continue; drawBars(ctx, u, selSet.has(u)); }
   // bâtiments occupés : un pion par occupant sur le toit, contour vert si sélectionnés

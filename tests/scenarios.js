@@ -228,6 +228,20 @@ WT.scenarios = [
     let tirs = 0; const stop = WT.spy(u => { if (u === apc) tirs++; }); WT.run(14); stop(); const d = Math.round(dist(apc.x, apc.y, foe.x, foe.y)), ecart = Math.round(dist(apc.x, apc.y, L.x, L.y));
     return { ok: tirs > 0 && d < 310 && ecart < 250, detail: `cible à 345 px (portée de la mitrailleuse 300) : le blindé avance de ${ecart} px, finit à ${d} px et tire ${tirs} fois, sans ordre` };
   } },
+  // ---- WT.UI.01 : lisibilité tactique
+  { id: 'apercu_et_orientation', titre: 'L’aperçu ne donne aucun ordre ; l’orientation choisie est respectée', seed: 401, run() {
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const us = [0, 1, 2, 3, 4, 5].map(k => WT.spawn('rifleman', 0, L.x - 10 + (k % 2) * 14, L.y - 30 + k * 12, true)), q = makeSquad(0, us); q.formation = 'line'; WT.run(0.5);
+    G.sel = us.slice(); const avant = us.map(u => (u.order ? 1 : 0) + ':' + Math.round(u.x) + ':' + Math.round(u.y)).join('|');
+    const P = previewSlots(us, L.x + 220, L.y, 0), apres = us.map(u => (u.order ? 1 : 0) + ':' + Math.round(u.x) + ':' + Math.round(u.y)).join('|');
+    // ligne orientée vers l'est (angle 0) : les places s'étalent du nord au sud, pas d'ouest en est
+    const sx = Math.max(...P.slots.map(s => s.x)) - Math.min(...P.slots.map(s => s.x)), sy = Math.max(...P.slots.map(s => s.y)) - Math.min(...P.slots.map(s => s.y));
+    groupMove(us, L.x + 220, L.y, 'move', 0); const gardee = q.adv && q.adv.ang === 0; WT.run(14);
+    const ex = Math.max(...us.map(u => u.x)) - Math.min(...us.map(u => u.x)), ey = Math.max(...us.map(u => u.y)) - Math.min(...us.map(u => u.y)); G.sel = [];
+    const ecart = Math.round(Math.max(...us.map(u => Math.min(...P.slots.map(s => dist(u.x, u.y, s.x, s.y))))));
+    return { ok: P.slots.length === 6 && avant === apres && sy > sx * 2 && gardee && ey > ex * 1.5 && ecart < 70,
+      detail: `${P.slots.length} places pour 6 soldats, aucun ordre donné par l’aperçu : ${avant === apres ? 'oui' : 'non'} ; aperçu étalé de ${Math.round(sy)} px en largeur pour ${Math.round(sx)} en profondeur ; à l’arrivée ${Math.round(ey)} × ${Math.round(ex)} px, chacun à moins de ${ecart} px d’une place annoncée` };
+  } },
   { id: 'indicateurs_visuels', titre: 'Les indicateurs de l’interface sont là', seed: 108, sansRejeu: true, run() {
     const hq = teamHQ(0), us = []; for (let k = 0; k < 5; k++) us.push(WT.spawn('rifleman', 0, hq.x + 300 + k * 30, hq.y + 60));
     const q = makeSquad(0, us); WT.run(1); const $q = s => document.querySelectorAll(s).length;
