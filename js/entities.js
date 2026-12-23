@@ -425,13 +425,13 @@ function separate() {
 // ---------- Comportements autonomes ----------
 function coverThink(u) {
   if (u.inB) { u.inCover = 0.7; return; }
-  if (u.order && u.order.type === 'escort') { u.inCover = 0.6; return; }   // son couvert, c'est le blindé
+  if (u.order && u.order.type === 'escort') { u.inCover = 0.6; if (!u.order.v.moving) engageThink(u); return; }   // son couvert, c'est le blindé
   const th = threatPoint(u), i = cellIdx(u.x, u.y);
   u.inCover = i >= 0 ? cellCover(i, th.x, th.y) : 0;
   if (u.inCover < 0.3 && !u.moving && G.time - u.fireT < 1.6 && !(i >= 0 && World.zone[i] >= 0.3)) u.proneT = G.time + 2.5;   // en attendant mieux, on ne reste pas debout
   if (u.coverGo || u.want || u.path || u.busy || G.time < u.coverT) return;
   const o = u.order, free = !o || (o.type === 'amove' && u.engaged);
-  if (!free) return;
+  if (!free) { if (u.pinned && !u.moving) engageThink(u); return; }
   const underFire = G.time - u.lastHitT < 2 || G.time - u.fireT < 2;
   if (u.def.at && u.sup < 0.45 && G.time - u.lastHitT > 1.5 && G.time > (u.flankT || 0)) {   // face à un blindé, un antichar ne tire pas dans la plaque avant s'il peut gagner le flanc
     const t = u.target;
@@ -451,13 +451,17 @@ function coverThink(u) {
 // on ne reste pas là. On gagne un poste d'où l'on voit et d'où l'on porte, sans quitter le secteur.
 function engageThink(u) {
   if (G.time < (u.engT || 0) || !u.def.weapons.length || u.def.medic || u.def.engineer || u.aid || u.carry) return false; u.engT = G.time + 1.6 + Math.random() * 0.8;
-  const st = stNow(u); if (st !== 'idle' && st !== 'cover' && st !== 'auto') return false;
+  const st = stNow(u), o = u.order, escStop = st === 'order' && o && o.type === 'escort' && o.v && !o.v.dead && !o.v.moving, held = st === 'order' && o && o.type === 'amove' && u.engaged && !u.moving;
+  if (st !== 'idle' && st !== 'cover' && st !== 'auto' && !(st === 'order' && u.pinned && !u.moving) && !escStop && !held) return false;
+  if (u.inCover >= 0.3 && G.time - u.fireT < 2.5) return false;   // bien abrité et pris à partie : on ne sort pas maintenant
   if (G.time < u.manualT || G.time < (u.wdT || 0) || u.sup > 0.5 || G.time - (u.shotT || -9) < 3 || (u.def.ammo && u.ammo <= 0)) return false;
   let foe = null, fd = 1e9; forNear(u.x, u.y, u.def.vision + 40, e => { if (e.team === u.team || e.dead || e.down || e.abandoned || e.kind === 'air' || e.type === 'site' || e.def.mine || !visibleTo(e, u.team)) return; const r = rangeVs(u, e); if (r <= 0) return; const d = dist(u.x, u.y, e.x, e.y); if (d < fd) { fd = d; foe = e; } });
   if (!foe) return false; const rng = rangeVs(u, foe);
   if (fd <= rng * 0.97 && !ray(u.x, u.y, foe.x, foe.y, u.obsId, foe.obsId).blocked) { if (!u.target || u.target.dead) u.target = foe; return false; }   // il peut tirer d'ici : rien à changer
+  if (held) { u.engaged = false; return false; }   // il tenait sa position pour tirer mais ne le peut plus : il reprend le bond
+  if (escStop) u.escFreeT = G.time + 8;            // le blindé est à l'arrêt : on peut s'en écarter un peu pour tirer
   // ancre : le poste assigné, sinon le centre de l'escouade, sinon là où il s'est arrêté
-  let ax = u.x, ay = u.y, leash = 230; if (u.secure) { ax = u.secure.x; ay = u.secure.y; leash = 150; } else if (u.sq) { let n = 0, sx = 0, sy = 0; for (const m of u.sq.members) if (!m.dead && !m.down && m.kind === 'inf') { sx += m.x; sy += m.y; n++; } if (n) { ax = sx / n; ay = sy / n; } leash = 260; } else if (u.home) { ax = u.home.x; ay = u.home.y; }
+  let ax = u.x, ay = u.y, leash = 230; if (escStop) { ax = o.v.x; ay = o.v.y; leash = 150; } else if (u.secure) { ax = u.secure.x; ay = u.secure.y; leash = 150; } else if (u.sq) { let n = 0, sx = 0, sy = 0; for (const m of u.sq.members) if (!m.dead && !m.down && m.kind === 'inf') { sx += m.x; sy += m.y; n++; } if (n) { ax = sx / n; ay = sy / n; } leash = 260; } else if (u.home) { ax = u.home.x; ay = u.home.y; }
   const want = Math.min(rng * 0.85, fd), k = (fd - want) / Math.max(fd, 1), px = fd > rng * 0.97 ? u.x + (foe.x - u.x) * k : u.x, py = fd > rng * 0.97 ? u.y + (foe.y - u.y) * k : u.y;
   if (dist(px, py, ax, ay) > leash) return false;
   u.target = foe; u.coverT = G.time + 3;
@@ -557,6 +561,7 @@ function squadMorale() {
   for (const q of order) {
     const inf = q.members.filter(u => !u.dead && u.kind === 'inf'), live = inf.filter(u => !u.down); if (!live.length) continue;
     q.peak = Math.max(q.peak || 0, inf.length + (q.lostN || 0)); if (G.time < (q.wdT || 0)) continue;
+    if (G.teams[q.team].ai && G.time > 720) continue;   // partie qui s'éternise : l'IA joue son va-tout, plus de décrochage
     const fire = live.filter(u => G.time - u.fireT < 2).length; if (fire * 2 < live.length) continue;   // il faut que l'escouade soit vraiment prise à partie
     if (live.some(u => G.time < (u.forceT || 0)) || live.some(u => u.inB) || q.members.some(u => !u.dead && u.def.shield)) continue;   // ordre impératif, bâtiment tenu ou blindé d'appui : on tient
     let cx = 0, cy = 0; for (const u of live) { cx += u.x; cy += u.y; } cx /= live.length; cy /= live.length;
@@ -754,7 +759,7 @@ function updateGround(u, dt) {
         const s = escortSlot(v, o.slot), dd = dist(u.x, u.y, s.x, s.y);
         if (!(G.time < v.escRst)) { v.escRst = G.time + 1; v.escSpd = 1e9; }
         v.escT = G.time + 0.6; v.escSpd = Math.min(v.escSpd, u.def.speed); if (dd > 75) v.escLagT = G.time + 0.4;
-        if (dd > 6) {
+        if (dd > 6 && !(G.time < (u.escFreeT || 0) && !v.moving)) {
           if (dd < 170 && lineFree(u.x, u.y, s.x, s.y, false)) { u.path = [{ x: s.x, y: s.y }]; u.pi = 0; u.want = null; }
           else { u.repT -= dt; if (u.repT <= 0 && !u.want) { u.repT = 0.6; u.want = { x: s.x, y: s.y }; } }
         } else if (!v.moving) u.ang = turnToward(u.ang, v.ang, 6 * dt);
@@ -1239,7 +1244,7 @@ function updateBounds() {
     // tenir à distance : on ne se rue pas au contact d'un ennemi qu'on ne domine pas nettement ; on le fixe depuis les abris
     { let ne = null, nd = 1e9, nE = 0; forNear(px, py, 330, e => { if (e.team === q.team || e.dead || e.down || e.abandoned || e.kind === 'air' || e.kind === 'struct' || !e.def.weapons.length || !visibleTo(e, q.team)) return; const d = dist(px, py, e.x, e.y); if (d < 330) { nE++; if (d < nd) { nd = d; ne = e; } } });
       const nI = live.filter(u => u.kind === 'inf').length, armor = live.some(u => u.def.shield);
-      if (ne && nd < 235 && !armor && nI < nE * 1.6 && (a.held = (a.held || 0) + 1) <= 40) {
+      if (ne && nd < 235 && !armor && nI < nE * 1.6 && !(G.teams[q.team].ai && G.time > 720) && (a.held = (a.held || 0) + 1) <= 40) {
         for (const u of live) if (u.kind === 'inf' && !u.coverGo && !u.path && u.inCover < 0.3 && G.time > u.coverT) { u.coverT = G.time + 3; seekCover(u, u.x, u.y, 95, ne); }
         if (a.legs) a.mover = a.mover === 1 ? 2 : 1; a.t = 0; a.standoff = G.time; continue;
       }
