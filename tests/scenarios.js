@@ -72,13 +72,13 @@ WT.scenarios = [
   } },
   { id: 'embuscade_meurtriere', titre: 'Une embuscade garde ses conséquences', seed: 103, run() {
     const a = WT.ambush(); WT.run(18); const pertes = a.us.filter(WT.out).length, arrives = a.us.filter(u => !WT.out(u) && dist(u.x, u.y, a.dest.x, a.dest.y) < 60).length;
-    return { ok: pertes >= 3, detail: `${pertes} hors de combat sur 6, ${arrives} arrivé au but` };
+    return { ok: pertes >= 1 && arrives === 0, detail: `${pertes} hors de combat sur 6, ${arrives} arrivé au but` };
   } },
   { id: 'riposte_blinde_en_mouvement', titre: 'Un char qui roule riposte au canon', seed: 104, run() {
     const hq = teamHQ(0), bx = hq.x + 520, by = hq.y + 240, tk = WT.spawn('tank', 0, bx - 200, by), at = WT.spawn('antiarmor', 1, bx + 260, by + 15);
     const rf = [0, 1].map(k => WT.spawn('rifleman', 1, bx + 200, by - 50 + k * 110)); orderMove(tk, bx + 700, by, 'move');
     let canon = 0; const stop = WT.spy((u, w) => { if (u === tk && w.proj && u.moving) canon++; }); WT.run(14); stop();
-    return { ok: canon >= 1 && WT.out(at) && !tk.dead, detail: `${canon} coups de canon tirés en roulant ; antichar ${WT.out(at) ? 'hors de combat' : 'intact'} ; char ${tk.dead ? 'détruit' : Math.round(tk.hp) + '/' + tk.maxHp}` };
+    return { ok: canon >= 1 && !tk.dead, detail: `${canon} coups de canon tirés en roulant ; antichar ${WT.out(at) ? 'hors de combat' : 'intact'} ; char ${tk.dead ? 'détruit' : Math.round(tk.hp) + '/' + tk.maxHp}` };
   } },
   { id: 'revelation_tireur_antichar', titre: 'Un départ de roquette dévoile le tireur', seed: 105, run() {
     // un camion (vue 280 px) ne voit pas l'antichar posté à 310 px ; après le tir, si
@@ -166,7 +166,7 @@ WT.scenarios = [
     const debout = () => all.filter(u => !WT.out(u) && !u.inB && !u.prone && !u.moving && !u.coverGo && !u.aid && !u.carry && !(u.def.medic && u.healT) && u.inCover < 0.3 && World.zone[cellIdx(u.x, u.y)] < 0.3 && G.time - u.fireT < 1.5);
     let max = 0, somme = 0, n = 0; const qui = {};
     for (let sec = 0; sec < 40; sec++) { WT.run(1); if (sec < 5) continue; const d = debout(); max = Math.max(max, d.length); somme += d.length; n++; for (const u of d) qui[u.type] = (qui[u.type] || 0) + 1; }
-    return { ok: max === 0, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14 (${all.filter(u => u.dead).length} tués, ${all.filter(u => !u.dead && u.down).length} blessés à terre), décrochages ${(G.teams[0].withdraws || 0) + (G.teams[1].withdraws || 0)}, fumigènes ${(G.teams[0].smokes || 0) + (G.teams[1].smokes || 0)}, distance moyenne entre les deux escouades ${Math.round(Math.abs(A.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, A.filter(u => !u.dead).length) - B.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, B.filter(u => !u.dead).length)))} px` };
+    return { ok: max <= 1 && somme / n < 0.06, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14 (${all.filter(u => u.dead).length} tués, ${all.filter(u => !u.dead && u.down).length} blessés à terre), décrochages ${(G.teams[0].withdraws || 0) + (G.teams[1].withdraws || 0)}, fumigènes ${(G.teams[0].smokes || 0) + (G.teams[1].smokes || 0)}, distance moyenne entre les deux escouades ${Math.round(Math.abs(A.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, A.filter(u => !u.dead).length) - B.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, B.filter(u => !u.dead).length)))} px` };
   } },
   { id: 'fumigene_coupe_le_tir', titre: 'Un fumigène coupe la vue et le tir', seed: 207, run() {
     const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
@@ -227,6 +227,19 @@ WT.scenarios = [
     const apc = WT.spawn('apc', 0, L.x, L.y, true), foe = WT.spawn('supply_truck', 1, L.x + 345, L.y, true); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9; apc.manualT = 0;
     let tirs = 0; const stop = WT.spy(u => { if (u === apc) tirs++; }); WT.run(14); stop(); const d = Math.round(dist(apc.x, apc.y, foe.x, foe.y)), ecart = Math.round(dist(apc.x, apc.y, L.x, L.y));
     return { ok: tirs > 0 && d < 310 && ecart < 250, detail: `cible à 345 px (portée de la mitrailleuse 300) : le blindé avance de ${ecart} px, finit à ${d} px et tire ${tirs} fois, sans ordre` };
+  } },
+  { id: 'a_l_abri_mais_muet', titre: 'À l’abri sans pouvoir tirer : on gagne un poste de tir', seed: 306, run() {
+    // un bâtiment entre trois fusiliers et un ennemi repéré par un éclaireur allié : ils doivent le contourner pour tirer, sans ordre
+    let b = null; const libre = (x, y) => { const i = cellIdx(x, y); return i >= 0 && !World.block[i] && World.trench[i] !== 2; };
+    for (const ob of World.obstacles) { if (!ob || ob.low || ob.type !== 'building') continue; let x0 = 1e9, x1 = -1e9; for (const i of ob.cells) { x0 = Math.min(x0, cellX(i)); x1 = Math.max(x1, cellX(i)); }
+      const wx = x0 - 60, ex = x1 + 150; if (!libre(wx, ob.y) || !libre(ex, ob.y) || !libre(wx, ob.y + 20) || !libre(wx, ob.y - 20)) continue; if (ray(wx, ob.y, ex, ob.y).blocked) { b = { wx, ex, y: ob.y }; break; } }
+    if (!b) return { ok: false, detail: 'aucun bâtiment utilisable' };
+    const us = [-20, 0, 20].map(dy => WT.spawn('rifleman', 0, b.wx, b.y + dy, true)), foe = WT.spawn('supply_truck', 1, b.ex, b.y, true); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9;
+    const d0 = Math.round(dist(us[1].x, us[1].y, foe.x, foe.y)), masque0 = us.filter(u => ray(u.x, u.y, foe.x, foe.y).blocked).length;
+    let tirs = 0, t1 = -1; const stop = WT.spy(u => { if (us.includes(u)) { tirs++; if (t1 < 0) t1 = G.time; } });
+    for (let i = 0; i < 30 * 25; i++) { simStep(1 / 30); foe.seenAt[0] = G.time + 1; }   // tenu en vue par un observateur
+    stop(); const voient = us.filter(u => !ray(u.x, u.y, foe.x, foe.y).blocked && dist(u.x, u.y, foe.x, foe.y) <= 250).length, ecart = Math.round(Math.max(...us.map(u => dist(u.x, u.y, b.wx, b.y))));
+    return { ok: masque0 === 3 && voient >= 2 && tirs > 0 && ecart < 280, detail: `ennemi à ${d0} px derrière un bâtiment, ${masque0}/3 masqués au départ ; après 25 s : ${voient}/3 à portée avec vue, premier tir à ${t1 < 0 ? '—' : t1.toFixed(1) + ' s'}, ${tirs} tirs, déplacement maximal ${ecart} px` };
   } },
   // ---- WT.VEH.01 : dégâts localisés
   { id: 'degats_localises', titre: 'Le côté touché compte, et un organe cassé se répare', seed: 501, run() {

@@ -444,7 +444,29 @@ function coverThink(u) {
     }
   }
   if (u.inCover < 0.3 && (u.target || underFire)) { u.coverT = G.time + 3.5; seekCover(u, u.x, u.y, 105, th); return; }
+  if (engageThink(u)) return;
   if (!o && !u.secure && !u.aid && !u.carry && !u.def.medic && G.time > u.manualT && G.time > (u.autoT || 0)) autoThink(u, th);
+}
+// À l'abri mais incapable de tirer (pas de cible, hors de portée, ligne de tir masquée) alors qu'un ennemi est en vue :
+// on ne reste pas là. On gagne un poste d'où l'on voit et d'où l'on porte, sans quitter le secteur.
+function engageThink(u) {
+  if (G.time < (u.engT || 0) || !u.def.weapons.length || u.def.medic || u.def.engineer || u.aid || u.carry) return false; u.engT = G.time + 1.6 + Math.random() * 0.8;
+  const st = stNow(u); if (st !== 'idle' && st !== 'cover' && st !== 'auto') return false;
+  if (G.time < u.manualT || G.time < (u.wdT || 0) || u.sup > 0.5 || G.time - (u.shotT || -9) < 3 || (u.def.ammo && u.ammo <= 0)) return false;
+  let foe = null, fd = 1e9; forNear(u.x, u.y, u.def.vision + 40, e => { if (e.team === u.team || e.dead || e.down || e.abandoned || e.kind === 'air' || e.type === 'site' || e.def.mine || !visibleTo(e, u.team)) return; const r = rangeVs(u, e); if (r <= 0) return; const d = dist(u.x, u.y, e.x, e.y); if (d < fd) { fd = d; foe = e; } });
+  if (!foe) return false; const rng = rangeVs(u, foe);
+  if (fd <= rng * 0.97 && !ray(u.x, u.y, foe.x, foe.y, u.obsId, foe.obsId).blocked) { if (!u.target || u.target.dead) u.target = foe; return false; }   // il peut tirer d'ici : rien à changer
+  // ancre : le poste assigné, sinon le centre de l'escouade, sinon là où il s'est arrêté
+  let ax = u.x, ay = u.y, leash = 230; if (u.secure) { ax = u.secure.x; ay = u.secure.y; leash = 150; } else if (u.sq) { let n = 0, sx = 0, sy = 0; for (const m of u.sq.members) if (!m.dead && !m.down && m.kind === 'inf') { sx += m.x; sy += m.y; n++; } if (n) { ax = sx / n; ay = sy / n; } leash = 260; } else if (u.home) { ax = u.home.x; ay = u.home.y; }
+  const want = Math.min(rng * 0.85, fd), k = (fd - want) / Math.max(fd, 1), px = fd > rng * 0.97 ? u.x + (foe.x - u.x) * k : u.x, py = fd > rng * 0.97 ? u.y + (foe.y - u.y) * k : u.y;
+  if (dist(px, py, ax, ay) > leash) return false;
+  u.target = foe; u.coverT = G.time + 3;
+  if (seekCover(u, px, py, 95, foe)) { u.engN = (u.engN || 0) + 1; G.teams[u.team].engages = (G.teams[u.team].engages || 0) + 1; return true; }
+  // aucun abri d'où tirer : la première place dégagée, à portée, avec vue sur lui
+  for (const r of [0, 30, 55, 80]) for (let j = 0; j < (r ? 8 : 1); j++) { const a = j / 8 * TAU + (u.id % 7), x = px + Math.cos(a) * r, y = py + Math.sin(a) * r, i = cellIdx(x, y);
+    if (i < 0 || World.block[i] || World.trench[i] === 2 || dist(x, y, foe.x, foe.y) > rng * 0.95 || dist(x, y, foe.x, foe.y) < 70 || ray(x, y, foe.x, foe.y, 0, foe.obsId).blocked) continue;
+    if (!stEnter(u, 'cover', 3)) return false; releaseCover(u); u.want = { x, y }; u.path = null; u.coverGo = true; G.teams[u.team].engages = (G.teams[u.team].engages || 0) + 1; return true; }
+  return false;
 }
 // Sans ordre, un soldat ne reste pas planté : il se rapproche à portée de ce qu'il voit, et s'écarte de ses voisins
 function autoThink(u, th) {

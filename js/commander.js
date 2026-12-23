@@ -99,6 +99,11 @@ function aiPick(T, cnt) {
   if (c('supply_truck') < 1 && m > 0.6) return 'supply_truck';
   if (m > 4.5 && inf >= 6 && c('command_truck') < 1 && !T.hasCommand) return 'command_truck';   // sans radar, pas de frappe : l'IA s'en dote dès qu'elle le peut
   if (inf < 6) return ['rifleman', 'rifleman', 'machinegunner', 'antiarmor'][Math.floor(Math.random() * 4)];   // armée décimée : on reconstitue l'infanterie d'abord
+  // armée interarmes : tant qu'il manque des blindés ou des drones par rapport à l'infanterie, on comble ce manque d'abord
+  { const vehN = ['buggy', 'atgm_buggy', 'mrap', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'tos', 'anti_air', 'sam_apc'].reduce((n, k) => n + c(k), 0), airN = ['drone', 'fixed_drone', 'loiter', 'shahed', 'ucav', 'helicopter', 'assault_helicopter'].reduce((n, k) => n + c(k), 0) + c('droneop');
+    const ok = k => !denied(team, k), pickOf = list => { const l = list.filter(ok); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
+    if (m > 1.2 && vehN < 1 + Math.floor(inf / 5) + Math.floor(m / 3) && Math.random() < 0.8) { const p = pickOf(m < 2.5 ? ['buggy', 'apc', 'mrap', 'apc'] : m < 4 ? ['apc', 'mrap', 'ifv', 'ifv', 'atgm_buggy'] : ['ifv', 'tank', 'tank', 'apc', 'atgm_buggy', 'artillery', m > 6 ? 'mlrs' : 'ifv', m > 6 ? 'tos' : 'tank']); if (p) return p; }
+    if (m > 1.5 && airN < Math.min(5, 1 + Math.floor(m / 2)) && Math.random() < 0.7) { const p = pickOf(m < 3 ? ['drone', 'drone', 'fixed_drone', 'droneop'] : m < 5 ? ['drone', 'loiter', 'droneop', 'fixed_drone'] : ['loiter', 'shahed', 'ucav', 'drone', 'droneop', m > 7 ? 'helicopter' : 'loiter', m > 7 ? 'assault_helicopter' : 'drone']); if (p && !(p === 'fixed_drone' && c('fixed_drone') >= 1)) return p; } }
   const W = [], add = (k, w, max) => { if (w > 0 && !denied(team, k) && (max === undefined || c(k) < max)) W.push([k, w]); };
   const enemyDrones = G.units.some(u => u.team !== team && u.kind === 'air' && !u.dead && u.everSeen[team] && (u.def.kamikaze || u.def.battery || u.type === 'ucav'));
   if (c('medic') < 1 + Math.floor(inf / 8)) add('medic', 3);
