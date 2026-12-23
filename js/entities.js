@@ -136,6 +136,7 @@ function combat(u, dt) {
     const w = WEAPONS[ws[i]];
     if (cd[i] > 0 || !wOK(w, t) || d > w.range || (w.minRange && d < w.minRange)) continue;
     if (w.still && u.moving) continue;
+    if (u.inV && w.proj) continue;   // pas de roquette ni d'obus tirés de l'intérieur
     if (w.face && Math.abs(angDiff(u.ang, a)) > 0.14) continue;
     if (u.def.ammo && u.ammo < w.use) continue;
     if (!w.indirect && t.kind !== 'air' && u.kind !== 'air') {
@@ -145,7 +146,7 @@ function combat(u, dt) {
     fireWeapon(u, i, w, t, d, a, cover, hx, hy);
   }
   // grenades : on déloge l'ennemi retranché
-  if (u.grenades > 0 && t.kind === 'inf' && d > 55 && d < 175 && G.time > u.grenT && !u.moving && (t.inCover > 0.3 || Math.random() < 0.15)) {
+  if (u.grenades > 0 && !u.inV && t.kind === 'inf' && d > 55 && d < 175 && G.time > u.grenT && !u.moving && (t.inCover > 0.3 || Math.random() < 0.15)) {
     u.grenades--; u.grenT = G.time + rand(7, 11);
     const tx = t.x + rand(-14, 14), ty = t.y + rand(-14, 14);
     G.projs.push({ kind: 'grenade', x: u.x, y: u.y, sx: u.x, sy: u.y, tx, ty, team: u.team, owner: u, dmg: 120, ap: 0, splash: 48, t: 0, T: 0.55 + d / 260 });
@@ -164,7 +165,7 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   else u.cd[i] = w.cd * rand(0.9, 1.15);
   if (w.proj) { spawnProj(w, u, t, mx, my, d); addFx('muzzle', mx, my, { rot: a, life: 0.1, s: 0.42 }); muzzleFx(w, mx, my, a, u); return; }
   let ch = w.acc * (1 - 0.55 * u.sup) * (1 - 0.3 * d / w.range);
-  if (u.kind === 'inf' && u.moving) ch *= 0.5;
+  if (u.inV) ch *= 0.5; else if (u.kind === 'inf' && u.moving) ch *= 0.5;   // tir par une meurtrière ou une portière : peu précis
   if (t.kind === 'inf') {
     const zi = cellIdx(t.x, t.y), z = zi >= 0 && d > 60 ? World.zone[zi] : 0; if (z > cover) cover = z;
     if (t.inB && cover < 0.68) cover = 0.68;   // à l'abri derrière une fenêtre
@@ -801,17 +802,42 @@ function squadContact(q, live, c) {
 // d'elle-même en bonds alternés : une équipe avance d'une centaine de pas et se met à couvert pendant que l'autre la protège.
 function updateBounds() {
   const cen = arr => { let x = 0, y = 0; for (const u of arr) { x += u.x; y += u.y; } return { x: x / arr.length, y: y / arr.length }; };
+  // filet de sécurité (IA) : un blindé à l'arrêt, sans ordre de progression, ne garde personne à bord
+  for (const v of G.units) if (!v.dead && v.kind === 'veh' && v.pax && v.pax.length && G.teams[v.team].ai && !v.moving) {
+    const q = G.squads.find(q => q.members.includes(v)); if (!q || !q.adv) unloadVehicle(v);
+  }
   for (const q of G.squads) {
     const a = q.adv; if (!a) continue; a.t += 0.3;
     const live = q.members.filter(u => !u.dead && !u.down && !u.inV && !u.retreat && u.kind !== 'air'); if (!live.length) { q.adv = null; continue; }
     const t1 = live.filter(u => u.ft === 1), t2 = live.filter(u => u.ft === 2), sup = live.filter(u => !u.ft);
     const tag = arr => { for (const u of arr) if (u.order) { u.order.adv = a; if (a.key) u.order.key = a.key; } };
-    const finish = () => { q.adv = null; if (a.fin) { secureArea(live, a.x, a.y, a.fin.r, q.team, a.key); q.secure = { x: a.x, y: a.y, r: a.fin.r }; } };
+    const dismount = () => { let n = 0; for (const v of q.members) if (!v.dead && v.pax && v.pax.length) n += unloadVehicle(v).length; a.riding = false; return n; };
+    const finish = () => { q.adv = null; dismount(); if (a.fin) { secureArea(q.members.filter(u => !u.dead && !u.down && !u.retreat && u.kind !== 'air'), a.x, a.y, a.fin.r, q.team, a.key); q.secure = { x: a.x, y: a.y, r: a.fin.r }; } };
+    // ---- escouade portée (IA) : on monte dans les blindés pour un long trajet, on descend au contact ou à l'arrivée
+    if (q.autoMount && a.mode !== 'mount') {   // état relu à chaque fois : un nouvel ordre en route ne laisse personne enfermé
+      const carr = q.members.filter(v => !v.dead && v.pax && v.pax.length), cl = cen(live);
+      a.riding = carr.length > 0;
+      if (a.riding && (squadContact(q, live, cl) || carr.some(v => dist(v.x, v.y, a.x, a.y) < 250 || G.time - v.lastHitT < 2))) { dismount(); a.mounted = true; a.mode = null; continue; }
+    }
+    if (a.mode === 'mount') {   // on attend que tout le monde soit monté (14 s au plus)
+      if (a.t < 14 && q.members.some(u => !u.dead && !u.down && u.order && u.order.type === 'board')) continue;
+      for (const u of q.members) if (u.order && u.order.type === 'board') u.order = null;
+      a.mode = null; a.riding = q.members.some(v => !v.dead && v.pax && v.pax.length); a.mounted = true; continue;
+    }
     const two = t1.length > 0 && t2.length > 0, contact = two && squadContact(q, live, cen(live));
     if (contact) a.calm = 0; else a.calm += 0.3;
     if (!(two && (contact || (a.mode === 'bound' && a.calm < 5)))) {
       // ---- marche en formation
-      if (a.mode !== 'march') { a.mode = 'march'; a.t = 0; formationMove(live, a.x, a.y, q.formation, a.type); tag(live); }
+      if (a.mode !== 'march') {
+        if (q.autoMount && !a.mounted && !squadContact(q, live, cen(live))) {
+          const carr = live.filter(v => v.kind === 'veh' && v.pax), foot = live.filter(u => u.kind === 'inf'), cl = cen(live);
+          if (carr.length && foot.length >= 2 && dist(cl.x, cl.y, a.x, a.y) > 700) {
+            let k = 0; for (const v of carr) { orderStop(v); let free = v.def.carry - livePax(v).length; while (free > 0 && k < foot.length) { orderBoard(foot[k++], v); free--; } }
+            a.mode = 'mount'; a.t = 0; continue;
+          }
+        }
+        a.mode = 'march'; a.t = 0; formationMove(live, a.x, a.y, q.formation, a.type); tag(live);
+      }
       else if (a.t > 0.8 && !live.some(u => u.order && u.order.adv === a)) finish();
       continue;
     }

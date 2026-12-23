@@ -49,6 +49,9 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
   En sécurisant une zone, une partie des soldats s'installe d'elle-même dans les maisons libres.
 - **Transport** — buggy (2), VCI (4), blindé léger (6) et hélicoptère (8) embarquent des fantassins (clic droit
   sur le véhicule) et les débarquent par l'arrière (U). Véhicule détruit : passagers éjectés et blessés.
+  Les premiers montés tirent par les meurtrières ou les portières (4 dans le blindé léger, 2 dans le VCI, le buggy
+  et l'hélicoptère), armes légères seulement et avec moins de précision. L'IA fait monter son infanterie pour les
+  longs trajets et la fait descendre au contact, sous le feu ou à l'approche de l'objectif.
 - **Balles visibles** — chaque tir est un trait lumineux qui part du canon et file jusqu'à sa cible ; l'impact
   se produit à l'arrivée.
 - **Carte** — campagne d'arrière-saison coupée par une rivière : trois ponts de bois et deux gués pour les

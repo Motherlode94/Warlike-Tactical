@@ -56,7 +56,11 @@ function simStep(dt) {
   const units = G.units;
   for (let i = 0; i < units.length; i++) {
     const u = units[i]; if (u.dead) continue;
-    if (u.inV) { u.x = u.inV.x; u.y = u.inV.y; continue; }   // passager : il suit son véhicule
+    if (u.inV) {   // passager : il suit son véhicule ; les premiers montés tirent par les meurtrières
+      const v = u.inV; u.x = v.x; u.y = v.y;
+      if (v.def.ports && u.def.weapons.length && v.pax.indexOf(u) < v.def.ports) { u.moving = v.moving && v.kind !== 'air'; u.scanT -= dt; if (u.scanT <= 0) { u.scanT = 0.35 + Math.random() * 0.2; acquire(u); } combat(u, dt); }
+      continue;
+    }
     if (u.flash > 0) u.flash -= dt; if (u.sup > 0) u.sup = Math.max(0, u.sup - dt * 0.22);
     // stabilisé : le saignement est presque stoppé (il tient plusieurs minutes), mais il faut encore un infirmier ou des brancardiers
     if (u.down) { if (!u.inTent && !(u.carrier && u.carrier.tent)) { u.bleed -= dt * (u.stab ? 0.15 : 1); if (u.bleed <= 0) killUnit(u); } continue; }
@@ -131,7 +135,7 @@ function aiThink(T, dt) {
   const free = mine.filter(u => u.kind !== 'struct' && u.def.weapons.length && !u.def.medic && !u.def.engineer && (!u.squad || u.squad.dead));
   if (G.time > T.firstWave && (free.length >= T.squadSize || (!T.squads.length && free.length >= 4))) {
     const s = { units: free.slice(), dead: false, objT: 0, obj: null }; for (const u of free) u.squad = s; T.squads.push(s);
-    const grd = free.filter(u => u.kind === 'inf' || u.kind === 'veh'); if (grd.length >= 2) s.q = makeSquad(team, grd);   // vraie escouade : formation, équipes de tir, bonds au contact T.squadSize = Math.min(9, T.squadSize + 1);
+    const grd = free.filter(u => u.kind === 'inf' || u.kind === 'veh'); if (grd.length >= 2) { s.q = makeSquad(team, grd); s.q.autoMount = true; }   // vraie escouade : formation, équipes de tir, bonds au contact T.squadSize = Math.min(9, T.squadSize + 1);
   }
   T.squads = T.squads.filter(s => { s.units = s.units.filter(u => !u.dead); if (!s.units.length) { s.dead = true; return false; } return true; });
   const defend = G.time - T.hqHitT < 12, lose = G.points.filter(p => p.owner !== team), owned = G.points.length - lose.length;
@@ -152,6 +156,7 @@ function aiThink(T, dt) {
     if (s.objT <= 0) {
       s.objT = 6;
       const go = [], q = s.q && s.q.members.length ? s.q : null, point = obj.key !== 'hq' && obj.key !== 'def';
+      if (q && !q.adv) for (const v of q.members) if (!v.dead && v.pax && v.pax.length) unloadVehicle(v);   // personne ne reste enfermé à l'arrêt
       if (q) {   // l'escouade reçoit un seul ordre ; marche, bonds et déploiement final sont gérés par elle
         const lv = q.members.filter(u => !u.dead && !u.down); let qx = 0, qy = 0; for (const u of lv) { qx += u.x; qy += u.y; }
         const far = lv.length && dist(qx / lv.length, qy / lv.length, obj.x, obj.y) > 170;
