@@ -215,7 +215,7 @@ WT.scenarios = [
     for (let i = 0; i < 240; i++) { simStep(1 / 30); f2.path = null; f2.want = null; f2.coverGo = false; camion = Math.max(camion, Math.round(dist(tr.x, tr.y, f2.x, f2.y) - 200)); } replis = (G.teams[0].vehWd || 0) - w0;
     tr.dead = true; f2.dead = true; WT.run(0.3);
     for (const force of [false, true]) {
-      const tk = WT.spawn('tank', 0, L.x, L.y, true), foe = WT.spawn('tank', 1, L.x + 290, L.y, true); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9; tk.hp = tk.maxHp * 0.4; tk.bailRoll = true; if (force) tk.forceT = G.time + 40;
+      const tk = WT.spawn('tank', 0, L.x, L.y, true), foe = WT.spawn('tank', 1, L.x + 290, L.y, true); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9; foe.flankT = 1e9; tk.hp = tk.maxHp * 0.4; tk.bailRoll = true; if (force) tk.forceT = G.time + 40;
       const x0 = tk.x; let etat = ''; for (let i = 0; i < 30 * 9; i++) { simStep(1 / 30); if (stNow(tk) === 'withdraw') etat = 'withdraw'; if (tk.hp < tk.maxHp * 0.2) tk.hp = tk.maxHp * 0.2; }
       r.push({ recul: Math.round(dist(tk.x, tk.y, foe.x, foe.y) - 290), etat, mort: tk.dead }); tk.dead = true; foe.dead = true; WT.run(0.3);
     }
@@ -257,11 +257,19 @@ WT.scenarios = [
   { id: 'antichar_cherche_le_flanc', titre: 'Face à un char, l’antichar gagne le flanc avant de tirer', seed: 503, run() {
     const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
     const tk = WT.spawn('tank', 1, L.x + 250, L.y, true); tk.ang = Math.PI; tk.cd = tk.cd.map(() => 9999); tk.hp = tk.maxHp = 9e5; tk.wdT = 1e9; tk.manualT = 1e9; tk.autoT = 1e9;
-    const at = WT.spawn('antiarmor', 0, L.x, L.y, true), zones = []; const z0 = hitZone(tk, at, null, true);
-    const d0 = damage; let tirs = 0; const stop = WT.spy((u, w) => { if (u === at && w.proj) tirs++; });
-    for (let i = 0; i < 30 * 26; i++) { simStep(1 / 30); tk.ang = Math.PI; tk.path = null; tk.want = null; tk.order = null; }
+    const at = WT.spawn('antiarmor', 0, L.x, L.y, true), zones = {}; const z0 = hitZone(tk, at, null, true); at.ammo = 999; let hp = tk.hp, tirs = 0; const stop = WT.spy((u, w) => { if (u === at && w.proj) tirs++; });
+    for (let i = 0; i < 30 * 60; i++) { simStep(1 / 30); tk.ang = Math.PI; tk.path = null; tk.want = null; tk.order = null; if (tk.hp < hp) { hp = tk.hp; zones[tk.lastZone] = (zones[tk.lastZone] || 0) + 1; } }
     stop(); const z1 = hitZone(tk, at, null, true), fl = G.teams[0].flanks || 0;
-    return { ok: z0 === 'front' && z1 !== 'front' && fl >= 1 && tirs >= 1, detail: `au départ, l’antichar est ${HIT_ZONE[z0].nom} du char ; après 26 s il est ${HIT_ZONE[z1].nom}, ${fl} manœuvre(s) de flanc, ${tirs} roquette(s) tirée(s), dernier coup reçu par le char : ${tk.lastZone ? HIT_ZONE[tk.lastZone].nom : 'aucun'}` };
+    const caisse = (zones.side || 0) + (zones.rear || 0), plaque = zones.front || 0, tour = (zones.tfront || 0) + (zones.tside || 0) + (zones.trear || 0);
+    return { ok: z0 === 'front' && z1 !== 'front' && fl >= 1 && tirs >= 1 && caisse >= 1 && plaque === 0, detail: `parti de face, l’antichar finit côté ${HIT_ZONE[z1].nom} (${fl} manœuvre) ; ${tirs} roquettes en 60 s ; coups au but : ${caisse} dans le flanc ou l’arrière de la caisse, ${plaque} dans la plaque avant, ${tour} dans la tourelle (qui, elle, suit le tireur)` };
+  } },
+  { id: 'char_cherche_le_flanc', titre: 'Char contre char : on cherche le flanc', seed: 504, run() {
+    const L = WT.openLine(340); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const foe = WT.spawn('tank', 1, L.x + 320, L.y, true); foe.ang = Math.PI; foe.cd = foe.cd.map(() => 9999); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9; foe.manualT = 1e9; foe.autoT = 1e9; foe.flankT = 1e9;
+    const tk = WT.spawn('tank', 0, L.x, L.y, true), z0 = hitZone(foe, tk, null, true), zones = {}; let hp = foe.hp;
+    for (let i = 0; i < 30 * 40; i++) { simStep(1 / 30); foe.ang = Math.PI; foe.path = null; foe.want = null; foe.order = null; if (foe.hp < hp) { hp = foe.hp; zones[foe.lastZone] = (zones[foe.lastZone] || 0) + 1; } }
+    const z1 = hitZone(foe, tk, null, true), fl = G.teams[0].flanks || 0, caisse = (zones.side || 0) + (zones.rear || 0);
+    return { ok: z0 === 'front' && z1 !== 'front' && fl >= 1 && caisse >= 1, detail: `parti de face à 320 px, le char finit côté ${HIT_ZONE[z1].nom} (${fl} manœuvre) ; coups au but : ${caisse} dans le flanc ou l’arrière de la caisse, ${zones.front || 0} dans la plaque avant, ${(zones.tfront || 0) + (zones.tside || 0) + (zones.trear || 0)} dans la tourelle` };
   } },
   // ---- WT.UI.01 : lisibilité tactique
   { id: 'apercu_et_orientation', titre: 'L’aperçu ne donne aucun ordre ; l’orientation choisie est respectée', seed: 401, run() {

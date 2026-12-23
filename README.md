@@ -205,7 +205,7 @@ refus d'ordre · cloué au sol · gagne un abri · exécute un ordre · initiati
 - Un bon tiers des coups prend la tourelle, qui a son propre blindage (×0,65 de face, ×0,95 de flanc, ×1,3 par l'arrière) et sa propre orientation.
 - Mine : par le dessous (×1,3), train de roulement cassé six fois sur dix.
 - Les véhicules non blindés n'ont pas de côté plus solide, mais leurs organes cassent comme les autres.
-- Un antichar à pied qui se trouve face à la plaque avant d'un char, et sur qui on ne tire pas, gagne le flanc avant de tirer.
+- Un antichar à pied face à la plaque avant d'un char, tant qu'il n'est pas cloué, gagne le flanc avant de tirer. Un blindé armé d'un canon ou de missiles fait de même contre un autre blindé (hors ordre de déplacement simple ou impératif).
 
 ## Lisibilité tactique (WT.UI.01)
 
@@ -218,7 +218,7 @@ refus d'ordre · cloué au sol · gagne un abri · exécute un ordre · initiati
 
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue vingt-quatre situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue vingt-cinq situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 

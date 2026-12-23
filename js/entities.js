@@ -433,7 +433,7 @@ function coverThink(u) {
   const o = u.order, free = !o || (o.type === 'amove' && u.engaged);
   if (!free) return;
   const underFire = G.time - u.lastHitT < 2 || G.time - u.fireT < 2;
-  if (u.def.at && !underFire && G.time > (u.flankT || 0)) {   // face à un blindé, un antichar ne tire pas dans la plaque avant s'il peut gagner le flanc
+  if (u.def.at && u.sup < 0.45 && G.time - u.lastHitT > 1.5 && G.time > (u.flankT || 0)) {   // face à un blindé, un antichar ne tire pas dans la plaque avant s'il peut gagner le flanc
     const t = u.target;
     if (t && !t.dead && t.kind === 'veh' && t.def.armor >= 2 && !t.abandoned && hitZone(t, u, null, true) === 'front') {
       u.flankT = G.time + 9; const dd = dist(u.x, u.y, t.x, t.y), R = clamp(dd, 130, rangeVs(u, t) * 0.82), side = angDiff(t.ang, Math.atan2(u.y - t.y, u.x - t.x)) >= 0 ? 1 : -1;
@@ -511,6 +511,16 @@ function vehThink(u) {
     orderMove(u, cellX(f), cellY(f), 'move'); u.wdT = G.time + 35; u.manualT = G.time + 12; G.teams[u.team].vehWd = (G.teams[u.team].vehWd || 0) + 1;
     if (u.team === G.view && !G.observer) say(d.name + ' se replie : ' + (d.weapons.length ? 'trop endommagé' : 'pris sous le feu'), 'bad');
     return;
+  }
+  // blindé contre blindé : plutôt que d'échanger des coups plaque avant contre plaque avant, on cherche le flanc
+  if (d.weapons.length && G.time > (u.flankT || 0) && u.hp > u.maxHp * 0.5 && !u.immob && G.time > u.manualT && G.time > (u.forceT || 0) && (st === 'idle' || (st === 'order' && u.order && u.order.type === 'amove'))) {
+    const t = u.target, w0 = WEAPONS[d.weapons[0]];
+    if (t && !t.dead && t.kind === 'veh' && t.def.armor >= 2 && !t.abandoned && w0.proj && (w0.ap || 0) >= 4 && !w0.indirect && hitZone(t, u, null, true) === 'front') {
+      u.flankT = G.time + 14; const dd = dist(u.x, u.y, t.x, t.y), R = clamp(dd, 170, (w0.range || 300) * 0.8), side = angDiff(t.ang, Math.atan2(u.y - t.y, u.x - t.x)) >= 0 ? 1 : -1;
+      for (const [sd, off] of [[side, 1.6], [side, 1.25], [-side, 1.6], [-side, 1.25], [side, 1.0], [-side, 1.0]]) { const a = t.ang + sd * off, px = t.x + Math.cos(a) * R, py = t.y + Math.sin(a) * R;
+        if (px < 30 || py < 30 || px > WORLD_W - 30 || py > WORLD_H - 30 || dist(px, py, u.x, u.y) > 470) continue; const f = nearestFree(Math.floor(px / CELL), Math.floor(py / CELL), true); if (f < 0 || dist(cellX(f), cellY(f), px, py) > 90 || hitZone(t, { x: cellX(f), y: cellY(f) }, null, true) === 'front') continue;
+        if (!stEnter(u, 'cover', 7)) break; u.want = { x: cellX(f), y: cellY(f) }; u.path = null; u.engaged = false; G.teams[u.team].flanks = (G.teams[u.team].flanks || 0) + 1; return; }
+    }
   }
   if (st !== 'idle' || !d.weapons.length || d.weapons.some(n => WEAPONS[n].indirect) || G.time < u.manualT || G.time < (u.autoT || 0) || G.time < (u.wdT || 0) - 15) return;
   u.autoT = G.time + 2; const t = u.target; if (!t || t.dead || t.kind === 'air') return;
