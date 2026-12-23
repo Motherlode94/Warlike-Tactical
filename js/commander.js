@@ -2,6 +2,14 @@
 // ============================================================
 //  Partie : initialisation, économie, IA du commandant adverse
 // ============================================================
+// Table de triche : effets entretenus (munitions, frappe prête)
+function cheatTick() {
+  const C = G.cheat; if (!C || !C.used) return; const T = G.teams[G.view];
+  if (C.ammo) for (const u of G.units) if (!u.dead && u.team === G.view && u.def.ammo) u.ammo = u.def.ammo;
+  if (C.strike) { T.strikeT = 0; T.hasCommand = true; }
+}
+// QG ennemi le plus proche encore debout
+function enemyHQ(team) { const me = teamHQ(team) || { x: World.hq[Math.min(team, World.hq.length - 1)].cx * CELL, y: World.hq[Math.min(team, World.hq.length - 1)].cy * CELL }; let b = null, bd = 1e9; for (const u of G.units) if (!u.dead && u.def.hq && u.team !== team) { const d = dist(me.x, me.y, u.x, u.y); if (d < bd) { bd = d; b = u; } } return b; }
 function mkTeam(t, ai, mult) {
   return { id: t, supply: ECO.start, income: 0, pop: 0, popCap: ECO.popBase, points: 0, strikeT: 20, ai, mult: mult || 1, kills: 0, lost: 0, saved: 0, made: 0,
     aiT: 2 - t, firstWave: 20, sqN: 0, squads: [], squadSize: 5, next: null, hqHitT: -99, hitT: -99, buildT: 20, hasCommand: false, front: { x: 0, y: 0 } };
@@ -9,23 +17,29 @@ function mkTeam(t, ai, mult) {
 function initGame(opts) {
   opts = opts || {};
   G.parts = []; G.fires = []; G.squads = []; G.nextSq = 1; G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
+  G.cheat = { used: false }; G.alert = null; G.visMul = { clear: 1, mist: 0.8, night: 0.65 }[opts.weather] || 1; G.weather = opts.weather || 'clear';
   G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
-  genMap(G.seed);
+  const mode = G.mode = opts.mode || 'classic', NT = mode === 'skirmish' ? 4 : 2;
+  genMap(G.seed, NT);
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
-  G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; G.teams[0].fac = opts.fac ? 1 : 0; G.teams[1].fac = 1 - G.teams[0].fac;
+  G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; if (NT > 2) G.teams.push(mkTeam(2, true, diff), mkTeam(3, true, diff));
+  G.teams.forEach((T, t) => { T.fac = (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });
   if (opts.demo) G.teams[0].firstWave = 4;   // IA contre IA : les deux camps partent tout de suite
-  G.teams[1].firstWave = opts.demo ? 4 : { easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45;
+  for (let t = 1; t < NT; t++) G.teams[t].firstWave = opts.demo ? 4 : (mode === 'quick' ? 8 : ({ easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45) + (t - 1) * 12);
+  if (mode === 'quick') { for (const T of G.teams) T.supply = 1400; G.limit = 480; } else G.limit = 0;   // combat rapide : gros moyens d'entrée, huit minutes
   G.points = World.pts.map(p => ({ x: p.cx * CELL, y: p.cy * CELL, name: p.name, v: 0, owner: -1, n0: 0, n1: 0 }));
-  const sw = !!opts.swap;
-  for (const t of [0, 1]) G.teams[t].dir = (sw ? 1 - t : t) ? -1 : 1;
-  for (const t of [0, 1]) {
-    const h = World.hq[sw ? 1 - t : t], hx = h.cx * CELL, hy = h.cy * CELL, dir = G.teams[t].dir, e = World.hq[sw ? t : 1 - t];
+  const sw = !!opts.swap && NT === 2, slot = t => t < 2 ? (sw ? 1 - t : t) : t;
+  for (let t = 0; t < NT; t++) G.teams[t].dir = World.hq[slot(t)].cx > GW / 2 ? -1 : 1;
+  for (let t = 0; t < NT; t++) {
+    const h = World.hq[slot(t)], hx = h.cx * CELL, hy = h.cy * CELL, dir = G.teams[t].dir;
+    let e = null, ed = 1e9; for (let k = 0; k < NT; k++) if (k !== t) { const o = World.hq[slot(k)], d = Math.hypot(o.cx - h.cx, o.cy - h.cy); if (d < ed) { ed = d; e = o; } }
     G.teams[t].front = { x: e.cx * CELL, y: e.cy * CELL };
-    spawnUnit('bunker', t, hx - dir * 12, hy + 12, {}).everSeen = [true, true];
+    spawnUnit('bunker', t, hx - dir * 12, hy + 12, {}).everSeen = [true, true, true, true];
     const start = [['rifleman', 150, -70], ['rifleman', 150, -30], ['rifleman', 150, 30], ['rifleman', 150, 70], ['rifleman', 185, 0], ['machinegunner', 185, -50], ['antiarmor', 185, 50],
       ['medic', 110, -90], ['engineer', 110, 90], ['supply_truck', 30, 130], ['scout', 215, 0]];
+    if (mode === 'quick') start.push(['apc', 120, -140], ['tank', 150, 140], ['buggy', 250, -40], ['mortar', 90, 0], ['sniper', 230, 60], ['manpads', 140, 110], ['droneop', 100, 60]);
     const first = [];
     for (const [type, ox, oy] of start) {
       const f = nearestFree(Math.floor((hx + dir * ox) / CELL), Math.floor((hy + oy) / CELL), UNITS[type].kind === 'veh');
@@ -34,7 +48,7 @@ function initGame(opts) {
     }
     makeSquad(t, first);
   }
-  G.cam = { x: World.hq[sw ? 1 : 0].cx * CELL + G.teams[0].dir * 260, y: World.hq[0].cy * CELL, z: (typeof window !== 'undefined' && (window.innerHeight < 520 || window.innerWidth < 720)) ? 0.72 : 1 };
+  G.cam = { x: World.hq[slot(0)].cx * CELL + G.teams[0].dir * 260, y: World.hq[slot(0)].cy * CELL, z: (typeof window !== 'undefined' && (window.innerHeight < 520 || window.innerWidth < 720)) ? 0.72 : 1 };
   rebuildHash(); updateVision();
 }
 
@@ -55,7 +69,8 @@ function economy(dt) {
     for (const u of G.units) { if (u.dead || u.abandoned || !u.def.convoy) continue; const T = G.teams[u.team], hq = teamHQ(u.team); if (!hq) continue;   // arrivée des camions
       if (dist(u.x, u.y, hq.x, hq.y) < hq.r + 95) { T.supply += u.haul; T.delivered = (T.delivered || 0) + u.haul; if (u.team === G.view) say('Camion arrivé : +' + Math.round(u.haul) + ' de ravitaillement', 'good'); u.haul = 0; u.dead = true; G.sel = G.sel.filter(x => x !== u); }
       else if (!u.order && !u.path && !u.want && G.time - u.bornT > 2) orderMove(u, hq.x - T.dir * 10, hq.y + 78, 'move'); }
-    for (const u of G.units) { if (u.dead || u.abandoned) continue; const T = G.teams[u.team]; T.pop += u.def.pop || 0; if (u.def.command) T.hasCommand = true; }
+    for (const u of G.units) { if (u.dead || u.abandoned) continue; const T = G.teams[u.team]; T.pop += u.def.pop || 0; if (u.def.command && !u.down) T.hasCommand = true; }
+    if (G.cheat && G.cheat.strike) G.teams[G.view].hasCommand = true;
   }
 }
 
@@ -81,14 +96,24 @@ function simStep(dt) {
   G.moraleT = (G.moraleT || 0) - dt; if (G.moraleT <= 0) { G.moraleT = 1; squadMorale(); }
   G.dodgeT = (G.dodgeT || 0) - dt; if (G.dodgeT <= 0) { G.dodgeT = 0.25; dodgeIncoming(); }
   G.aiSupT = (G.aiSupT || 0) - dt; if (G.aiSupT <= 0) { G.aiSupT = 2; aiSupport(); }
-  G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); }
+  G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); droneLinks(0.5); cheatTick(); }
   separate(); updateProjs(dt); updateFx(dt); updatePoints(dt); economy(dt);
-  for (const T of G.teams) if (T.ai) aiThink(T, dt);
+  if (!(G.cheat && G.cheat.freeze)) for (const T of G.teams) if (T.ai) aiThink(T, dt);
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 18);
   let anyDead = false; for (let i = 0; i < units.length; i++) if (units[i].dead) { anyDead = true; G.byId.delete(units[i].id); }
   if (anyDead) { G.units = units.filter(u => !u.dead); G.sel = G.sel.filter(u => !u.dead); pruneSquads(); }
   G.winT -= dt;
-  if (G.winT <= 0) { G.winT = 1; const a = teamHQ(0), b = teamHQ(1); if (!a || !b) { G.over = { winner: a ? 0 : 1, time: G.time }; } }
+  if (G.winT <= 0) {
+    G.winT = 1; const alive = [];
+    for (const T of G.teams) { const h = teamHQ(T.id); if (h) alive.push(T.id); else if (T.alive) { T.alive = false; if (G.teams.length > 2 && !G.over) say('Le camp ' + TEAM_NAMES[T.id].toLowerCase() + ' est éliminé', T.id === G.view ? 'bad' : 'good'); } }
+    for (const T of G.teams) if (T.alive) { const f = enemyHQ(T.id); if (f) { T.front.x = f.x; T.front.y = f.y; } }   // l'objectif suit les camps encore debout
+    if (alive.length <= 1) G.over = { winner: alive.length ? alive[0] : 1, time: G.time };
+    else if (!G.observer && !alive.includes(G.view)) G.over = { winner: alive[0], time: G.time };
+    else if (G.limit && G.time >= G.limit) {   // combat rapide : au gong, le plus de points tenus l'emporte, puis le moins de pertes
+      let w = alive[0], ws = -1e9; for (const t of alive) { const sc = G.points.filter(p => p.owner === t).length * 1000 + G.teams[t].kills * 3 - G.teams[t].lost * 3; if (sc > ws) { ws = sc; w = t; } }
+      G.over = { winner: w, time: G.time, byTime: true };
+    }
+  }
 }
 
 // ---------- IA ----------
@@ -97,7 +122,8 @@ function aiPick(T, cnt) {
   const enemyAir = G.units.some(u => u.team !== team && u.kind === 'air' && !u.dead && u.everSeen[team] && !u.def.strike);
   const inf = c('rifleman') + c('machinegunner') + c('antiarmor') + c('scout');
   if (c('supply_truck') < 1 && m > 0.6) return 'supply_truck';
-  if (m > 4.5 && inf >= 6 && c('command_truck') < 1 && !T.hasCommand) return 'command_truck';   // sans radar, pas de frappe : l'IA s'en dote dès qu'elle le peut
+  if (m > 2.5 && inf >= 5 && !T.hasCommand && c('fo') < 1 && c('command_truck') < 1) return 'fo';   // un observateur avancé suffit pour appeler l'aviation
+  if (m > 6 && inf >= 6 && c('command_truck') < 1 && c('fo') < 1) return 'command_truck';   // sans radar, pas de frappe : l'IA s'en dote dès qu'elle le peut
   if (inf < 6) return ['rifleman', 'rifleman', 'machinegunner', 'antiarmor'][Math.floor(Math.random() * 4)];   // armée décimée : on reconstitue l'infanterie d'abord
   // armée interarmes : tant qu'il manque des blindés ou des drones par rapport à l'infanterie, on comble ce manque d'abord
   { const vehN = ['buggy', 'atgm_buggy', 'mrap', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'tos', 'anti_air', 'sam_apc'].reduce((n, k) => n + c(k), 0), airN = ['drone', 'fixed_drone', 'loiter', 'shahed', 'ucav', 'helicopter', 'assault_helicopter'].reduce((n, k) => n + c(k), 0) + c('droneop');
@@ -145,7 +171,7 @@ function aiBuild(T, u, hq) {
 }
 function aiThink(T, dt) {
   T.aiT -= dt; if (T.aiT > 0) return; T.aiT = 1.2;
-  const team = T.id, hq = teamHQ(team); if (!hq) return; const ehq = teamHQ(1 - team), dir = T.dir;
+  const team = T.id, hq = teamHQ(team); if (!hq) return; const ehq = enemyHQ(team), dir = T.dir;
   const cnt = {}, mine = [];
   for (const u of G.units) { if (u.dead || u.team !== team) continue; cnt[u.type] = (cnt[u.type] || 0) + 1; if (!u.down) mine.push(u); }
   for (const q of hq.queue) cnt[q.type] = (cnt[q.type] || 0) + 1;
@@ -153,7 +179,8 @@ function aiThink(T, dt) {
   if (hq.queue.length < 2) {
     if (!T.next) T.next = aiPick(T, cnt);
     const d = UNITS[T.next];
-    if (T.pop + d.pop > T.popCap) T.next = null; else if (T.supply >= d.cost && queueUnit(hq, T.next)) T.next = null;
+    const saving = T.hasCommand && T.strikeT <= 0 && G.time > 200 && T.pop >= 14 && (G.time % 90) < 35;   // de quoi payer une frappe : l'IA garde 35 s sur 90 une réserve pour l'aviation
+    if (T.pop + d.pop > T.popCap) T.next = null; else if (T.supply >= d.cost + (saving ? ECO.strikeCost + 40 : 0) && queueUnit(hq, T.next)) T.next = null;
   }
   // --- escouades ---
   const free = mine.filter(u => u.kind !== 'struct' && u.def.weapons.length && !u.def.medic && !u.def.engineer && (!u.squad || u.squad.dead));
@@ -216,8 +243,8 @@ function aiThink(T, dt) {
     } else if (d.orbit) { const ob = lead && lead.obj ? lead.obj : anchor; if (!u.rearm && (!u.order || u.order.x === undefined || dist(u.order.x, u.order.y, ob.x, ob.y) > 150)) u.order = { type: 'move', x: ob.x, y: ob.y }; }
   }
   // --- frappe aérienne ---
-  if (T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost + 100) {
-    let best = null, bv = 4.5;
+  if (T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost + 40) {
+    let best = null, bv = 3.4;
     for (const e of G.units) {
       if (e.dead || e.team === team || !visibleTo(e, team) || e.kind === 'air' || e.def.mine) continue;
       let v = 0; forNear(e.x, e.y, 110, n => { if (n.team !== team && !n.dead && n.kind !== 'air' && dist(e.x, e.y, n.x, n.y) < 110) v += n.kind === 'struct' ? 2.5 : n.kind === 'veh' ? 2 : 1; });

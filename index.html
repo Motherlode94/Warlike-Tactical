@@ -10,10 +10,11 @@
 <title>Warlike Tactical</title>
 <meta name="claude:search" content="Warlike Tactical est un jeu de stratégie temps réel 2D en vue de dessus, jouable au clavier et à la souris. Le joueur commande l’équipe bleue : infanterie qui se met à couvert seule, blindés, drones, hélicoptères, construction de défenses et ravitaillement, contre une IA rouge. Style cartoon militaire sur champ de bataille destructible. RTS tactique moderne dans l’esprit de Defilade.">
 <link rel="icon" href="assets/rts/tank.png">
-<link rel="stylesheet" href="css/style.css?v=12240022">
+<link rel="stylesheet" href="css/style.css?v=12240056">
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="wx"></div>
 
 <div id="hud" class="hidden">
   <div id="top">
@@ -25,6 +26,7 @@
     <button id="b-strike" class="tb" data-tip="Bombardement (260)|Six bombes lourdes sur une zone : ouvrages, bâtiments, infanterie retranchée. Nécessite un camion radar ou un radar fixe.">Frappe aérienne</button>
     <button id="b-cas" class="tb" data-tip="Appui rapproché (180)|Un avion d’appui tire quatorze roquettes perforantes le long de son axe : colonnes de blindés. Même délai que le bombardement.">Appui rapproché</button>
     <button id="b-speed" class="tb hidden" data-tip="Vitesse|Mode observateur : ×1, ×2, ×4, ×8.">Vitesse ×1</button>
+    <button id="b-cheat" class="tb" data-tip="Table de triche (F2)|Pour tester : ravitaillement, apparition d’unités, carte révélée, invincibilité…">Triche</button>
     <button id="b-pause" class="tb">Pause</button>
     <button id="b-snd" class="tb">Son : oui</button>
     <button id="b-help" class="tb">Aide</button>
@@ -36,6 +38,11 @@
   <div id="bottom">
     <div id="mini-wrap"><canvas id="minimap" width="240" height="150"></canvas></div>
     <div id="panel"><div id="sel-info"></div><div id="cmds"></div></div>
+  </div>
+  <div id="cheat" class="hidden">
+    <h4>Table de triche <button data-c="close">✕</button></h4>
+    <div class="cg"><button data-c="supply">+1000 ravitaillement</button><button data-c="fast">Production instantanée</button><button data-c="reveal">Carte révélée</button><button data-c="god">Invincible</button><button data-c="ammo">Munitions infinies</button><button data-c="strike">Frappes toujours prêtes</button><button data-c="freeze">Geler l’IA</button><button data-c="heal">Soigner et réparer</button><button data-c="points">Prendre tous les points</button><button data-c="kill">Tuer la sélection</button><button data-c="nuke">Détruire l’ennemi à l’écran</button><button data-c="speed">Vitesse ×1</button><button data-c="view">Jouer le camp : bleu</button><button data-c="win">Victoire</button><button data-c="lose">Défaite</button></div>
+    <div class="cs"><select id="ch-unit"></select><select id="ch-team"><option value="0">Bleu</option><option value="1">Rouge</option><option value="2">Jaune</option><option value="3">Violet</option></select><select id="ch-n"><option>1</option><option>5</option><option>10</option></select><button data-c="spawn">Faire apparaître au centre de l’écran</button></div>
   </div>
   <div id="rail"></div>
   <div id="tbar">
@@ -56,6 +63,10 @@
       <li><b>Ravitaillement</b> — les munitions s’épuisent. Les camions font la navette entre le QG et le front.</li>
       <li><b>Objectif</b> — tenez les points A à E pour financer l’armée, puis détruisez le QG rouge.</li>
     </ul>
+    <div class="diff"><span>Mode</span>
+      <button data-mode="classic" class="on">Classique</button><button data-mode="skirmish">Escarmouche · 4 camps</button><button data-mode="quick">Combat rapide</button>
+    </div>
+    <p id="mode-note" class="facnote" style="min-height:0"></p>
     <div class="diff"><span>Difficulté</span>
       <button data-diff="easy">Recrue</button><button data-diff="normal" class="on">Vétéran</button><button data-diff="hard">Élite</button>
     </div>
@@ -63,6 +74,9 @@
       <button data-fac="0" class="on">Coalition</button><button data-fac="1">Fédération</button>
     </div>
     <p id="fac-note" class="facnote"></p>
+    <div class="diff"><span>Météo</span>
+      <button data-wx="clear" class="on">Clair</button><button data-wx="mist">Brume</button><button data-wx="night">Nuit</button>
+    </div>
     <button id="b-watch" class="big alt" disabled>Observer : IA contre IA</button>
     <button id="b-start" class="big" disabled>Chargement…</button>
   </div>
@@ -80,6 +94,7 @@
       <tr class="tr"><td>Barre d’escouades</td><td>En haut : QG, escouades, blindés, aérien. Un toucher sélectionne, un second y amène la caméra. Rouge : sous le feu.</td></tr>
       <tr class="tr"><td>Cadre · ✕</td><td>Entourer des unités au doigt · désélectionner ou annuler</td></tr>
       <tr class="th km"><td colspan="2">Souris et clavier</td></tr>
+      <tr><td><kbd>F2</kbd> · <kbd>Retour arrière</kbd></td><td>Table de triche · aller à la dernière alerte</td></tr>
       <tr><td>Clic gauche / glisser</td><td>Sélectionner (double-clic : tout le type à l’écran, Maj : ajouter)</td></tr>
       <tr><td>Clic droit</td><td>Se déplacer · attaquer une cible · point de ralliement du QG</td></tr>
       <tr><td><kbd id="k-amove">A</kbd> puis clic</td><td>Attaque-déplacement : avance et engage tout ce qu’elle croise</td></tr>
@@ -110,17 +125,18 @@
   <div class="card">
     <h1 id="end-title"></h1>
     <p id="end-stats" class="sub"></p>
+    <table id="end-table" style="margin-bottom:16px"></table>
     <button id="b-again" class="big">Rejouer</button>
   </div>
 </div>
 
-<script src="js/defs.js?v=12240022"></script>
-<script src="js/util.js?v=12240022"></script>
-<script src="js/world.js?v=12240022"></script>
-<script src="js/entities.js?v=12240022"></script>
-<script src="js/commander.js?v=12240022"></script>
-<script src="js/render.js?v=12240022"></script>
-<script src="js/ui.js?v=12240022"></script>
-<script src="js/main.js?v=12240022"></script>
+<script src="js/defs.js?v=12240056"></script>
+<script src="js/util.js?v=12240056"></script>
+<script src="js/world.js?v=12240056"></script>
+<script src="js/entities.js?v=12240056"></script>
+<script src="js/commander.js?v=12240056"></script>
+<script src="js/render.js?v=12240056"></script>
+<script src="js/ui.js?v=12240056"></script>
+<script src="js/main.js?v=12240056"></script>
 </body>
 </html>

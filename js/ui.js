@@ -184,6 +184,7 @@ function selectUnits(list, add, raw) {
 // Barre d'escouades (écran tactile) : chaque escouade, le QG, les blindés et l'aérien à portée de pouce
 function railGroups() {
   const out = [], hq = teamHQ(G.view), mine = u => u.team === G.view && !u.dead && !u.down && !u.inTent && !u.def.strike && !u.def.mine && u.type !== 'site';
+  if (G.alert && G.time - G.alert.t < 12) out.push({ k: 'alert', n: '⚠ Alerte', us: [], alert: true });
   if (hq) out.push({ k: 'hq', n: 'QG', us: [hq], raw: true });
   for (const q of G.squads) { if (q.team !== G.view) continue; const us = q.members.filter(m => !m.dead && !m.down); if (us.length) out.push({ k: 'q' + G.squads.indexOf(q), n: q.name.slice(0, 7), us, q }); }
   const veh = G.units.filter(u => mine(u) && u.kind === 'veh' && !u.haul && u.type !== 'lorry'), air = G.units.filter(u => mine(u) && u.kind === 'air'), solo = G.units.filter(u => mine(u) && u.kind === 'inf' && !u.sq && !u.inV);
@@ -196,6 +197,7 @@ function updateRail() {
   const el = $('rail'); if (!UI.isTouch || G.observer || !G.teams.length) { if (el.innerHTML) el.innerHTML = ''; return; }
   const gs = UI.railG = railGroups(), sel = new Set(G.sel); let h = '';
   for (const g of gs) {
+    if (g.alert) { h += `<button class="rc fire" data-r="alert"><b>${g.n}</b><i>y aller</i></button>`; continue; }
     let hp = 0, mx = 0, fire = false, pin = false; for (const u of g.us) { hp += u.hp; mx += u.def.hp; if (G.time - (u.fireT || -9) < 2.5 || (u.target && G.time - (u.shotT || -9) < 2.5)) fire = true; if (u.pinned) pin = true; }
     const lost = g.q ? (g.q.members.length - g.us.length) : 0, on = g.us.every(u => sel.has(u)) && g.us.length > 0 && sel.size <= g.us.length + 2, r = mx ? hp / mx : 1;
     h += `<button class="rc${on ? ' on' : ''}${pin ? ' pin' : fire ? ' fire' : ''}" data-r="${g.k}"><b>${g.n}</b><i>${g.k === 'hq' ? (g.us[0].queue.length ? '⚙ ' + g.us[0].queue.length : '+') : g.us.length + (lost ? '<s>−' + lost + '</s>' : '')}</i><em style="width:${Math.round(r * 100)}%;background:${r > 0.6 ? '#7dff8a' : r > 0.3 ? '#f0c23a' : '#ff6a5a'}"></em></button>`;
@@ -203,6 +205,7 @@ function updateRail() {
   if (h !== UI.railH) { UI.railH = h; el.innerHTML = h; }
 }
 function railTap(k) {
+  if (k === 'alert') { if (G.alert) { G.cam.x = G.alert.x; G.cam.y = G.alert.y; } return; }
   const g = (UI.railG || railGroups()).find(g => g.k === k); if (!g || !g.us.length) return;
   const same = g.us.every(u => G.sel.includes(u)) && G.sel.length === g.us.length;
   if (same) { let x = 0, y = 0; for (const u of g.us) { x += u.x; y += u.y; } G.cam.x = x / g.us.length; G.cam.y = y / g.us.length; }   // second toucher : la caméra y va
@@ -356,6 +359,8 @@ function initInput() {
     if (!G.teams.length) return;
     if (e.code === 'Escape') { if (!$('help').classList.contains('hidden')) toggleHelp(false); else if (UI.mode) setMode(null); else selectUnits([]); }
     else if (e.code === 'KeyP') togglePause();
+    else if (e.code === 'F2') { e.preventDefault(); toggleCheat(); }
+    else if (e.code === 'Backspace') { if (G.alert) { G.cam.x = G.alert.x; G.cam.y = G.alert.y; } }
     else if (e.code === 'KeyQ') { if (myUnits().some(u => u.kind !== 'struct')) setMode('amove'); }
     else if (e.code === 'KeyX') { for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }
     else if (e.code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
@@ -375,7 +380,7 @@ function initInput() {
     if (e.code.startsWith('Arrow')) e.preventDefault();
   });
   window.addEventListener('keyup', e => { UI.keys[e.code] = false; });
-  initTouch();
+  initTouch(); initCheat();
   // mini-carte
   const mini = R.mini;
   const miniPos = e => { const r = mini.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * WORLD_W, y: (e.clientY - r.top) / r.height * WORLD_H }; };
@@ -402,6 +407,34 @@ function initInput() {
   });
 }
 function labelKeys() { const L = UI.keyLabel; $('k-amove').textContent = L.KeyQ; $('k-pan').textContent = L.KeyW + L.KeyA + L.KeyS + L.KeyD; UI.sig = ''; }
+// ---------- Table de triche ----------
+function toggleCheat(v) { const el = $('cheat'); el.classList.toggle('hidden', v === undefined ? !el.classList.contains('hidden') : !v); }
+function initCheat() {
+  const sel = $('ch-unit'), ks = Object.keys(UNITS).filter(k => { const d = UNITS[k]; return d.kind !== 'squad' && d.kind !== 'struct' && !d.strike && !d.mine && k !== 'site'; });
+  sel.innerHTML = ['inf', 'veh', 'air'].map(kd => `<optgroup label="${{ inf: 'Infanterie', veh: 'Véhicules', air: 'Aérien' }[kd]}">` + ks.filter(k => UNITS[k].kind === kd).map(k => `<option value="${k}">${UNITS[k].name}</option>`).join('') + '</optgroup>').join('');
+  $('cheat').addEventListener('click', e => {
+    const b = e.target.closest('[data-c]'); if (!b || !G.teams.length) return; const a = b.dataset.c, C = G.cheat, T = G.teams[G.view]; C.used = true;
+    const tog = k => { C[k] = !C[k]; b.classList.toggle('on', C[k]); };
+    if (a === 'supply') T.supply += 1000;
+    else if (a === 'fast' || a === 'god' || a === 'ammo' || a === 'strike' || a === 'freeze') tog(a);
+    else if (a === 'reveal') { G.reveal = !G.reveal; b.classList.toggle('on', G.reveal); }
+    else if (a === 'heal') { for (const u of G.units) if (!u.dead && u.team === G.view) { u.hp = u.def.hp; u.sup = 0; u.immob = u.engine = u.gunOut = false; if (u.down) revive(u); } }
+    else if (a === 'spawn') {
+      const type = sel.value, team = +$('ch-team').value, n = +$('ch-n').value, d = UNITS[type]; if (team >= G.teams.length) { say('Ce camp n’existe pas dans ce mode', 'bad'); return; }
+      for (let i = 0; i < n; i++) { const x = G.cam.x + rand(-60, 60), y = G.cam.y + rand(-60, 60), f = d.kind === 'air' ? -1 : nearestFree(Math.floor(x / CELL), Math.floor(y / CELL), d.kind === 'veh'); const u = spawnUnit(type, team, f >= 0 ? cellX(f) : x, f >= 0 ? cellY(f) : y, d.kind === 'air' ? { home: { x, y } } : {}); if (d.uav) { u.needOp = true; if (!linkDrone(u)) { u.op = spawnUnit('droneop', team, x + 20, y + 20, {}); } } }
+      say(n + ' × ' + d.name + ' (' + TEAM_NAMES[team].toLowerCase() + ')');
+    }
+    else if (a === 'kill') { for (const u of G.sel.slice()) if (!u.dead && !u.def.hq) killUnit(u); }
+    else if (a === 'nuke') { const p = toWorld(0, 0), q = toWorld(R.w, R.h); for (const u of G.units.slice()) if (!u.dead && u.team !== G.view && !u.def.hq && u.x >= p.x && u.x <= q.x && u.y >= p.y && u.y <= q.y) killUnit(u); }
+    else if (a === 'points') { for (const p of G.points) { p.owner = G.view; p.cap = G.view; p.prog = 1; } }
+    else if (a === 'win' || a === 'lose') { const h = a === 'win' ? G.units.filter(u => u.def.hq && u.team !== G.view) : G.units.filter(u => u.def.hq && u.team === G.view); for (const u of h) killUnit(u); G.winT = 0; }
+    else if (a === 'view') { G.view = (G.view + 1) % G.teams.length; selectUnits([]); b.textContent = 'Jouer le camp : ' + TEAM_NAMES[G.view].toLowerCase(); UI.sig = ''; R.miniT = 0; say('Vous commandez maintenant le camp ' + TEAM_NAMES[G.view].toLowerCase()); }
+    else if (a === 'speed') { Main.speed = Main.speed >= 8 ? 1 : Main.speed * 2; b.textContent = 'Vitesse ×' + Main.speed; $('b-speed').textContent = 'Vitesse ×' + Main.speed; }
+    else if (a === 'close') { C.used = C.used && true; toggleCheat(false); }
+    UI.sig = '';
+  });
+  $('b-cheat').onclick = () => toggleCheat();
+}
 function togglePause() { if (G.over) return; G.paused = !G.paused; $('b-pause').textContent = G.paused ? 'Reprendre' : 'Pause'; }
 function toggleHelp(on) { $('help').classList.toggle('hidden', !on); G.paused = on; $('b-pause').textContent = on ? 'Reprendre' : 'Pause'; }
 function startStrike(kind) { if (G.observer) return; const S = STRIKES[kind] || STRIKES.bomb; UI.strikeKind = S === STRIKES.cas ? 'cas' : 'bomb'; const T = G.teams[G.view]; if (!T.hasCommand) { say('Frappe aérienne : il faut un camion radar ou un radar fixe', 'bad'); return; } if (T.strikeT > 0) { say('Frappe disponible dans ' + Math.ceil(T.strikeT) + ' s', 'bad'); return; } if (T.supply < S.cost) { say('Ravitaillement insuffisant (' + S.cost + ')', 'bad'); return; } setMode('strike'); }
@@ -421,6 +454,10 @@ function doAct(act, shift) {
   else if (a === 'out') getOut();
   else if (a === 'bridge') bridgeSel();
   else if (a === 'amove') setMode('amove');
+  else if (a === 'retreat') { const hq = teamHQ(G.view), T = G.teams[G.view], us = myUnits().filter(u => u.kind !== 'struct'); if (hq && us.length) { for (const u of us) { u.forceT = G.time + 30; u.st = null; if (u.sq) { u.sq.adv = null; u.sq.secure = null; u.sq.holdT = 0; } } groupMove(us, hq.x + T.dir * 170, hq.y, 'move'); say('Repli vers le QG'); } }
+  else if (a === 'holdfire') { const us = myUnits(), v = !us.some(u => u.holdFire); for (const u of us) { u.holdFire = v; if (v) u.target = null; } say(v ? 'Feu retenu : on ne tire que si l’on est touché' : 'Feu à volonté'); UI.sig = ''; }
+  else if (a === 'holdpos') { const us = myUnits(), v = !us.some(u => u.holdPos); for (const u of us) u.holdPos = v; say(v ? 'On tient la position' : 'Initiative rendue'); UI.sig = ''; }
+  else if (a === 'reinforce') { const q = selSquads()[0]; if (q) { const n = reinforceSquad(q); say(n ? n + ' renfort(s) en route pour ' + q.name : 'Ravitaillement insuffisant ou QG perdu', n ? 'good' : 'bad'); UI.sig = ''; } }
   else if (a === 'stop') { for (const u of myUnits()) { orderStop(u); if (u.sq) u.sq.adv = null; } }
   else if (a === 'team') { const q = selTeamSquad(); if (q) selectTeam(q, +type); }
   else if (a === 'strike') startStrike();
@@ -460,7 +497,7 @@ function rebuildPanel() {
   const own = sel[0].team === G.view && !G.observer, L = UI.keyLabel, sq = own ? selSquads() : []; let h = '', c = '';
   if (sel.length === 1) {
     const u = sel[0], d = u.type === 'site' ? Object.assign({}, UNITS[u.build], { name: 'Chantier : ' + UNITS[u.build].name }) : u.def;
-    h = `<h3>${d.name}${own ? '' : G.observer ? ' <span style="color:' + TEAM_COLORS[u.team] + '">(' + (u.team ? 'rouge' : 'bleu') + ')</span>' : ' <span style="color:var(--bad)">(ennemi)</span>'}</h3><div id="si-state" class="st"></div><div class="bar"><i id="si-hp"></i></div>` +
+    h = `<h3>${d.name}${own ? '' : G.observer ? ' <span style="color:' + TEAM_COLORS[u.team] + '">(' + TEAM_NAMES[u.team].toLowerCase() + ')</span>' : ' <span style="color:var(--bad)">(ennemi)</span>'}</h3><div id="si-state" class="st"></div><div class="bar"><i id="si-hp"></i></div>` +
       (own && u.def.ammo ? '<div class="bar am"><i id="si-am"></i></div>' : '') + `<div id="si-extra"></div>` + (u.queue ? '<div class="queue" id="si-queue"></div>' : '');
   } else {
     const by = {}; for (const u of sel) by[u.type] = (by[u.type] || 0) + 1;
@@ -471,7 +508,8 @@ function rebuildPanel() {
     const hq = sel.find(u => u.def.hq), eng = sel.some(u => u.def.engineer), mob = sel.some(u => u.kind !== 'struct');
     if (hq && !mob) c += trainPanel();
     if (mob) c += `<div class="cgrp"><span class="cl">Ordres</span><button class="cmd txt${UI.mode === 'amove' ? ' on' : ''}" data-act="amove" data-tip="Attaque-déplacement|Avance vers le point et engage tout ennemi croisé. L’infanterie se met à couvert pour combattre.">Attaquer vers<kbd>${L.KeyQ}</kbd></button><button class="cmd txt" data-act="stop" data-tip="Halte|Annule l’ordre en cours.">Halte<kbd>X</kbd></button>` +
-      `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser<kbd>V</kbd></button></div>`;
+      `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser<kbd>V</kbd></button><button class="cmd txt" data-act="retreat" data-tip="Repli|Retour vers le QG, sans discuter : l’ordre est impératif.">Repli</button></div>` +
+      `<div class="cgrp"><span class="cl">Consignes</span><button class="cmd txt${myUnits().some(u => u.holdFire) ? ' on' : ''}" data-act="holdfire" data-tip="Feu retenu|Ne tire que si l’on vient d’être touché : embuscades, éclaireurs, tireurs d’élite.">Feu retenu</button><button class="cmd txt${myUnits().some(u => u.holdPos) ? ' on' : ''}" data-act="holdpos" data-tip="Tenir la position|Ne quitte pas son poste pour aller chercher le tir ou un meilleur abri.">Tenir</button></div>`;
     if (mob) {
       const cur = sq.length ? sq[0].formation : UI.formation, grd = sel.filter(u => u.kind === 'inf' || u.kind === 'veh').length;
       c += '<div class="cgrp"><span class="cl">Formation</span>' + Object.keys(FORMATIONS).map(f => `<button class="cmd txt sm${cur === f ? ' on' : ''}" data-act="form:${f}" data-tip="Formation : ${FORMATIONS[f]}|${{ line: 'De front : puissance de feu maximale vers l’avant.', column: 'En file : rapide sur route, vulnérable de face.', wedge: 'En pointe : bon compromis en terrain inconnu.', spread: 'Espacée : limite les pertes sous l’artillerie.' }[f]} Touche C pour changer."><i class="fi fi-${f}"></i>${FORMATIONS[f]}</button>`).join('') + '</div>';
@@ -485,6 +523,7 @@ function rebuildPanel() {
       }
       if (sel.some(u => u.def.bridger && !u.bridgeUsed)) c += `<button class="cmd txt" data-act="bridge" data-tip="Poser le pont|Au bord de la rivière : jette une travée de trois cases de large, droit devant. Un seul pont par char.">Poser le pont [B]</button>`;
       if (sel.some(u => (u.pax && u.pax.length) || u.inB)) c += `<button class="cmd txt" data-act="out" data-tip="Débarquer / sortir|Les passagers descendent par l’arrière du véhicule ; les occupants quittent le bâtiment par la porte.">${sel.some(u => u.inB) ? 'Sortir' : 'Débarquer'} [U]</button>`;
+      if (sq.length === 1) { const miss = squadMissing(sq[0]); if (miss.length) { const cost = miss.reduce((n, t) => n + UNITS[t].cost, 0); c += `<button class="cmd txt sm" data-act="reinforce" data-cost="${UNITS[miss[0]].cost}" data-tip="Compléter l’escouade|${miss.length} homme(s) manquant(s) partent du QG et rejoignent l’escouade.|${cost}">Compléter ${miss.length} · ${cost}</button>`; } }
       if (sq.length) c += `<button class="cmd txt sm ghost" data-act="disband" data-tip="Dissoudre l’escouade|Les membres redeviennent des unités isolées. Sans retour.">Dissoudre</button>`;
     }
     const sapper = sel.some(u => u.def.engineer && !u.def.digger);
@@ -525,7 +564,7 @@ function updateObs() {
     for (const u of G.units) { if (u.dead || u.team !== T.id || u.kind === 'struct') continue; if (u.abandoned) { aband++; continue; }
       if (u.kind === 'inf') { inf++; if (u.down) down++; else { if (u.pinned) pinned++; if (u.moving && !u.coverGo && !u.inB && !u.inV && G.time - u.fireT < 1.5 && u.inCover < 0.3 && stNow(u) !== 'withdraw' && stNow(u) !== 'dodge') expo++; if (u.inB) inB++; if (u.inV) riding++; if (!u.order && !u.target && !u.secure && !u.inB && !u.inV && !u.def.medic && !u.def.engineer) idle++; } } else if (u.kind === 'veh') veh++; else air++;
       if (u.def.ammo && u.ammo <= 0) dry++; }
-    return `<tr class="t${T.id}"><th>${T.id ? 'Rouge' : 'Bleu'} · ${FACTIONS[T.fac].name}</th><td>${Math.floor(T.supply)}</td><td>${T.points}</td><td>${inf}</td><td>${veh}</td><td>${air}</td><td>${down}</td><td>${idle}</td><td>${pinned}</td><td>${expo}</td><td>${T.refused || 0}</td><td>${T.withdraws || 0}</td><td>${T.smokes || 0}</td><td>${dry}</td><td>${inB}</td><td>${riding}</td><td>${aband}</td><td>${T.captures || 0}</td><td>${T.sysHits || 0}</td><td>${T.flanks || 0}</td><td>${T.strikes || 0}</td><td>${T.lostCost || 0}</td></tr>`; };
+    return `<tr class="t${T.id}"><th>${TEAM_NAMES[T.id]} · ${FACTIONS[T.fac].name}</th><td>${Math.floor(T.supply)}</td><td>${T.points}</td><td>${inf}</td><td>${veh}</td><td>${air}</td><td>${down}</td><td>${idle}</td><td>${pinned}</td><td>${expo}</td><td>${T.refused || 0}</td><td>${T.withdraws || 0}</td><td>${T.smokes || 0}</td><td>${dry}</td><td>${inB}</td><td>${riding}</td><td>${aband}</td><td>${T.captures || 0}</td><td>${T.sysHits || 0}</td><td>${T.flanks || 0}</td><td>${T.strikes || 0}</td><td>${T.lostCost || 0}</td></tr>`; };
   el.innerHTML = '<table><tr><th>IA contre IA</th><td>ravit.</td><td>points</td><td>inf.</td><td>véh.</td><td>air</td><td>blessés</td><td>sans ordre</td><td>cloués</td><td>exposés</td><td>refus</td><td>décroch.</td><td>fumig.</td><td>à sec</td><td>en bât.</td><td>à bord</td><td>abandonnés</td><td>captures</td><td>avaries</td><td>flancs</td><td>frappes</td><td>coût perdu</td></tr>' + G.teams.map(row).join('') + `</table><div class="perf">${Math.round(PERF.fps)} images/s · simulation ${PERF.sim.toFixed(2)} ms par pas (budget 33 ms) · ${G.units.length} unités · effets ${Math.round(PERF.q * 100)} %</div>`;
 }
 function updateHud(dt) {
@@ -554,7 +593,7 @@ function updateHud(dt) {
   const T = G.teams[G.view];
   $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + Math.round(T.pending || 0) + ' dans ' + Math.max(0, Math.ceil(T.convT || 0)) + ' s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
   $('r-pts').innerHTML = G.points.map(p => `<span class="${p.owner >= 0 ? 't' + p.owner : ''}">${p.name}</span>`).join('');
-  const t = Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  const t = G.limit ? Math.max(0, Math.ceil(G.limit - G.time)) : Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
   const sm = UI.isTouch || window.innerWidth < 900;
   const bc = $('b-cas'); bc.textContent = !T.hasCommand ? (sm ? 'Appui ✕' : 'Appui (radar requis)') : T.strikeT > 0 ? 'Appui ' + Math.ceil(T.strikeT) + ' s' : (sm ? 'Appui' : 'Appui rapproché [Maj+F]'); bc.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= STRIKES.cas.cost);
   const bs = $('b-strike'); bs.textContent = !T.hasCommand ? (sm ? 'Frappe ✕' : 'Frappe (radar requis)') : T.strikeT > 0 ? 'Frappe ' + Math.ceil(T.strikeT) + ' s' : (sm ? 'Frappe' : 'Frappe aérienne [F]'); bs.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost);
@@ -581,7 +620,8 @@ function updateHud(dt) {
 }
 function showEnd() {
   const win = G.over.winner === G.view, T = G.teams[G.view], t = Math.floor(G.over.time);
-  $('end-title').innerHTML = win ? 'VICTOIRE' : '<span>DÉFAITE</span>';
-  $('end-stats').textContent = `Durée ${Math.floor(t / 60)} min ${t % 60} s · Ennemis neutralisés ${T.kills} · Pertes ${T.lost} · Blessés sauvés ${T.saved}`;
+  $('end-title').innerHTML = G.observer ? 'Le camp ' + TEAM_NAMES[G.over.winner].toLowerCase() + ' l’emporte' : win ? 'VICTOIRE' : '<span>DÉFAITE</span>';
+  $('end-table').innerHTML = '<tr><td>Camp</td><td>Points</td><td>Neutralisés</td><td>Pertes</td><td>Frappes</td></tr>' + G.teams.map(X => `<tr><td style="color:${TEAM_COLORS[X.id]}">${TEAM_NAMES[X.id]} · ${FACTIONS[X.fac].name}${X.id === G.over.winner ? ' ★' : ''}</td><td>${G.points.filter(p => p.owner === X.id).length}</td><td>${X.kills}</td><td>${X.lost}</td><td>${X.strikes || 0}</td></tr>`).join('') + (G.cheat && G.cheat.used ? '<tr><td colspan="5" style="color:var(--mute)">Table de triche utilisée pendant cette partie</td></tr>' : '');
+  $('end-stats').textContent = (G.over.byTime ? 'Fin du temps · ' : '') + `Durée ${Math.floor(t / 60)} min ${t % 60} s · Ennemis neutralisés ${T.kills} · Pertes ${T.lost} · Blessés sauvés ${T.saved}`;
   $('end').classList.remove('hidden');
 }

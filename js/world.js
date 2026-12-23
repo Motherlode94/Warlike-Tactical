@@ -184,11 +184,11 @@ function findPath(sx, sy, tx, ty, veh) {
 // ============================================================
 //  Génération de la carte (symétrique gauche / droite)
 // ============================================================
-function genMap(seed) {
+function genMap(seed, nTeams) {
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
   World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
   const M = cx => GW - 1 - cx;
-  World.hq = [{ cx: 14, cy: 50 }, { cx: GW - 14, cy: 50 }];
+  World.hq = [{ cx: 14, cy: 50 }, { cx: GW - 14, cy: 50 }]; if (nTeams > 2) World.hq.push({ cx: 52, cy: 9 }, { cx: GW - 52, cy: GH - 10 });   // escarmouche : deux camps de plus, au nord et au sud
   World.pts = [{ cx: 46, cy: 50, name: 'A' }, { cx: 80, cy: 19, name: 'B' }, { cx: 80, cy: 50, name: 'C' }, { cx: 80, cy: 81, name: 'D' }, { cx: GW - 46, cy: 50, name: 'E' }];
   World.roads = [
     [[2, 50], [14, 50], [46, 50], [80, 50], [114, 50], [146, 50], [158, 50]],

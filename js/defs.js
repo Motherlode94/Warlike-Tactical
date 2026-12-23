@@ -4,8 +4,7 @@
 // ============================================================
 const CELL = 24, GW = 160, GH = 100;
 const WORLD_W = CELL * GW, WORLD_H = CELL * GH;
-const TEAM_NAMES = ['Bleu', 'Rouge'];
-const TEAM_COLORS = ['#4aa3ff', '#ff5546'];
+const TEAM_COLORS = ['#4aa3ff', '#ff5546', '#f2c230', '#b56be8'], TEAM_DARK = ['#1b5aa3', '#a32a28', '#9a7a12', '#6d3aa0'], TEAM_NAMES = ['Bleu', 'Rouge', 'Jaune', 'Violet'];
 
 // Armes. ap = pénétration, aa = efficacité anti-aérienne (0 = impossible)
 const WEAPONS = {
@@ -166,7 +165,26 @@ const UNITS = {
                    desc: 'Planches jetées en travers d’une tranchée : les véhicules peuvent franchir à cet endroit.' },
   site:          { name: 'Chantier', kind: 'struct', hp: 150, armor: 0, vision: 60, weapons: [], r: 20, fw: 0, fh: 0 },
 };
-for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'squad') { d.pop = d.members.reduce((n, m) => n + UNITS[m].pop, 0); d.time = Math.round(d.members.reduce((n, m) => n + UNITS[m].time, 0) * 0.45); d.weapons = []; } }
+// ---- Troupes ajoutées (modèles existants réemployés) ----
+WEAPONS.gl = { range: 230, minRange: 40, proj: 'arty', dmg: 70, ap: 1, splash: 34, cd: 3.4, use: 3, scatter: 16, still: true, snd: 'rocket' };
+UNITS.grenadier = Object.assign({}, UNITS.rifleman, { name: 'Grenadier', short: 'Grenadier', weapons: ['gl', 'rifle'], cost: 65, time: 6, ammo: 70, desc: 'Lance-grenades : déloge l’infanterie à couvert, à tirer à l’arrêt.' });
+UNITS.officer = Object.assign({}, UNITS.rifleman, { name: 'Chef de section', short: 'Chef', sprite: 'crewman', weapons: ['carbine'], cost: 90, time: 8, vision: 380, leader: 150, desc: 'Tient ses hommes : dans un rayon de 150, ils se remettent plus vite du feu ennemi.' });
+UNITS.fo = Object.assign({}, UNITS.scout, { name: 'Observateur avancé', short: 'Observateur', cost: 120, time: 9, vision: 480, command: true, weapons: ['carbine'], desc: 'Radio et jumelles : tant qu’il vit, vous pouvez appeler les frappes aériennes sans radar.' });
+for (const k of ['drone', 'fixed_drone', 'loiter', 'ucav', 'shahed']) if (UNITS[k]) UNITS[k].uav = true;   // appareils pilotés à distance : il leur faut un opérateur
+// ---- Escouades ajoutées. « with » : matériel livré avec l'escouade (véhicule, drones) ----
+Object.assign(UNITS, {
+  squad_mech:    { short: 'Section mécanisée', name: 'Section mécanisée', kind: 'squad', sprite: 'apc', members: ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'grenadier', 'officer'], with: ['apc'], cost: 640, desc: 'Huit hommes et leur blindé de transport : ils embarquent d’eux-mêmes.' },
+  squad_platoon: { short: 'Peloton (13)', name: 'Peloton d’infanterie', kind: 'squad', sprite: 'rifleman', members: ['officer', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'grenadier', 'grenadier', 'machinegunner', 'machinegunner', 'antiarmor', 'medic'], cost: 640, desc: 'Treize hommes sous un chef de section : la masse.' },
+  team_drone:    { short: 'Équipe drone', name: 'Équipe drone', kind: 'squad', sprite: 'droneop', members: ['droneop', 'droneop', 'rifleman'], with: ['drone', 'drone', 'fixed_drone'], cost: 470, desc: 'Deux opérateurs, un garde, deux drones FPV et un drone de reconnaissance.' },
+  team_fire:     { short: 'Appui feu', name: 'Groupe d’appui feu', kind: 'squad', sprite: 'machinegunner', members: ['machinegunner', 'machinegunner', 'grenadier', 'grenadier', 'rifleman'], cost: 290, desc: 'Mitrailleuses et lance-grenades : cloue une position pendant que d’autres manœuvrent.' },
+  squad_breach:  { short: 'Sapeurs d’assaut', name: 'Sapeurs d’assaut', kind: 'squad', sprite: 'engineer', members: ['engineer', 'engineer', 'deminer', 'grenadier', 'rifleman', 'machinegunner'], cost: 330, desc: 'Ouvre la voie : déminage, brèches, et de quoi se défendre.' },
+  team_hunter:   { short: 'Chasseurs de chars', name: 'Chasseurs de chars', kind: 'squad', sprite: 'antiarmor', members: ['atgm_team', 'antiarmor', 'antiarmor', 'scout'], cost: 330, desc: 'Un poste missile, deux lance-roquettes et un éclaireur pour repérer les blindés.' },
+  team_observer: { short: 'Observation', name: 'Équipe d’observation', kind: 'squad', sprite: 'scout', members: ['fo', 'sniper', 'scout'], cost: 300, desc: 'Voit loin, tire peu : guide les frappes aériennes sans radar.' },
+  squad_motor:   { short: 'Reco motorisée', name: 'Reconnaissance motorisée', kind: 'squad', sprite: 'buggy', members: ['scout', 'scout', 'antiarmor'], with: ['buggy'], cost: 310, desc: 'Trois éclaireurs et leur véhicule léger.' },
+  team_medevac:  { short: 'Évacuation', name: 'Équipe d’évacuation', kind: 'squad', sprite: 'medic', members: ['medic', 'medic', 'medic'], with: ['ambulance'], cost: 330, desc: 'Trois infirmiers et une ambulance.' },
+  team_command:  { short: 'Groupe de commandement', name: 'Groupe de commandement', kind: 'squad', sprite: 'crewman', members: ['officer', 'fo', 'medic', 'rifleman', 'rifleman'], cost: 330, desc: 'Le chef, sa radio, son infirmier et deux gardes.' },
+});
+for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'squad') { d.pop = d.members.reduce((n, m) => n + UNITS[m].pop, 0); d.time = Math.round(d.members.reduce((n, m) => n + UNITS[m].time, 0) * 0.45); d.weapons = []; for (const w of d.with || []) { d.pop += UNITS[w].pop || 0; d.time += Math.round((UNITS[w].time || 0) * 0.45); } } }
 for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNITS[k].armor = 0; }
 // Équipage des véhicules : il évacue un engin trop touché et peut le reprendre ; sans équipage, un véhicule ne fait rien
 for (const k in UNITS) { const d = UNITS[k]; if (d.kind !== 'inf') continue;
@@ -176,8 +194,8 @@ for (const k of ['tank', 'ifv', 'apc', 'mrap', 'buggy']) UNITS[k].turret = true;
 UNITS.rifleman.smoke = 1; UNITS.engineer.smoke = 1; UNITS.commando.smoke = 2; UNITS.scout.smoke = 1;   // fumigènes : pour décrocher quand il n'y a aucun abri   // la tourelle suit sa cible pendant que la caisse roule
 for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'veh') d.crew = d.crew || (d.armor >= 3 ? 3 : 2); }
 
-const TEAM_LIST = ['squad_rifle', 'team_mg', 'team_at', 'team_recon', 'team_eng', 'team_manpads', 'team_mortar', 'team_sniper', 'team_atgm', 'squad_support', 'team_sf'];
-const TRAIN_LIST = [...TEAM_LIST, 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'atgm_team', 'sniper', 'commando', 'mortar', 'manpads', 'droneop', 'jammer', 'medic', 'engineer', 'deminer',
+const TEAM_LIST = ['squad_rifle', 'squad_platoon', 'squad_mech', 'team_fire', 'squad_breach', 'team_hunter', 'team_drone', 'team_observer', 'squad_motor', 'team_command', 'team_medevac', 'team_mg', 'team_at', 'team_recon', 'team_eng', 'team_manpads', 'team_mortar', 'team_sniper', 'team_atgm', 'squad_support', 'team_sf'];
+const TRAIN_LIST = [...TEAM_LIST, 'rifleman', 'grenadier', 'officer', 'fo', 'machinegunner', 'antiarmor', 'scout', 'atgm_team', 'sniper', 'commando', 'mortar', 'manpads', 'droneop', 'jammer', 'medic', 'engineer', 'deminer',
                     'buggy', 'atgm_buggy', 'mrap', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'tos', 'anti_air', 'sam_apc', 'ew_truck', 'troop_truck', 'supply_truck', 'repair_truck', 'excavator', 'bridgelayer', 'ambulance', 'command_truck',
                     'drone', 'loiter', 'fixed_drone', 'shahed', 'ucav', 'helicopter', 'assault_helicopter', 'transport_helicopter'];
 // Deux doctrines : chacune a ses trous volontaires

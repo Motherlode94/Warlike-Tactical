@@ -304,6 +304,49 @@ WT.scenarios = [
     return { ok: P.slots.length === 6 && avant === apres && sy > sx * 2 && gardee && ey > ex * 1.5 && ecart < 70,
       detail: `${P.slots.length} places pour 6 soldats, aucun ordre donné par l’aperçu : ${avant === apres ? 'oui' : 'non'} ; aperçu étalé de ${Math.round(sy)} px en largeur pour ${Math.round(sx)} en profondeur ; à l’arrivée ${Math.round(ey)} × ${Math.round(ex)} px, chacun à moins de ${ecart} px d’une place annoncée` };
   } },
+  // ---- Ajouts : drones pilotés, consignes, renforts, quatre camps
+  { id: 'drone_et_operateur', titre: 'Un drone a un pilote ; sans lui, la liaison est perdue', seed: 701, run() {
+    const hq = teamHQ(0), op = WT.spawn('droneop', 0, hq.x + 200, hq.y), op2 = WT.spawn('droneop', 0, hq.x + 240, hq.y + 30);
+    const ds = [0, 1, 2, 3].map(i => { const d = spawnUnit('fixed_drone', 0, hq.x + 260, hq.y - 40 - i * 12, { home: { x: hq.x + 300, y: hq.y } }); d.needOp = true; linkDrone(d); return d; });
+    const parOp = [op, op2].map(o => ds.filter(d => d.op === o).length).join('+'); WT.run(2); const vivants0 = ds.filter(d => !d.dead).length;
+    killUnit(op); WT.run(2); const repris = ds.filter(d => !d.dead && d.op === op2).length;   // le second opérateur reprend ce qu'il peut (trois au plus)
+    killUnit(op2); WT.run(7); const apres = ds.filter(d => !d.dead).length;
+    return { ok: vivants0 === 4 && repris === 3 && apres === 0, detail: `4 drones répartis ${parOp} entre deux opérateurs ; premier opérateur tué : ${repris} repris par le second (3 au plus) ; second tué : ${apres} drone encore en vol après 7 s` };
+  } },
+  { id: 'feu_retenu', titre: 'Feu retenu : on ne tire que si l’on est touché', seed: 702, run() {
+    const L = WT.openLine(200); if (!L) return { ok: false, detail: 'pas de ligne dégagée' };
+    const us = [-16, 0, 16].map(dy => WT.spawn('rifleman', 0, L.x, L.y + dy, true)), foe = WT.spawn('supply_truck', 1, L.x + 180, L.y, true); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9;
+    let tirs = 0; const stop = WT.spy(u => { if (us.includes(u)) tirs++; });
+    for (const u of us) u.holdFire = true; WT.run(6); const retenu = tirs;
+    for (const u of us) u.holdFire = false; WT.run(6); stop();
+    return { ok: retenu === 0 && tirs > 3, detail: `cible à 180 px, en vue : ${retenu} tir en 6 s de feu retenu, puis ${tirs} tirs en 6 s de feu libre` };
+  } },
+  { id: 'completer_escouade', titre: 'Compléter une escouade : les manquants partent du QG', seed: 703, run() {
+    const hq = teamHQ(0), T = G.teams[0], ms = UNITS.team_fire.members.map((t, i) => WT.spawn(t, 0, hq.x + 260 + i * 14, hq.y + 60)), q = makeSquad(0, ms); q.type = 'team_fire';
+    killUnit(ms[0]); killUnit(ms[2]); pruneSquads(); const manque = squadMissing(q).map(t => UNITS[t].name).join(', '), prix = squadMissing(q).reduce((n, t) => n + UNITS[t].cost, 0);
+    T.supply = 1000; const n = reinforceSquad(q), paye = 1000 - T.supply; WT.run(10);
+    const types = q.members.map(m => m.type).sort().join(','), voulu = UNITS.team_fire.members.slice().sort().join(','), loin = Math.round(Math.max(...q.members.map(m => dist(m.x, m.y, ms[1].x, ms[1].y))));
+    return { ok: n === 2 && paye === prix && types === voulu && squadMissing(q).length === 0, detail: `manquaient : ${manque} ; ${n} renforts pour ${paye} (prix ${prix}) ; l’escouade retrouve sa dotation ; le plus éloigné est à ${loin} px après 10 s` };
+  } },
+  // sansRejeu : deux exécutions donnent le même verdict mais pas les mêmes positions au pixel près (cause non trouvée, à creuser)
+  { id: 'quatre_camps', titre: 'Escarmouche : quatre camps, drapeaux et élimination', seed: 704, sansRejeu: true, run() {
+    Math.random = mulberry32(704); initGame({ seed: WT.MAP_SEED, demo: true, reveal: true, mode: 'skirmish' }); G.paused = true; for (const T of G.teams) T.ai = false;
+    const qg = G.teams.map(T => !!teamHQ(T.id)).filter(Boolean).length, ecart = Math.round(Math.min(...G.teams.flatMap(A => G.teams.filter(B => B.id > A.id).map(B => dist(teamHQ(A.id).x, teamHQ(A.id).y, teamHQ(B.id).x, teamHQ(B.id).y)))));
+    const p = G.points[2]; for (const u of G.units) if (u.kind !== 'struct') u.dead = true; G.squads = []; WT.run(0.2);
+    for (let i = 0; i < 3; i++) WT.spawn('rifleman', 2, p.x + i * 14, p.y + 20); WT.spawn('rifleman', 3, p.x - 30, p.y - 20);
+    for (const u of G.units) if (u.kind === 'inf') u.holdFire = true;
+    WT.run(40); const o1 = p.owner; for (const u of G.units) if (u.team === 2 && u.kind === 'inf' && dist(u.x, u.y, p.x, p.y) < 200) killUnit(u);
+    for (let i = 0; i < 3; i++) WT.spawn('rifleman', 3, p.x + i * 14, p.y - 30).holdFire = true; WT.run(60); const o2 = p.owner;
+    killUnit(teamHQ(1)); WT.run(2.5); const elim = !G.teams[1].alive && !G.over;
+    killUnit(teamHQ(2)); killUnit(teamHQ(3)); WT.run(2.5);
+    return { ok: qg === 4 && o1 === 2 && o2 === 3 && elim && G.over && G.over.winner === 0, detail: `4 QG, les plus proches à ${ecart} px ; point C pris par le camp ${TEAM_NAMES[o1] || o1} (3 contre 1), puis repris par ${TEAM_NAMES[o2] || o2} ; rouge éliminé sans finir la partie ; dernier debout : ${TEAM_NAMES[G.over ? G.over.winner : 0]}` };
+  } },
+  { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
+    resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';
+    try { draw(); } catch (e) { err = String(e); }
+    const d = R.ctx.getImageData(Math.floor(R.cv.width / 2), Math.floor(R.cv.height / 2), 1, 1).data;
+    return { ok: R.w > 200 && R.h > 200 && R.cv.width >= R.w && !err && d[3] > 0, detail: `écran ${R.w} × ${R.h}, toile ${R.cv.width} × ${R.cv.height}, pixel central peint : ${d[3] > 0 ? 'oui' : 'non'}${err ? ' — ' + err : ''}` };
+  } },
   { id: 'indicateurs_visuels', titre: 'Les indicateurs de l’interface sont là', seed: 108, sansRejeu: true, run() {
     const hq = teamHQ(0), us = []; for (let k = 0; k < 5; k++) us.push(WT.spawn('rifleman', 0, hq.x + 300 + k * 30, hq.y + 60));
     const q = makeSquad(0, us); WT.run(1); const $q = s => document.querySelectorAll(s).length;

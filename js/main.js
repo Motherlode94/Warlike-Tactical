@@ -11,16 +11,18 @@ function goFull() {
   if (!UI.isTouch || Math.min(window.innerWidth, window.innerHeight) > 600) return;
   try { const el = document.documentElement, p = el.requestFullscreen && el.requestFullscreen({ navigationUI: 'hide' }); if (p && p.then) p.then(() => { try { const l = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (l && l.catch) l.catch(() => { }); } catch (e) { } }).catch(() => { }); } catch (e) { }
 }
+const MODE_NOTES = { classic: 'Deux camps. Tenez les points, montez votre armée, détruisez le QG adverse.', skirmish: 'Quatre camps, chacun pour soi : deux QG de plus, au nord et au sud. Le dernier debout gagne.', quick: 'Huit minutes, armée et ravitaillement fournis d’entrée. Au gong, le plus de points tenus l’emporte.' };
 function startGame() {
   const demo = params.has('demo') || !!Main.demo;
-  initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap') });
+  initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: params.get('mode') || Main.mode || 'classic', weather: params.get('weather') || Main.weather || 'clear' });
+  $('wx').className = 'wx-' + G.weather; toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
   G.observer = demo;   // IA contre IA : le joueur regarde, il ne commande pas
   $('obs-note').classList.toggle('hidden', !demo);
   Main.speed = +params.get('speed') || 1;
-  $('b-speed').classList.toggle('hidden', !demo); $('obs').classList.toggle('hidden', !demo); $('b-speed').textContent = 'Vitesse ×' + Main.speed;
+  $('b-speed').classList.remove('hidden'); $('obs').classList.toggle('hidden', !demo); $('b-speed').textContent = 'Vitesse ×' + Main.speed;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.remove('hidden');
   Main.ended = false; UI.sig = ''; R.miniT = 0; setMode(null);
-  if (!demo) { const F = FACTIONS[G.teams[G.view].fac], E = FACTIONS[G.teams[1 - G.view].fac]; say('Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
+  if (!demo) { const F = FACTIONS[G.teams[G.view].fac], E = FACTIONS[G.teams[1].fac]; say(G.teams.length > 2 ? 'Escarmouche : quatre camps, chacun pour soi. Vous êtes les bleus.' : G.mode === 'quick' ? 'Combat rapide : huit minutes, le plus de points tenus l’emporte' : 'Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
   if (!Main.running) { Main.running = true; Main.last = performance.now(); requestAnimationFrame(frame); }
 }
 function frame(now) {
@@ -41,9 +43,11 @@ window.addEventListener('load', () => {
   initRender(); initInput();
   for (const b of document.querySelectorAll('.diff button[data-diff]')) b.onclick = () => { Main.diff = b.dataset.diff; for (const o of document.querySelectorAll('.diff button[data-diff]')) o.classList.toggle('on', o === b); };
   const facNote = () => { $('fac-note').textContent = FACTIONS[Main.fac || 0].desc; }; facNote();
+  for (const [attr, key] of [['mode', 'mode'], ['wx', 'weather']]) for (const b of document.querySelectorAll('.diff button[data-' + attr + ']')) b.onclick = () => { Main[key] = b.dataset[attr]; for (const o of document.querySelectorAll('.diff button[data-' + attr + ']')) o.classList.toggle('on', o === b); if (attr === 'mode') $('mode-note').textContent = MODE_NOTES[Main.mode]; };
+  $('mode-note').textContent = MODE_NOTES.classic;
   for (const b of document.querySelectorAll('.diff button[data-fac]')) b.onclick = () => { Main.fac = +b.dataset.fac; for (const o of document.querySelectorAll('.diff button[data-fac]')) o.classList.toggle('on', o === b); facNote(); };
   $('b-start').onclick = () => { Sfx.init(); Main.demo = false; goFull(); startGame(); }; $('b-watch').onclick = () => { Sfx.init(); Main.demo = true; startGame(); };
-  $('b-speed').onclick = () => { Main.speed = Main.speed >= 8 ? 1 : Main.speed * 2; $('b-speed').textContent = 'Vitesse ×' + Main.speed; }; $('b-again').onclick = () => startGame();
+  $('b-speed').onclick = () => { Main.speed = Main.speed >= (G.observer || (G.cheat && G.cheat.used) ? 8 : 2) ? 1 : Main.speed * 2; $('b-speed').textContent = 'Vitesse ×' + Main.speed; }; $('b-again').onclick = () => startGame();
   Assets.load(p => { $('loadbar').style.width = (p * 100) + '%'; }, () => {
     $('loading').classList.add('hidden'); const b = $('b-start'); b.disabled = false; b.textContent = 'Déployer'; $('b-watch').disabled = false;
     if (params.has('test')) { const sc = document.createElement('script'); sc.src = 'tests/scenarios.js?v=' + Date.now(); sc.onload = () => { if (!params.has('headless')) WT.show(); window.__wtReady = true; }; document.head.appendChild(sc); }   // suite de non-régression

@@ -3,8 +3,19 @@
 //  Rendu Canvas 2D
 // ============================================================
 const Assets = {
-  img: [{}, {}], base: 'assets/rts/',
-  get(name, team) { return this.img[team === 1 ? 1 : 0][name] || this.img[0][name]; },
+  img: [{}, {}, {}, {}], base: 'assets/rts/',
+  get(name, team) { return team >= 2 ? this.tint(name, team) : this.img[team === 1 ? 1 : 0][name] || this.img[0][name]; },
+  // camps jaune et violet : les modèles rouges, dont seules les pièces rouges changent de teinte (calculé une fois par modèle)
+  tint(name, team) {
+    const c = this.img[team]; if (c[name] !== undefined) return c[name]; const src = this.img[1][name]; if (!src || !src.width) return c[name] = this.img[0][name];
+    try {
+      const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height; const x = cv.getContext('2d'); x.drawImage(src, 0, 0);
+      const im = x.getImageData(0, 0, cv.width, cv.height), d = im.data;
+      for (let i = 0; i < d.length; i += 4) { const R0 = d[i], G0 = d[i + 1], B0 = d[i + 2]; if (d[i + 3] < 8 || R0 < 70 || R0 < G0 * 1.45 || R0 < B0 * 1.45) continue;
+        if (team === 2) { d[i] = Math.min(255, R0 * 1.05); d[i + 1] = Math.min(255, R0 * 0.8 + G0 * 0.15); d[i + 2] = B0 * 0.45; } else { d[i] = R0 * 0.72; d[i + 1] = G0 * 0.75; d[i + 2] = Math.min(255, R0 * 0.98); } }
+      x.putImageData(im, 0, 0); return c[name] = cv;
+    } catch (e) { return c[name] = src; }
+  },
   load(onProgress, done) {
     const list = []; for (const n of SPRITES) list.push([0, n, this.base + n + '.png']);
     for (const n of TEAM_SPRITES) list.push([1, n, this.base + 'red/' + n + '.png']);
@@ -27,7 +38,7 @@ function initRender() {
   resize(); window.addEventListener('resize', resize);
 }
 function resize() {
-  R.dpr = Math.min(2, window.devicePixelRatio || 1); R.w = window.innerWidth; R.h = window.innerHeight;
+  R.dpr = Math.min((typeof UI !== 'undefined' && UI.isTouch && Math.min(window.innerWidth, window.innerHeight) < 600) ? 1.5 : 2, window.devicePixelRatio || 1); R.w = window.innerWidth; R.h = window.innerHeight;   // téléphone : moins de pixels à peindre
   R.cv.width = Math.round(R.w * R.dpr); R.cv.height = Math.round(R.h * R.dpr);
 }
 const toWorld = (sx, sy) => ({ x: (sx - R.w / 2) / G.cam.z + G.cam.x, y: (sy - R.h / 2) / G.cam.z + G.cam.y });
@@ -172,7 +183,7 @@ function drawSprite(ctx, name, team, x, y, rot, s, alpha) {
   ctx.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); ctx.restore();
 }
 function drawTent(ctx, u) {
-  const x = u.x, y = u.y, w = 72, h = 48, red = u.team === 1;
+  const x = u.x, y = u.y, w = 72, h = 48, red = u.team % 2 === 1;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x - w / 2 + 5, y - h / 2 + 7, w, h);
   ctx.fillStyle = red ? '#b9a37a' : '#6f7d4a'; rr(ctx, x - w / 2, y - h / 2, w, h, 6); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = red ? '#9f8a62' : '#5b683c'; rr(ctx, x - w / 2 + 3, y, w - 6, h / 2 - 3, 4); ctx.fill();
@@ -202,7 +213,7 @@ function drawUnit(ctx, u) {
 }
 // Bras de la pelleteuse, dans le repère du véhicule (l'avant est vers -y) : flèche, balancier, godet. Il balaie et plonge quand elle creuse.
 function drawArm(ctx, u, w, h) {
-  const tm = u.team === 1 ? ['#d03a34', '#a32a28'] : ['#2478d6', '#1b5aa3'], k = u.working ? G.time * 2.6 + u.id : 0;
+  const tm = u.team === 1 ? ['#d03a34', '#a32a28'] : u.team === 0 ? ['#2478d6', '#1b5aa3'] : [TEAM_COLORS[u.team], TEAM_DARK[u.team]], k = u.working ? G.time * 2.6 + u.id : 0;
   const swing = u.working ? Math.sin(k) * 0.42 : 0, reach = u.working ? 0.72 + 0.28 * Math.sin(k * 1.31 + 1) : 0.8, px = w * 0.16, py = -h * 0.10;
   const a1 = -Math.PI / 2 + swing, L1 = 24 * reach + 6, ex = px + Math.cos(a1) * L1, ey = py + Math.sin(a1) * L1;
   const a2 = a1 - 0.55 + (1 - reach) * 1.5, L2 = 15, bx = ex + Math.cos(a2) * L2, by = ey + Math.sin(a2) * L2;
@@ -243,6 +254,7 @@ function drawBars(ctx, u, sel) {
     ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y - 1, w + 2, 5);
     ctx.fillStyle = f > 0.6 ? '#5fe05a' : f > 0.3 ? '#f0c23a' : '#f04a3a'; ctx.fillRect(x, y, w * clamp(f, 0, 1), 3);
   }
+  if (u.rank && !u.inV && !u.inB) { ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.6; for (let k = 0; k < u.rank; k++) { const cx = u.x + u.r + 4, cy = u.y - u.r - 2 + k * 4; ctx.beginPath(); ctx.moveTo(cx - 3.5, cy + 2); ctx.lineTo(cx, cy - 1); ctx.lineTo(cx + 3.5, cy + 2); ctx.stroke(); } }   // chevrons de grade
   if (u.kind === 'veh' && !u.abandoned && (u.immob || u.engine || u.gunOut)) {   // avaries : pastilles orange C (chenille), M (moteur), A (armement)
     const L = (u.immob ? 'C' : '') + (u.engine ? 'M' : '') + (u.gunOut ? 'A' : ''); ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let k = 0; k < L.length; k++) { const px = u.x - (L.length - 1) * 6.5 + k * 13, py = y - 15; ctx.fillStyle = INK; ctx.fillRect(px - 6, py - 6, 12, 12); ctx.fillStyle = '#ff9a2e'; ctx.fillRect(px - 5, py - 5, 10, 10); ctx.fillStyle = INK; ctx.fillText(L[k], px, py + 0.5); } ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }
@@ -315,11 +327,11 @@ function draw() {
   // points de contrôle
   for (const p of G.points) {
     if (!inView(p.x, p.y, 140)) continue;
-    const col = p.owner === 0 ? TEAM_COLORS[0] : p.owner === 1 ? TEAM_COLORS[1] : '#e8e4d0';
+    const col = (p.owner >= 0 ? TEAM_COLORS[p.owner] : '#e8e4d0');
     ctx.globalAlpha = 0.1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, 118, 0, TAU); ctx.fill();
     ctx.globalAlpha = 0.55; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.arc(p.x, p.y, 118, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.globalAlpha = 1;
-    if (Math.abs(p.v) > 0.01 && Math.abs(p.v) < 0.999) { ctx.strokeStyle = p.v < 0 ? TEAM_COLORS[0] : TEAM_COLORS[1]; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y, 20, -Math.PI / 2, -Math.PI / 2 + TAU * Math.abs(p.v)); ctx.stroke(); }
+    if (Math.abs(p.v) > 0.01 && Math.abs(p.v) < 0.999) { ctx.strokeStyle = TEAM_COLORS[p.cap >= 0 ? p.cap : 0]; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y, 20, -Math.PI / 2, -Math.PI / 2 + TAU * Math.abs(p.v)); ctx.stroke(); }
     ctx.fillStyle = 'rgba(14,17,13,0.8)'; ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, TAU); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = col; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.name, p.x, p.y + 1);
   }
@@ -364,8 +376,8 @@ function draw() {
   for (const t of G.tracers) {   // la balle en vol : tête vive, traînée qui s'estompe
     const k = t.t / t.T, len = (t.heavy ? 46 : 32) / (t.d || 1), h1 = Math.min(1, k), h0 = Math.max(0, k - len), dx = t.x2 - t.x1, dy = t.y2 - t.y1;
     const xa = t.x1 + dx * h0, ya = t.y1 + dy * h0, xb = t.x1 + dx * h1, yb = t.y1 + dy * h1; if (!inView(xb, yb, 60)) continue;
-    ctx.globalAlpha = 0.3; ctx.strokeStyle = t.team === 1 ? '#ff7a3a' : '#ffd060'; ctx.lineWidth = t.heavy ? 6 : 4; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
-    ctx.globalAlpha = 0.95; ctx.strokeStyle = t.team === 1 ? '#ffd2b0' : '#fff6cf'; ctx.lineWidth = t.heavy ? 2.2 : 1.4; ctx.beginPath(); ctx.moveTo(xa + (xb - xa) * 0.45, ya + (yb - ya) * 0.45); ctx.lineTo(xb, yb); ctx.stroke();
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = (t.team % 2 ? '#ff7a3a' : '#ffd060'); ctx.lineWidth = t.heavy ? 6 : 4; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = (t.team % 2 ? '#ffd2b0' : '#fff6cf'); ctx.lineWidth = t.heavy ? 2.2 : 1.4; ctx.beginPath(); ctx.moveTo(xa + (xb - xa) * 0.45, ya + (yb - ya) * 0.45); ctx.lineTo(xb, yb); ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(xb, yb, t.heavy ? 1.8 : 1.2, 0, TAU); ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
@@ -449,6 +461,9 @@ function draw() {
     if (P.turn) { const ax = P.x + Math.cos(P.a) * 46, ay = P.y + Math.sin(P.a) * 46; ctx.strokeStyle = 'rgba(255,214,102,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(ax, ay); ctx.stroke();
       ctx.fillStyle = 'rgba(255,214,102,0.95)'; ctx.beginPath(); ctx.moveTo(ax + Math.cos(P.a) * 12, ay + Math.sin(P.a) * 12); ctx.lineTo(ax + Math.cos(P.a + 2.5) * 9, ay + Math.sin(P.a + 2.5) * 9); ctx.lineTo(ax + Math.cos(P.a - 2.5) * 9, ay + Math.sin(P.a - 2.5) * 9); ctx.closePath(); ctx.fill(); }
   }
+  // liaison opérateur ↔ drones : un pointillé bleu quand l'un des deux est sélectionné
+  for (const u of G.sel) { if (u.dead || u.team !== G.view) continue; const ls = u.op && !u.op.dead ? [[u.op, u]] : u.type === 'droneop' ? G.units.filter(x => !x.dead && x.op === u).map(x => [u, x]) : [];
+    for (const [a, b] of ls) { ctx.strokeStyle = 'rgba(110,190,255,0.7)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = 'rgba(110,190,255,0.9)'; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); } }
   // direction de tir des unités sélectionnées : un trait fin vers la cible, indépendant de l'orientation de la caisse
   for (const u of G.sel) { const t = u.target; if (u.dead || u.inV || !t || t.dead || u.team !== G.view || !visibleTo(t, G.view)) continue;
     ctx.strokeStyle = 'rgba(255,120,90,0.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 6]); ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
@@ -529,7 +544,8 @@ function drawMini(dt) {
   }
   m.drawImage(R.miniBg, 0, 0);
   m.fillStyle = 'rgba(6,10,8,0.35)'; m.fillRect(0, 0, W, H);
-  for (const p of G.points) { m.fillStyle = p.owner === 0 ? TEAM_COLORS[0] : p.owner === 1 ? TEAM_COLORS[1] : '#e8e4d0'; m.beginPath(); m.arc(p.x * sx, p.y * sy, 5, 0, TAU); m.fill(); m.strokeStyle = '#111'; m.lineWidth = 1; m.stroke(); }
+  if (G.alert && G.time - G.alert.t < 5) { const k = (G.time - G.alert.t) % 1; m.strokeStyle = 'rgba(255,90,70,' + (1 - k) + ')'; m.lineWidth = 2; m.beginPath(); m.arc(G.alert.x * sx, G.alert.y * sy, 4 + k * 12, 0, TAU); m.stroke(); }   // alerte : on nous tire dessus ici
+  for (const p of G.points) { m.fillStyle = (p.owner >= 0 ? TEAM_COLORS[p.owner] : '#e8e4d0'); m.beginPath(); m.arc(p.x * sx, p.y * sy, 5, 0, TAU); m.fill(); m.strokeStyle = '#111'; m.lineWidth = 1; m.stroke(); }
   for (const u of G.units) {
     if (u.dead || u.def.mine && u.team !== G.view || !shown(u) || u.def.strike) continue;
     m.fillStyle = u.down ? '#fff' : TEAM_COLORS[u.team]; const s = u.kind === 'struct' ? (u.def.hq ? 7 : 4) : u.kind === 'inf' ? 2.2 : 3.4;

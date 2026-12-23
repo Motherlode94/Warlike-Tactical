@@ -244,3 +244,14 @@ Le jeu se joue au doigt, sans clavier ni souris.
 - **Cadre** pour entourer des unités, **✕** pour désélectionner ou annuler.
 - Construction et frappes : glisser pour viser, puis **Poser** ou **Tirer**.
 - Sur téléphone, le panneau devient une bande d'ordres à faire défiler ; la partie se met en pause quand on quitte l'application.
+
+## Modes, triche et ajouts du 24 décembre
+
+- **Modes** (écran d'accueil) : Classique ; Escarmouche à quatre camps (QG jaune au nord, violet au sud, chacun pour soi) ; Combat rapide (huit minutes, armée fournie, le plus de points tenus l'emporte). Adresse directe : `?mode=skirmish`, `?mode=quick`.
+- **Météo** : clair, brume (vue ×0,8), nuit (vue ×0,65).
+- **Drones** : tout drone a un opérateur (trois appareils au plus chacun). Acheté sans opérateur libre, il arrive avec le sien. Opérateur tué : un autre reprend la liaison, sinon le drone est perdu au bout de cinq secondes.
+- **Troupes** : grenadier, chef de section (ses hommes se remettent plus vite du feu), observateur avancé (permet les frappes sans radar).
+- **Escouades** : peloton de treize, section mécanisée avec son blindé, équipe drone, appui feu, sapeurs d'assaut, chasseurs de chars, observation, reconnaissance motorisée, commandement, évacuation.
+- **Ordres** : repli, feu retenu, tenir la position, compléter l'escouade depuis le QG. Grades au fil des victoires (chevrons, précision +7 % par grade).
+- **Table de triche** (bouton Triche ou F2) : ravitaillement, production instantanée, carte révélée, invincibilité, munitions, frappes, gel de l'IA, apparition de n'importe quelle unité dans n'importe quel camp, changement de camp, victoire ou défaite. La partie est marquée comme trichée sur l'écran de fin.
+- **Divers** : alerte sur la mini-carte quand on vous tire dessus (Retour arrière pour y aller), vitesse ×2, tableau de fin par camp.
