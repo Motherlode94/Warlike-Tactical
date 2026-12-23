@@ -209,3 +209,18 @@ def make_excavator(sub):
     im[..., 3][(yy < h0 * 0.10) & (np.abs(xx - w / 2) < w * 0.14)] = 0
     shape(im, d); wr(sub, 'excavator', im)
 make_excavator(''); make_excavator('red'); print('+ excavator')
+
+# ---- Camion de transport de troupes : plateau découvert, deux banquettes, arceaux nus ----
+def make_troop_truck(sub):
+    im = base(sub, 'supply_truck'); h, w = im.shape[:2]
+    def d(col, m):
+        x0, y0, x1, y1 = int(w * 0.13), int(h * 0.04), int(w * 0.87), int(h * 0.55)
+        box(col, m, x0, y0, x1, y1, OLIVE_D)                                              # ridelles
+        cv2.rectangle(col, (x0 + 7, y0 + 7), (x1 - 7, y1 - 6), (52, 66, 74), -1)          # plancher
+        for yy in range(y0 + 15, y1 - 8, 9): cv2.line(col, (x0 + 8, yy), (x1 - 8, yy), (40, 52, 58), 1)
+        for sx in (x0 + 8, x1 - 22):                                                      # banquettes en bois
+            cv2.rectangle(col, (sx, y0 + 9), (sx + 14, y1 - 9), (70, 112, 150), -1); cv2.rectangle(col, (sx, y0 + 9), (sx + 14, y1 - 9), (23, 26, 27), 2)
+        for k in range(4):                                                                # arceaux
+            yy = int(y0 + 6 + k * (y1 - y0 - 12) / 3); cv2.line(col, (x0 + 2, yy), (x1 - 2, yy), (23, 26, 27), 5, cv2.LINE_AA); cv2.line(col, (x0 + 3, yy), (x1 - 3, yy), OLIVE, 2, cv2.LINE_AA)
+    shape(im, d); wr(sub, 'troop_truck', im)
+make_troop_truck(''); make_troop_truck('red'); print('+ troop_truck')

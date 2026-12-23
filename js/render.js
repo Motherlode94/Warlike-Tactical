@@ -228,7 +228,7 @@ function drawBars(ctx, u, sel) {
   if (!own) return;
   if (sel && u.def.ammo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#f2d98a'; ctx.fillRect(x, y + 4.5, w * u.ammo / u.def.ammo, 2); }
   if (sel && u.def.cargo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#6fc4ff'; ctx.fillRect(x, y + 4.5, w * u.cargo / u.def.cargo, 2); }
-  if (u.pax && u.pax.length) for (let k = 0; k < u.pax.length; k++) { ctx.fillStyle = INK; ctx.fillRect(u.x - u.pax.length * 3.5 + k * 7 - 0.8, y - 7.8, 6.6, 5.6); ctx.fillStyle = '#9fe0ff'; ctx.fillRect(u.x - u.pax.length * 3.5 + k * 7, y - 7, 5, 4); }
+  if (u.pax && u.pax.length) for (let k = 0; k < u.pax.length; k++) { const per = Math.min(u.pax.length, 9), px = u.x - per * 3.5 + (k % 9) * 7, py = y - 7 - Math.floor(k / 9) * 7; ctx.fillStyle = INK; ctx.fillRect(px - 0.8, py - 0.8, 6.6, 5.6); ctx.fillStyle = '#9fe0ff'; ctx.fillRect(px, py, 5, 4); }
   if (u.def.seats) for (let k = 0; k < u.def.seats; k++) { ctx.fillStyle = k < u.load.length ? '#ff5a4a' : 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - 10 + k * 7.5, y + 5, 5.5, 4); ctx.strokeStyle = '#f4f1e6'; ctx.lineWidth = 0.8; ctx.strokeRect(u.x - 10 + k * 7.5, y + 5, 5.5, 4); }
   if (u.def.battery) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#9df'; ctx.fillRect(x, y + 4.5, w * u.battery / u.def.battery, 2); }
   if (u.kind === 'inf') {

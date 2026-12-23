@@ -57,16 +57,18 @@ const UNITS = {
   // ---------- Véhicules ----------
   buggy:         { name: 'Buggy', kind: 'veh', sprite: 'buggy', scale: 0.3, r: 19, hp: 220, armor: 1, speed: 150, turn: 3.2, vision: 420, cost: 110, pop: 2, time: 8, weapons: ['hmg'], ammo: 400, carry: 2, ports: 2,
                    desc: 'Reconnaissance rapide, mitrailleuse lourde.' },
-  apc:           { name: 'Blindé léger', kind: 'veh', sprite: 'apc', scale: 0.3, r: 21, hp: 440, armor: 2, speed: 96, turn: 2.2, vision: 360, cost: 180, pop: 3, time: 11, weapons: ['hmg'], ammo: 600, carry: 6, ports: 4,
+  apc:           { name: 'Blindé léger', kind: 'veh', shield: true, sprite: 'apc', scale: 0.3, r: 21, hp: 440, armor: 2, speed: 96, turn: 2.2, vision: 360, cost: 180, pop: 3, time: 11, weapons: ['hmg'], ammo: 600, carry: 6, ports: 4,
                    desc: 'Transporte six fantassins à l’abri des balles ; quatre peuvent tirer par les meurtrières.' },
-  ifv:           { name: 'VCI', kind: 'veh', sprite: 'ifv', scale: 0.3, r: 22, hp: 540, armor: 3, speed: 90, turn: 2.0, vision: 370, cost: 260, pop: 3, time: 14, weapons: ['autocannon'], ammo: 400, carry: 4, ports: 2,
+  ifv:           { name: 'VCI', kind: 'veh', shield: true, sprite: 'ifv', scale: 0.3, r: 22, hp: 540, armor: 3, speed: 90, turn: 2.0, vision: 370, cost: 260, pop: 3, time: 14, weapons: ['autocannon'], ammo: 400, carry: 4, ports: 2,
                    desc: 'Canon automatique : infanterie, blindés légers, hélicoptères.' },
-  tank:          { name: 'Char', kind: 'veh', sprite: 'tank', scale: 0.3, r: 26, hp: 920, armor: 5, speed: 70, turn: 1.5, vision: 380, cost: 420, pop: 4, time: 20, weapons: ['cannon', 'hmg'], ammo: 500,
+  tank:          { name: 'Char', kind: 'veh', shield: true, sprite: 'tank', scale: 0.3, r: 26, hp: 920, armor: 5, speed: 70, turn: 1.5, vision: 380, cost: 420, pop: 4, time: 20, weapons: ['cannon', 'hmg'], ammo: 500,
                    desc: 'Blindage lourd, canon de 120. Vulnérable aux roquettes et aux drones.' },
   artillery:     { name: 'Artillerie', kind: 'veh', sprite: 'artillery', scale: 0.3, r: 24, hp: 380, armor: 1, speed: 55, turn: 1.4, vision: 300, cost: 380, pop: 4, time: 20, weapons: ['howitzer'], ammo: 240,
                    desc: 'Tir indirect très longue portée sur toute cible repérée par un allié.' },
   anti_air:      { name: 'DCA', kind: 'veh', sprite: 'anti_air', scale: 0.3, r: 21, hp: 400, armor: 2, speed: 85, turn: 2.0, vision: 480, cost: 230, pop: 3, time: 13, weapons: ['flak'], ammo: 800,
                    desc: 'Bitube anti-aérien : drones et hélicoptères. Efficace aussi au sol.' },
+  troop_truck:   { name: 'Camion de transport', kind: 'veh', sprite: 'troop_truck', scale: 0.33, rear: true, r: 23, hp: 300, armor: 0, speed: 98, turn: 2.1, vision: 280, cost: 150, pop: 2, time: 10, weapons: [], ammo: 0, carry: 18,
+                   desc: 'Emporte dix-huit fantassins, soit deux escouades. Non blindé et sans arme : à garder loin du feu.' },
   supply_truck:  { name: 'Camion de ravitaillement', kind: 'veh', sprite: 'supply_truck', scale: 0.3, rear: true, r: 21, hp: 260, armor: 0, speed: 100, turn: 2.2, vision: 280, cost: 120, pop: 2, time: 9, weapons: [], ammo: 0, cargo: 900, supply: true,
                    desc: 'Réapprovisionne en munitions autour de lui, puis fait la navette avec le QG.' },
   atgm_buggy:    { name: 'Buggy antichar', kind: 'veh', sprite: 'atgm_buggy', scale: 0.3, r: 19, hp: 220, armor: 1, speed: 140, turn: 3.0, vision: 460, cost: 190, pop: 2, time: 11, weapons: ['atgm_v'], ammo: 80,
@@ -126,7 +128,7 @@ const UNITS = {
 for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNITS[k].armor = 0; }
 
 const TRAIN_LIST = ['squad_rifle', 'squad_support', 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'mortar', 'manpads', 'droneop', 'medic', 'engineer',
-                    'buggy', 'atgm_buggy', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'anti_air', 'sam_apc', 'supply_truck', 'excavator', 'ambulance', 'command_truck',
+                    'buggy', 'atgm_buggy', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'anti_air', 'sam_apc', 'troop_truck', 'supply_truck', 'excavator', 'ambulance', 'command_truck',
                     'drone', 'loiter', 'fixed_drone', 'ucav', 'helicopter', 'transport_helicopter'];
 const BUILD_LIST = ['sandbag', 'trench', 'plank', 'mine', 'medtent', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
 
@@ -136,6 +138,6 @@ const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPer
 const COVER_VAL = { sandbag: 0.72, wall: 0.66, rock: 0.6, crate: 0.55, tree: 0.42, hedge: 0.4, struct: 0.6, building: 0.3, fence: 0.28, car: 0.58, hay: 0.5, barrel: 0.4 };
 const SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
   'transport_helicopter fighter helicopter drone fixed_drone shell missile w_lmg rocket grenade mine medkit ammo repair w_rifle w_smg w_launcher ' +
-  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator').split(' ');
+  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck').split(' ');
 const TEAM_SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
-  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator').split(' ');
+  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck').split(' ');

@@ -118,11 +118,13 @@ function contextOrder(w) {
     marker('attack', t.x, t.y); Sfx.play('click', 0.5); return;
   }
   const foot = mob.filter(u => u.kind === 'inf');
-  if (t && t.team === G.view && t.pax && !t.dead && foot.some(u => u !== t)) {   // embarquer
-    let free = t.def.carry - livePax(t).length; const rest = [];
+  if (t && t.team === G.view && (t.pax || t.def.shield) && !t.dead && foot.some(u => u !== t)) {   // embarquer ; ceux qui n'ont pas de place suivent derrière le blindé
+    let free = t.pax ? t.def.carry - livePax(t).length : 0; const rest = [], n0 = free; let esc = 0;
     for (const u of mob) { if (u === t) continue; if (u.kind === 'inf' && free > 0) { orderBoard(u, t); u.manualT = G.time + 8; if (u.sq) u.sq.adv = null; free--; } else rest.push(u); }
-    if (rest.length) groupMove(rest, t.x - Math.cos(t.ang) * 60, t.y - Math.sin(t.ang) * 60, 'move');
-    marker('move', t.x, t.y); Sfx.play('click', 0.5); if (free < 0 || rest.some(u => u.kind === 'inf')) say('Véhicule complet : ' + t.def.carry + ' places'); return;
+    if (t.def.shield) { const walk = rest.filter(u => u.kind === 'inf'); walk.forEach(u => { orderEscort(u, t, esc++); u.manualT = G.time + 8; if (u.sq) u.sq.adv = null; }); const oth = rest.filter(u => u.kind !== 'inf'); if (oth.length) groupMove(oth, t.x - Math.cos(t.ang) * 90, t.y - Math.sin(t.ang) * 90, 'move'); }
+    else if (rest.length) groupMove(rest, t.x - Math.cos(t.ang) * 60, t.y - Math.sin(t.ang) * 60, 'move');
+    marker('move', t.x, t.y); Sfx.play('click', 0.5);
+    if (esc) say((n0 - free ? (n0 - free) + ' à bord, ' : '') + esc + ' à pied derrière le blindé'); else if (rest.some(u => u.kind === 'inf')) say('Véhicule complet : ' + t.def.carry + ' places'); return;
   }
   const ob = !t && foot.length ? pickBuilding(w.x, w.y) : null;
   if (ob) {   // occuper un bâtiment
@@ -329,7 +331,7 @@ function unitState(u) {
   if (u.type === 'site') return 'Construction ' + Math.floor(100 * u.progress / u.need) + ' %';
   if (u.def.launcher) return u.swT > 0 ? (u.armed ? 'Reprend la console…' : 'Range la console, prend son arme…') : u.armed ? 'Arme en main — ne pilote pas' : u.lcd < 7 ? 'À la console — drone prêt, cherche une cible' : 'À la console — prépare un drone (' + Math.ceil(u.lcd - 6) + ' s)';
   if (u.inB) return 'Dans ' + (u.inB.block ? 'un immeuble' : 'une maison') + ' — tire par les fenêtres (' + liveGarrison(u.inB).length + '/' + bCap(u.inB) + ')';
-  if (u.order && u.order.type === 'enter') return 'Va occuper un bâtiment'; if (u.order && u.order.type === 'board') return 'Va embarquer';
+  if (u.order && u.order.type === 'enter') return 'Va occuper un bâtiment'; if (u.order && u.order.type === 'board') return 'Va embarquer'; if (u.order && u.order.type === 'escort') return 'Progresse derrière le blindé';
   if (u.kind === 'inf') { if (u.wade && u.moving) return 'Passe à gué — lent et exposé'; if (!u.moving && World.conceal[cellIdx(u.x, u.y)]) return 'Tapi dans les blés — difficile à repérer'; if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
   if (u.def.digger) return u.working ? 'Creuse' : u.order ? 'En route vers le chantier' : 'En attente d’un tracé de tranchée';
   if (u.def.ambulance) return (u.fetch ? 'Va chercher un blessé' : u.load.length ? 'Ramène les blessés au poste de secours' : 'En attente') + ' (' + u.load.length + '/' + u.def.seats + ')';

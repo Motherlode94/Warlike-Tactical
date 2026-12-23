@@ -169,6 +169,10 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   if (t.kind === 'inf') {
     const zi = cellIdx(t.x, t.y), z = zi >= 0 && d > 60 ? World.zone[zi] : 0; if (z > cover) cover = z;
     if (t.inB && cover < 0.68) cover = 0.68;   // à l'abri derrière une fenêtre
+    if (t.order && t.order.type === 'escort') {   // à l'abri derrière la caisse du blindé, si elle est entre le tireur et lui
+      const v = t.order.v;
+      if (v && !v.dead && dist(t.x, t.y, v.x, v.y) < v.r + 50 && segPt(u.x, u.y, t.x, t.y, v.x, v.y) < Math.min(v.r, 30) * 0.85) { const c = v.def.armor >= 1 ? 0.7 : 0.45; if (c > cover) { cover = c; hx = v.x + rand(-8, 8); hy = v.y + rand(-8, 8); } }
+    }
     ch *= (1 - cover); if (t.prone) ch *= 0.75;
   } else if (t.kind === 'air') ch *= w.aa * (t.def.kamikaze ? 0.5 : 1);
   else ch = Math.min(0.95, ch * 1.35);
@@ -320,6 +324,7 @@ function moveGround(u, dt) {
   const last = u.pi === path.length - 1, veh = u.kind === 'veh', tol = last ? (veh ? 9 : 4) : (veh ? 16 : 8);
   if (L <= tol) { u.pi++; if (u.pi >= path.length) pathDone(u); return; }
   let sp = u.def.speed;
+  if (u.escT > G.time) { sp = Math.min(sp, u.escSpd * 0.9); if (u.escLagT > G.time) sp *= 0.5; }   // le blindé règle son allure sur les soldats qui le suivent
   if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; if (u.order && u.order.spd && !u.coverGo) sp = Math.min(sp, u.order.spd); if (u.prone) sp *= 0.4; else if (u.sup > 0.3) sp *= 0.8; }
   const want = Math.atan2(dy, dx);
   if (veh) {
@@ -356,6 +361,7 @@ function separate() {
 // ---------- Comportements autonomes ----------
 function coverThink(u) {
   if (u.inB) { u.inCover = 0.7; return; }
+  if (u.order && u.order.type === 'escort') { u.inCover = 0.6; return; }   // son couvert, c'est le blindé
   const th = threatPoint(u), i = cellIdx(u.x, u.y);
   u.inCover = i >= 0 ? cellCover(i, th.x, th.y) : 0;
   if (u.coverGo || u.want || u.path || u.busy || G.time < u.coverT) return;
@@ -478,6 +484,19 @@ function updateGround(u, dt) {
       if (!ob || ob.gone) u.order = null;
       else if (edgeDist(u.x, u.y, ob) < 24) { if (canEnter(u, ob)) enterBuilding(u, ob); else { u.order = null; u.coverT = 0; } }
       else if (!u.path && !u.want) { o.tries = (o.tries || 0) + 1; if (o.tries > 4) u.order = null; else { const dr = doorOf(ob); u.want = { x: dr.x, y: dr.y }; } }
+    } else if (o.type === 'escort') {
+      const v = o.v;
+      if (!v || v.dead) u.order = null;
+      else if (o.adv && (!v.order || v.order.adv !== o.adv)) u.order = null;   // le blindé est arrivé
+      else {
+        const s = escortSlot(v, o.slot), dd = dist(u.x, u.y, s.x, s.y);
+        if (!(G.time < v.escRst)) { v.escRst = G.time + 1; v.escSpd = 1e9; }
+        v.escT = G.time + 0.6; v.escSpd = Math.min(v.escSpd, u.def.speed); if (dd > 75) v.escLagT = G.time + 0.4;
+        if (dd > 6) {
+          if (dd < 170 && lineFree(u.x, u.y, s.x, s.y, false)) { u.path = [{ x: s.x, y: s.y }]; u.pi = 0; u.want = null; }
+          else { u.repT -= dt; if (u.repT <= 0 && !u.want) { u.repT = 0.6; u.want = { x: s.x, y: s.y }; } }
+        } else if (!v.moving) u.ang = turnToward(u.ang, v.ang, 6 * dt);
+      }
     } else if (o.type === 'board') {
       const v = o.v;
       if (!v || v.dead || !v.pax) u.order = null;
@@ -826,7 +845,9 @@ function updateBounds() {
     }
     const two = t1.length > 0 && t2.length > 0, contact = two && squadContact(q, live, cen(live));
     if (contact) a.calm = 0; else a.calm += 0.3;
-    if (!(two && (contact || (a.mode === 'bound' && a.calm < 5)))) {
+    if (a.shV && a.shV.some(v => v.dead)) { a.shV = null; if (a.mode === 'march') a.mode = null; }   // blindé perdu : on se réorganise
+    const hasSh = live.some(v => v.def.shield) && live.some(u => u.kind === 'inf');
+    if (hasSh || !(two && (contact || (a.mode === 'bound' && a.calm < 5)))) {
       // ---- marche en formation
       if (a.mode !== 'march') {
         if (q.autoMount && !a.mounted && !squadContact(q, live, cen(live))) {
@@ -836,7 +857,16 @@ function updateBounds() {
             a.mode = 'mount'; a.t = 0; continue;
           }
         }
-        a.mode = 'march'; a.t = 0; formationMove(live, a.x, a.y, q.formation, a.type); tag(live);
+        a.mode = 'march'; a.t = 0;
+        const sh = live.filter(v => v.def.shield), foot = live.filter(u => u.kind === 'inf');
+        if (sh.length && foot.length) {   // à la Defilade : les blindés ouvrent la route, l'infanterie à pied marche dans leur sillage
+          formationMove(live.filter(u => u.kind !== 'inf'), a.x, a.y, q.formation, a.type);
+          const cnt = sh.map(() => 0), over = [];
+          for (const u of foot) { let bi = -1, bd = 1e9; sh.forEach((v, i) => { if (cnt[i] < 9) { const d = dist(u.x, u.y, v.x, v.y) + cnt[i] * 40; if (d < bd) { bd = d; bi = i; } } }); if (bi < 0) over.push(u); else orderEscort(u, sh[bi], cnt[bi]++); }
+          if (over.length) formationMove(over, a.x, a.y, q.formation, a.type);
+          a.shV = sh;
+        } else formationMove(live, a.x, a.y, q.formation, a.type);
+        tag(live);
       }
       else if (a.t > 0.8 && !live.some(u => u.order && u.order.adv === a)) finish();
       continue;
@@ -1134,6 +1164,21 @@ function leaveBuilding(u) {
 function evictGarrison(ob) { const g = (ob.garrison || []).filter(u => !u.dead && u.inB === ob); ob.garrison = []; for (const u of g) { u.inB = null; u.obsId = 0; damage(u, rand(30, 115), null, true); } }
 
 function livePax(v) { if (v.pax.some(u => u.dead || u.inV !== v)) v.pax = v.pax.filter(u => !u.dead && u.inV === v); return v.pax; }
+// Progression derrière un blindé : le soldat tient une place dans son sillage
+function escortSlot(v, k) {
+  const c = Math.cos(v.ang), s = Math.sin(v.ang), back = Math.min(v.r, 30) + 16 + Math.floor(k / 3) * 17, side = ((k % 3) - 1) * 17;
+  const x = v.x - c * back - s * side, y = v.y - s * back + c * side, i = cellIdx(x, y);
+  if (i >= 0 && World.block[i]) { const f = nearestFree(Math.floor(x / CELL), Math.floor(y / CELL), false); return { x: cellX(f), y: cellY(f) }; }
+  return { x, y };
+}
+function orderEscort(u, v, k) {
+  if (u.kind !== 'inf' || u.inV || u.down) return;
+  orderMove(u, v.x, v.y, 'move'); u.path = null; u.want = null; u.order.type = 'escort'; u.order.v = v; u.order.slot = k; u.repT = 0;
+}
+function segPt(x1, y1, x2, y2, px, py) {
+  const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy, t = L ? clamp(((px - x1) * dx + (py - y1) * dy) / L, 0, 1) : 0;
+  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+}
 function orderBoard(u, v) {
   if (u.kind !== 'inf' || u.inV || u.down || !v.pax) return;
   orderMove(u, v.x, v.y, 'move'); u.order.type = 'board'; u.order.v = v; u.repT = 0;
