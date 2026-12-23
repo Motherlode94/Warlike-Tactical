@@ -221,6 +221,7 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
       const d = dist(x, y, e.x, e.y) - Math.min(e.r, 30) * 0.6; if (d > splash) return;
       let f = 1 - 0.7 * clamp(d / splash, 0, 1);
       if (e.inB) f *= 0.45;
+      else if (e.order && e.order.type === 'escort') { const v = e.order.v; if (v && !v.dead && v.def.armor >= 1 && dist(e.x, e.y, v.x, v.y) < v.r + 50 && segPt(x, y, e.x, e.y, v.x, v.y) < Math.min(v.r, 30) * 0.85) f *= 0.4; }   // la caisse arrête le souffle et les éclats
       if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (z > 0.3) f *= (1 - z * 0.85); else if (e.prone) f *= 0.7; e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }
       if (e.team === team) f *= 0.5;
       damage(e, dmg * f * armorMult(Math.max(0, ap - 1), e.def.armor), owner, true);
@@ -489,6 +490,7 @@ function updateGround(u, dt) {
       if (!v || v.dead) u.order = null;
       else if (o.adv && (!v.order || v.order.adv !== o.adv)) u.order = null;   // le blindé est arrivé
       else {
+        if (u.hitFrom && !u.hitFrom.dead && u.hitFrom.kind !== 'air' && G.time - u.fireT < 1.5) { v.escThr = u.hitFrom; v.escThrT = G.time + 5; }
         const s = escortSlot(v, o.slot), dd = dist(u.x, u.y, s.x, s.y);
         if (!(G.time < v.escRst)) { v.escRst = G.time + 1; v.escSpd = 1e9; }
         v.escT = G.time + 0.6; v.escSpd = Math.min(v.escSpd, u.def.speed); if (dd > 75) v.escLagT = G.time + 0.4;
@@ -1165,8 +1167,15 @@ function evictGarrison(ob) { const g = (ob.garrison || []).filter(u => !u.dead &
 
 function livePax(v) { if (v.pax.some(u => u.dead || u.inV !== v)) v.pax = v.pax.filter(u => !u.dead && u.inV === v); return v.pax; }
 // Progression derrière un blindé : le soldat tient une place dans son sillage
+function escortThreat(v) {   // d'où vient le danger : celui qui tire sur l'escorte, sinon la cible du blindé
+  if (v.escThr && !v.escThr.dead && G.time < v.escThrT) return v.escThr;
+  return v.target && !v.target.dead && v.target.kind !== 'air' ? v.target : null;
+}
 function escortSlot(v, k) {
-  const c = Math.cos(v.ang), s = Math.sin(v.ang), back = Math.min(v.r, 30) + 16 + Math.floor(k / 3) * 17, side = ((k % 3) - 1) * 17;
+  // sans menace : dans le sillage ; menace connue : du côté opposé de la caisse, d'où qu'elle vienne
+  const th = escortThreat(v); let a = v.ang;
+  if (th) { const want = Math.atan2(th.y - v.y, th.x - v.x); v.escAng = v.escAng === undefined || G.time > v.escAngT + 2 ? want : turnToward(v.escAng, want, 0.05); v.escAngT = G.time; a = v.escAng; }
+  const c = Math.cos(a), s = Math.sin(a), back = Math.min(v.r, 30) + 16 + Math.floor(k / 3) * 19, side = ((k % 3) - 1) * 18;
   const x = v.x - c * back - s * side, y = v.y - s * back + c * side, i = cellIdx(x, y);
   if (i >= 0 && World.block[i]) { const f = nearestFree(Math.floor(x / CELL), Math.floor(y / CELL), false); return { x: cellX(f), y: cellY(f) }; }
   return { x, y };

@@ -55,8 +55,8 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 - **Progression derrière les blindés** : les places sont comptées (buggy 2, VCI 4, blindé léger 6, hélicoptère 8) ;
   seul le camion de transport emporte 18 fantassins, soit deux escouades. Les soldats qui n'ont pas de place — ou
   toute l'infanterie d'une escouade qui marche avec un char, un VCI ou un blindé léger — avancent à pied dans le
-  sillage du blindé, qui règle son allure sur eux. La caisse les protège des tirs venant de l'avant (pas des flancs)
-  et ils ripostent en marchant. Clic droit sur un blindé allié : on remplit les places, le reste suit derrière.
+  sillage du blindé, qui règle son allure sur eux. Ils se placent du côté de la caisse opposé à la menace, d'où qu'elle vienne : elle arrête les
+  balles et atténue les explosions. Ils ripostent en marchant. Le feuillage devient translucide au-dessus de vos troupes. Clic droit sur un blindé allié : on remplit les places, le reste suit derrière.
 - **Balles visibles** — chaque tir est un trait lumineux qui part du canon et file jusqu'à sa cible ; l'impact
   se produit à l'arrivée.
 - **Carte** — campagne d'arrière-saison coupée par une rivière : trois ponts de bois et deux gués pour les

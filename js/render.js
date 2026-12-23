@@ -145,10 +145,10 @@ function drawDeco(ctx, d) {
   else if (d.type === 'swing') { ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 16, y - 9); ctx.lineTo(x + 16, y - 9); ctx.stroke(); ctx.strokeStyle = '#3f6fb0'; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; for (const sx of [-8, 8]) { ctx.beginPath(); ctx.moveTo(x + sx - 3, y - 9); ctx.lineTo(x + sx - 3, y + 6); ctx.moveTo(x + sx + 3, y - 9); ctx.lineTo(x + sx + 3, y + 6); ctx.stroke(); ctx.fillStyle = '#c9a227'; ctx.fillRect(x + sx - 4, y + 5, 8, 3); } for (const sx of [-16, 16]) { ctx.fillStyle = '#2c3a48'; ctx.fillRect(x + sx - 2, y - 11, 4, 4); } }
   else if (d.type === 'well') { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(x + 3, y + 4, 11, 0, TAU); ctx.fill(); ctx.fillStyle = '#9c9990'; ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1d2b33'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, TAU); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y); ctx.stroke(); }
 }
-function drawCanopy(ctx, o) {
+function drawCanopy(ctx, o, fade) {
   const x = o.x, y = o.y, r = o.rad || 24, s = o.seed;
   ctx.globalAlpha = 0.2; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + 7, y + 10, r, 0, TAU); ctx.fill();
-  ctx.globalAlpha = 0.86; ctx.lineWidth = 1.5; ctx.strokeStyle = INK;
+  ctx.globalAlpha = fade ? 0.34 : 0.86; ctx.lineWidth = 1.5; ctx.strokeStyle = INK;
   const tn = TREE_TONES[o.tone || 0];
   ctx.fillStyle = tn[0]; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
   ctx.fillStyle = tn[1]; ctx.beginPath(); ctx.arc(x - r * 0.22, y - r * 0.25, r * 0.62, 0, TAU); ctx.fill();
@@ -325,7 +325,9 @@ function draw() {
       const r = f.s + (f.s1 - f.s) * (1 - (1 - k) * (1 - k)); ctx.globalAlpha = (1 - k) * (f.dust ? 0.5 : 0.6); ctx.strokeStyle = f.dust ? '#b9a77f' : '#fff3d6'; ctx.lineWidth = (f.dust ? 9 : 5) * (1 - k) + 1; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
     } else { const s = f.s1 !== undefined ? f.s + (f.s1 - f.s) * k : f.s; drawSprite(ctx, f.name, 0, f.x, f.y, f.rot, s, f.a * (1 - k * k)); }
   }
-  for (const o of trees) drawCanopy(ctx, o);
+  // le feuillage devient translucide au-dessus de vos troupes : on voit qui est dessous
+  const under = G.units.filter(u => u.team === G.view && !u.dead && u.kind !== 'air' && u.kind !== 'struct' && !u.inB && !u.inV);
+  for (const o of trees) { const R = (o.rad || 24) + 8; let f = false; for (const u of under) { const dx = u.x - o.x, dy = u.y - o.y; if (dx * dx + dy * dy < R * R) { f = true; break; } } drawCanopy(ctx, o, f); }
   if (World.wires.length) { ctx.strokeStyle = 'rgba(20,20,18,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); for (const wv of World.wires) { if (!inView((wv[0] + wv[2]) / 2, wv[1], 120)) continue; for (const off of [-7, 7]) { ctx.moveTo(wv[0] + off, wv[1]); ctx.quadraticCurveTo((wv[0] + wv[2]) / 2 + off, wv[1] + 7, wv[2] + off, wv[3]); } } ctx.stroke(); }
   // foyers : lueur vacillante au sol
   if (G.fires.length) { ctx.globalCompositeOperation = 'lighter'; for (const f of G.fires) { if (!inView(f.x, f.y, 80)) continue; const r = f.r * (2.6 + 0.5 * Math.sin(G.time * 17 + f.x)), a = Math.min(1, f.life / 3) * 0.34, gr = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r); gr.addColorStop(0, `rgba(255,170,60,${a})`); gr.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; }
