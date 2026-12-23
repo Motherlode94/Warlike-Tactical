@@ -51,11 +51,11 @@ WT.scenarios = [
     // ordre impératif : mêmes règles que l'interface (ordre redonné dans les 12 s)
     for (const u of vivants) { u.forceT = G.time + 25; u.refT = -99; u.shock = 0; orderMove(u, a.dest.x, a.dest.y, 'move'); }
     const d0 = vivants.length ? Math.min(...vivants.map(u => dist(u.x, u.y, a.dest.x, a.dest.y))) : 0; let tirs = 0;
-    const stop = WT.spy((u, w, t) => { if (u.team === 1 && vivants.includes(t)) tirs++; }); WT.run(6); stop();
-    const refusApres = (T.refused || 0) - refus, encore = vivants.filter(u => !u.dead);
-    const d1 = encore.length ? Math.min(...encore.map(u => dist(u.x, u.y, a.dest.x, a.dest.y))) : d0;
+    const stop = WT.spy((u, w, t) => { if (u.team === 1 && vivants.includes(t)) tirs++; }); let d1 = d0;
+    for (let i = 0; i < 180; i++) { simStep(1 / 30); for (const u of vivants) if (!WT.out(u)) d1 = Math.min(d1, dist(u.x, u.y, a.dest.x, a.dest.y)); }   // le plus près atteint, même par un soldat tombé ensuite
+    stop(); const refusApres = (T.refused || 0) - refus;
     return { ok: refus >= 1 && vivants.length >= 1 && refusApres === 0 && d1 < d0 && tirs > 0,
-      detail: `${refus} refus ; sous ordre impératif : ${refusApres} nouveau refus, ${vivants.length} soldats repartent (${Math.round(d0)} → ${Math.round(d1)} px du but), ${tirs} tirs ennemis reçus` };
+      detail: `${refus} refus ; sous ordre impératif : ${refusApres} nouveau refus, ${vivants.length} soldats repartent (${Math.round(d0)} → ${Math.round(d1)} px du but au plus près), ${tirs} tirs ennemis reçus, ${vivants.filter(WT.out).length} tombés` };
   } },
   { id: 'autonomie_symetrique', titre: 'Autonomie identique pour les deux camps', seed: 102, run() {
     const r = [];
@@ -146,6 +146,26 @@ WT.scenarios = [
     for (let i = 0; i < 600 && tHit < 0; i++) { const pre = visibleTo(sn, 0); simStep(1 / 30); if (v.hp < hp0) { tHit = G.time; vuAvant = pre; } v.path = null; v.want = null; }
     simStep(1 / 30); vuApres = visibleTo(sn, 0);
     return { ok: tHit > 0 && !vuAvant && vuApres, detail: tHit < 0 ? 'aucun coup au but en 20 s' : `tireur d’élite à ${Math.round(dist(v.x, v.y, sn.x, sn.y))} px (vue du fusilier 330) : invisible avant le coup, ${vuApres ? 'repéré' : 'toujours invisible'} juste après` };
+  } },
+  { id: 'personne_debout_sous_le_feu', titre: 'Personne ne reste debout à découvert sous le feu', seed: 205, run() {
+    // une escouade mixte avance le long de la route vers trois mitrailleuses ; au bout de 8 s et de 14 s on compte ceux qui sont debout, immobiles, sans abri
+    const hq = teamHQ(0), bx = hq.x + 420, by = hq.y, us = [];
+    ['rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'medic'].forEach((t, k) => us.push(WT.spawn(t, 0, bx - 40 - (k % 2) * 18, by - 20 + k * 9)));
+    const foes = [0, 1, 2].map(k => { const m = WT.spawn('machinegunner', 1, bx + 330, by - 40 + k * 40); m.hp = m.maxHp = 9e5; return m; });
+    const q = makeSquad(0, us); squadAdvance(q, bx + 330, by, 'amove');
+    const debout = () => us.filter(u => !WT.out(u) && !u.inB && !u.prone && !u.moving && !u.coverGo && !u.aid && !u.carry && !(u.def.medic && u.healT) && u.inCover < 0.3 && World.zone[cellIdx(u.x, u.y)] < 0.3 && G.time - u.fireT < 2);
+    WT.run(8); const a = debout().map(u => u.type); WT.run(6); const b = debout().map(u => u.type);
+    return { ok: a.length === 0 && b.length === 0, detail: `debout à découvert sous le feu : ${a.length} à 8 s${a.length ? ' (' + a.join(', ') + ')' : ''}, ${b.length} à 14 s${b.length ? ' (' + b.join(', ') + ')' : ''} ; hors de combat ${us.filter(WT.out).length}/6` };
+  } },
+  { id: 'accrochage_au_pont', titre: 'Accrochage au pont : on s’abrite ou on se plaque au sol', seed: 206, run() {
+    // deux escouades envoyées sécuriser le pont central, comme le fait l'IA ; on relève chaque seconde ceux qui restent debout, immobiles, sans abri, sous le feu
+    const cx = 80 * CELL, cy = 50 * CELL, mk = (team, dir) => { const us = []; ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'medic'].forEach((t, k) => us.push(WT.spawn(t, team, cx - dir * (330 + (k % 2) * 20), cy - 30 + k * 10)));
+      const q = makeSquad(team, us); squadAdvance(q, cx - dir * 40, cy, 'amove', { r: 108 }); return us; };
+    const A = mk(0, 1), B = mk(1, -1), all = A.concat(B);
+    const debout = () => all.filter(u => !WT.out(u) && !u.inB && !u.prone && !u.moving && !u.coverGo && !u.aid && !u.carry && !(u.def.medic && u.healT) && u.inCover < 0.3 && World.zone[cellIdx(u.x, u.y)] < 0.3 && G.time - u.fireT < 1.5);
+    let max = 0, somme = 0, n = 0; const qui = {};
+    for (let sec = 0; sec < 40; sec++) { WT.run(1); if (sec < 5) continue; const d = debout(); max = Math.max(max, d.length); somme += d.length; n++; for (const u of d) qui[u.type] = (qui[u.type] || 0) + 1; }
+    return { ok: max <= 1 && somme / n < 0.4, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14` };
   } },
   { id: 'indicateurs_visuels', titre: 'Les indicateurs de l’interface sont là', seed: 108, sansRejeu: true, run() {
     const hq = teamHQ(0), us = []; for (let k = 0; k < 5; k++) us.push(WT.spawn('rifleman', 0, hq.x + 300 + k * 30, hq.y + 60));

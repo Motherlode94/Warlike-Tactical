@@ -163,7 +163,7 @@ visible, un bouton fait passer la vitesse de ×1 à ×8 et un tableau de bord co
 
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue douze situations à graines fixes (huit de certification, quatre de cohérence des engagements) : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue quatorze situations à graines fixes (huit de certification, six de cohérence des engagements) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 

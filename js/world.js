@@ -89,11 +89,11 @@ function cellCover(i, thx, thy) {
   return val;
 }
 // Meilleure case de couvert autour de (cx,cy) face à la menace
-function findCover(u, cx, cy, rad, thx, thy) {
+function findCover(u, cx, cy, rad, thx, thy, hide) {
   const c0x = Math.floor(cx / CELL), c0y = Math.floor(cy / CELL), R = Math.ceil(rad / CELL);
   let best = -1, bs = -1e9; const near = [], sp = (u.def && u.def.spread) || 31;
   // on s'abrite pour combattre : un abri d'où l'on ne voit plus sa cible, ou hors de portée, ne vaut rien — sauf pour qui est cloué
-  const tg = u.target && !u.target.dead && u.target.kind !== 'air' && Math.abs(u.target.x - thx) < 2 && Math.abs(u.target.y - thy) < 2 && !(u.sup > 0.6) ? u.target : null, rng = tg ? rangeVs(u, tg) : 0;
+  const tg = u.target && !u.target.dead && u.target.kind !== 'air' && Math.abs(u.target.x - thx) < 2 && Math.abs(u.target.y - thy) < 2 && !(u.sup > 0.6) && !hide ? u.target : null, rng = tg ? rangeVs(u, tg) : 0;
   forNear(cx, cy, rad + 50, e => { if (e !== u && e.team === u.team && e.kind === 'inf' && !e.dead && !e.down && !e.inB && !e.inV) near.push(e.coverGo && e.coverCell >= 0 ? { x: cellX(e.coverCell), y: cellY(e.coverCell) } : e); });
   for (let yy = c0y - R; yy <= c0y + R; yy++) for (let xx = c0x - R; xx <= c0x + R; xx++) {
     if (!inb(xx, yy)) continue; const i = xx + yy * GW; if (World.block[i] || World.trench[i] === 2) continue;

@@ -82,7 +82,11 @@ function threatPoint(u) {
   return G.teams[u.team].front;
 }
 function seekCover(u, cx, cy, rad, th) {
-  const i = findCover(u, cx, cy, rad, th.x, th.y);
+  let i = findCover(u, cx, cy, rad, th.x, th.y);
+  if (i < 0 && G.time - Math.max(u.fireT || -9, u.lastHitT || -9) < 2.5) {   // sous le feu et pas de poste de tir abrité : on se cache d'abord
+    i = findCover(u, cx, cy, Math.max(rad, 130), th.x, th.y, true);
+    if (i < 0) { u.proneT = G.time + 3.5; return false; }   // rien du tout : à plat ventre
+  }
   if (i < 0) return false;
   if (i === u.coverCell && dist(u.x, u.y, cellX(i), cellY(i)) < 8) return true;
   releaseCover(u); u.coverCell = i; World.resv[i] = u.id;
@@ -393,6 +397,10 @@ function autoThink(u, th) {
         const s = pickCoverSlot(u, px, py, t); if (s) { releaseCover(u); u.want = { x: s.x, y: s.y }; u.path = null; u.coverGo = true; return; } }   // pas d'abri sur le chemin : on avance quand même à portée
     }
   }
+  if (u.inCover < 0.3 && !u.prone) {
+    let foe = null, fd = 420; forNear(u.x, u.y, 420, e => { if (e.team === u.team || e.dead || e.down || e.abandoned || e.kind === 'air' || !e.def.weapons.length || !visibleTo(e, u.team)) return; const d = dist(u.x, u.y, e.x, e.y); if (d < fd) { fd = d; foe = e; } });
+    if (foe) { u.coverT = G.time + 3; if (seekCover(u, u.x, u.y, 110, foe)) return; if (findCover(u, u.x, u.y, 140, foe.x, foe.y, true) >= 0) { const i = findCover(u, u.x, u.y, 140, foe.x, foe.y, true); releaseCover(u); u.coverCell = i; World.resv[i] = u.id; u.want = { x: cellX(i), y: cellY(i) }; u.path = null; u.coverGo = true; return; } u.proneT = G.time + 3.5; }
+  }
   const sp = u.def.spread || 31; let crowd = false;
   forNear(u.x, u.y, sp, e => { if (e !== u && e.team === u.team && e.kind === 'inf' && !e.dead && !e.down && !e.inB && !e.inV && !e.moving && e.id < u.id && dist(u.x, u.y, e.x, e.y) < sp * 0.8) crowd = true; });
   if (!crowd) return;
@@ -435,7 +443,7 @@ function nerveThink(u) {
     if (u.sq && u.sq.adv) { const q = u.sq, live = q.members.filter(m => !m.dead && !m.down && m.kind === 'inf'); if (live.filter(m => G.time - (m.refT || -99) < 6).length * 2 >= live.length) { q.adv = null; q.refT = G.time; } }
     const T = G.teams[u.team]; T.refused = (T.refused || 0) + 1;
     if (u.team === G.view && G.time > (T.refSayT || 0)) { T.refSayT = G.time + 6; say((u.sq ? 'Escouade ' + u.sq.name : u.def.name) + ' : trop de pertes, refuse d’avancer. Redonnez l’ordre pour l’imposer', 'bad'); }
-  } else if (u.sup > 0.55 && cov < 0.3) {   // cloué : un bond vers l'abri le plus proche, l'ordre attend
+  } else if (cov < 0.3 && (u.sup > 0.35 || o.type === 'amove')) {   // pris à découvert : un bond vers l'abri le plus proche, l'ordre attend
     u.pinned = { o, until: G.time + 3 }; u.path = null; u.want = null; u.coverT = G.time + 3;
     seekCover(u, u.x, u.y, 85, th);
   }
@@ -532,7 +540,7 @@ function updateGround(u, dt) {
   const d = u.def, inf = u.kind === 'inf';
   if (u.abandoned) { u.moving = false; u.target = null; u.path = null; u.want = null; return; }
   if (d.bridger && u.bridgeT > G.time && !u.bridgeUsed && layBridge(u) === 'ok') { u.bridgeT = 0; orderStop(u); if (u.team === G.view) say('Pont posé', 'good'); }
-  if (inf) { if (u.sup > 0.6) u.prone = true; else if (u.sup < 0.3) u.prone = false; }
+  if (inf) { if (u.sup > 0.6 || (G.time < (u.proneT || 0) && !u.moving)) u.prone = true; else if (u.sup < 0.3) u.prone = false; }
   u.scanT -= dt;
   let scan = false;
   if (u.scanT <= 0) { u.scanT = 0.28 + Math.random() * 0.14; acquire(u); if (inf) coverThink(u); scan = true; }
@@ -554,7 +562,7 @@ function updateGround(u, dt) {
   if (d.ammo && u.ammo <= 0 && G.teams[u.team].ai && !u.retreat) { const dp = teamHQ(u.team, u); if (dp) { u.retreat = true; orderMove(u, dp.x + rand(-80, 80), dp.y + 110); } }
   if (u.retreat && u.ammo > d.ammo * 0.5) u.retreat = false;
 
-  if (inf && scan && !u.inB && !d.medic) nerveThink(u);
+  if (inf && scan && !u.inB && (!d.medic || (!u.healT && !u.carry && !u.fetch))) nerveThink(u);
   const o = u.order, tgt = u.target; let hold = false;
   if (o && !u.busy) {
     if (o.type === 'amove') {
