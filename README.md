@@ -179,9 +179,21 @@ Mesuré avant de modifier quoi que ce soit : la simulation coûte environ 0,2 ms
 Le tableau du mode IA contre IA affiche en continu les images par seconde, le coût d'un pas de simulation et la qualité des effets.
 Les fréquences distinctes par système de la feuille de route ne sont pas mises en place : au vu des mesures, elles n'apporteraient rien.
 
+## Machine à états de l'infanterie (WT.AI.01)
+
+Un soldat est dans un seul état à la fois ; un comportement ne démarre que s'il est au moins aussi prioritaire que l'état en cours.
+Du plus au moins prioritaire : à terre · à bord ou en bâtiment · secours à un blessé · esquive d'un obus · décrochage ·
+refus d'ordre · cloué au sol · gagne un abri · exécute un ordre · initiative · sans ordre.
+
+- L'ordre impératif bloque le refus, l'arrêt à l'abri et le décrochage, pas l'esquive : la physique et les conséquences restent.
+- Après un écart (esquive, bond à l'abri), le soldat reprend sa route.
+- Décrochage : une escouade prise à partie qui a perdu un tiers des siens face à un ennemi au moins aussi nombreux, ou qui est
+  surclassée à 1,7 contre 1, rompt derrière un fumigène et se replie d'environ 230 px hors de vue. Elle ne décroche pas si elle
+  tient un bâtiment, a un blindé avec elle ou est sous ordre impératif.
+
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue quinze situations à graines fixes (huit de certification, sept de cohérence des engagements) : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue dix-huit situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 

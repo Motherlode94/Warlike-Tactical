@@ -371,6 +371,7 @@ function unitState(u) {
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : 'Clic droit : point de ralliement';
   if (u.abandoned) return 'Abandonné — clic droit avec ' + crewNeed(u) + ' fantassins pour le reprendre';
   if (u.def.bridger) return u.bridgeUsed ? 'Pont posé' : 'Pont replié — à poser au bord de la rivière';
+  if (u.kind === 'inf') { const st = stNow(u); if (st === 'withdraw') return 'Décroche — se replie hors de vue'; if (st === 'dodge') return 'Se jette hors de la zone d’impact'; }
   if (u.kind === 'inf' && G.time - (u.refT || -99) < 8) return 'Refuse d’avancer — trop de pertes';
   if (u.pinned) return 'Cloué au sol — reprendra l’ordre';
   if (u.pax) return (u.target ? 'Engage l’ennemi' : u.moving ? 'En mouvement' : 'En attente') + ' — ' + u.pax.length + '/' + u.def.carry + ' à bord';
@@ -383,8 +384,8 @@ function updateObs() {
     for (const u of G.units) { if (u.dead || u.team !== T.id || u.kind === 'struct') continue; if (u.abandoned) { aband++; continue; }
       if (u.kind === 'inf') { inf++; if (u.down) down++; else { if (u.pinned) pinned++; if (u.inB) inB++; if (u.inV) riding++; if (!u.order && !u.target && !u.secure && !u.inB && !u.inV && !u.def.medic && !u.def.engineer) idle++; } } else if (u.kind === 'veh') veh++; else air++;
       if (u.def.ammo && u.ammo <= 0) dry++; }
-    return `<tr class="t${T.id}"><th>${T.id ? 'Rouge' : 'Bleu'} · ${FACTIONS[T.fac].name}</th><td>${Math.floor(T.supply)}</td><td>${T.points}</td><td>${inf}</td><td>${veh}</td><td>${air}</td><td>${down}</td><td>${idle}</td><td>${pinned}</td><td>${T.refused || 0}</td><td>${T.smokes || 0}</td><td>${dry}</td><td>${inB}</td><td>${riding}</td><td>${aband}</td><td>${T.captures || 0}</td><td>${T.strikes || 0}</td><td>${T.lostCost || 0}</td></tr>`; };
-  el.innerHTML = '<table><tr><th>IA contre IA</th><td>ravit.</td><td>points</td><td>inf.</td><td>véh.</td><td>air</td><td>blessés</td><td>sans ordre</td><td>cloués</td><td>refus</td><td>fumig.</td><td>à sec</td><td>en bât.</td><td>à bord</td><td>abandonnés</td><td>captures</td><td>frappes</td><td>coût perdu</td></tr>' + G.teams.map(row).join('') + `</table><div class="perf">${Math.round(PERF.fps)} images/s · simulation ${PERF.sim.toFixed(2)} ms par pas (budget 33 ms) · ${G.units.length} unités · effets ${Math.round(PERF.q * 100)} %</div>`;
+    return `<tr class="t${T.id}"><th>${T.id ? 'Rouge' : 'Bleu'} · ${FACTIONS[T.fac].name}</th><td>${Math.floor(T.supply)}</td><td>${T.points}</td><td>${inf}</td><td>${veh}</td><td>${air}</td><td>${down}</td><td>${idle}</td><td>${pinned}</td><td>${T.refused || 0}</td><td>${T.withdraws || 0}</td><td>${T.smokes || 0}</td><td>${dry}</td><td>${inB}</td><td>${riding}</td><td>${aband}</td><td>${T.captures || 0}</td><td>${T.strikes || 0}</td><td>${T.lostCost || 0}</td></tr>`; };
+  el.innerHTML = '<table><tr><th>IA contre IA</th><td>ravit.</td><td>points</td><td>inf.</td><td>véh.</td><td>air</td><td>blessés</td><td>sans ordre</td><td>cloués</td><td>refus</td><td>décroch.</td><td>fumig.</td><td>à sec</td><td>en bât.</td><td>à bord</td><td>abandonnés</td><td>captures</td><td>frappes</td><td>coût perdu</td></tr>' + G.teams.map(row).join('') + `</table><div class="perf">${Math.round(PERF.fps)} images/s · simulation ${PERF.sim.toFixed(2)} ms par pas (budget 33 ms) · ${G.units.length} unités · effets ${Math.round(PERF.q * 100)} %</div>`;
 }
 function updateHud(dt) {
   updateObs();
@@ -418,7 +419,7 @@ function updateHud(dt) {
       mi.innerHTML = us.map(u => { const hp = clamp(u.hp / u.maxHp, 0, 1), am = u.def.ammo ? clamp(u.ammo / u.def.ammo, 0, 1) : -1, cv = u.kind !== 'inf' ? '' : u.down ? 'dn' : u.inB || u.inCover >= 0.55 ? 'c2' : u.inCover >= 0.3 ? 'c1' : (G.time - u.fireT < 2 ? 'c0' : '');
         return `<span class="mu ${cv}" title="${u.def.name} — ${unitState(u)}"><img src="${icon(u.def.sprite)}" alt=""><b style="width:${hp * 100}%;background:${hp > 0.6 ? '#5fe05a' : hp > 0.3 ? '#f0c23a' : '#f04a3a'}"></b>${u.kind === 'inf' ? `<u style="width:${clamp(u.sup, 0, 1) * 100}%"></u>` : ''}${am >= 0 ? `<em style="width:${am * 100}%"></em>` : ''}</span>`; }).join(''); }
     const pl = $('sq-pill'); if (pl && sel.length) { const q = sel[0].sq, live = sel.filter(u => !u.dead && !u.down);
-      const st = !q ? '' : G.time - (q.refT || -99) < 8 ? ['REFUSE D’AVANCER', 'bad'] : live.some(u => u.pinned) ? ['CLOUÉE AU SOL', 'bad'] : q.adv && q.adv.mode === 'bound' ? ['EN BONDS', 'warn'] : live.some(u => G.time - u.fireT < 2) ? ['SOUS LE FEU', 'warn'] : live.some(u => G.time < (u.forceT || 0)) ? ['ORDRE IMPÉRATIF', 'warn'] : q.adv || live.some(u => u.order) ? ['ORDRE EN COURS', ''] : ['AUTONOME · À COUVERT', 'ok'];
+      const st = !q ? '' : live.some(u => stNow(u) === 'withdraw') ? ['DÉCROCHE', 'bad'] : G.time - (q.refT || -99) < 8 ? ['REFUSE D’AVANCER', 'bad'] : live.some(u => u.pinned) ? ['CLOUÉE AU SOL', 'bad'] : q.adv && q.adv.mode === 'bound' ? ['EN BONDS', 'warn'] : live.some(u => G.time - u.fireT < 2) ? ['SOUS LE FEU', 'warn'] : live.some(u => G.time < (u.forceT || 0)) ? ['ORDRE IMPÉRATIF', 'warn'] : q.adv || live.some(u => u.order) ? ['ORDRE EN COURS', ''] : ['AUTONOME · À COUVERT', 'ok'];
       if (st) { pl.textContent = st[0]; pl.className = 'pill ' + st[1]; } } }
   if (sel.length === 1) {
     const u = sel[0], e = $('si-hp'); if (e) { e.style.width = clamp(u.hp / u.maxHp * 100, 0, 100) + '%'; $('si-state').textContent = unitState(u); }

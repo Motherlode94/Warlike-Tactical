@@ -166,7 +166,7 @@ WT.scenarios = [
     const debout = () => all.filter(u => !WT.out(u) && !u.inB && !u.prone && !u.moving && !u.coverGo && !u.aid && !u.carry && !(u.def.medic && u.healT) && u.inCover < 0.3 && World.zone[cellIdx(u.x, u.y)] < 0.3 && G.time - u.fireT < 1.5);
     let max = 0, somme = 0, n = 0; const qui = {};
     for (let sec = 0; sec < 40; sec++) { WT.run(1); if (sec < 5) continue; const d = debout(); max = Math.max(max, d.length); somme += d.length; n++; for (const u of d) qui[u.type] = (qui[u.type] || 0) + 1; }
-    return { ok: max <= 1 && somme / n < 0.1, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14 (${all.filter(u => u.dead).length} tués, ${all.filter(u => !u.dead && u.down).length} blessés à terre), fumigènes ${(G.teams[0].smokes || 0) + (G.teams[1].smokes || 0)}, distance moyenne entre les deux escouades ${Math.round(Math.abs(A.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, A.filter(u => !u.dead).length) - B.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, B.filter(u => !u.dead).length)))} px` };
+    return { ok: max <= 1 && somme / n < 0.1, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14 (${all.filter(u => u.dead).length} tués, ${all.filter(u => !u.dead && u.down).length} blessés à terre), décrochages ${(G.teams[0].withdraws || 0) + (G.teams[1].withdraws || 0)}, fumigènes ${(G.teams[0].smokes || 0) + (G.teams[1].smokes || 0)}, distance moyenne entre les deux escouades ${Math.round(Math.abs(A.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, A.filter(u => !u.dead).length) - B.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, B.filter(u => !u.dead).length)))} px` };
   } },
   { id: 'fumigene_coupe_le_tir', titre: 'Un fumigène coupe la vue et le tir', seed: 207, run() {
     const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
@@ -180,6 +180,34 @@ WT.scenarios = [
     phase = 2; while (G.smokes.length && G.time < vuPendant0 + 40) { simStep(1 / 30); fige(); } for (let i = 0; i < 180; i++) { simStep(1 / 30); fige(); }
     stop();
     return { ok: lance && avant > 0 && pendant === 0 && !vu && apres > 0, detail: `fumigène ${seuls ? 'lancé par les soldats eux-mêmes' : lance ? 'lancé sur demande' : 'refusé'} ; tirs de la mitrailleuse : ${avant} avant, ${pendant} pendant l’écran, ${apres} après sa dissipation ; soldats vus à travers : ${vu ? 'oui' : 'non'}` };
+  } },
+  // ---- WT.AI.01 : machine à états et décrochage
+  { id: 'priorites_des_etats', titre: 'Un état prioritaire n’est pas interrompu', seed: 301, sansRejeu: true, run() {
+    const hq = teamHQ(0), u = WT.spawn('rifleman', 0, hq.x + 300, hq.y + 60), v = WT.spawn('rifleman', 0, hq.x + 340, hq.y + 60), w = WT.spawn('rifleman', 0, hq.x + 380, hq.y + 60), r = {};
+    r.esquive = stEnter(u, 'dodge', 2.5); r.abriPendantEsquive = stEnter(u, 'cover', 3); r.refusPendantEsquive = stEnter(u, 'refuse', 8); r.etat = stNow(u);
+    v.forceT = G.time + 25; r.force = ['refuse', 'pinned', 'cover', 'withdraw'].map(s => stEnter(v, s, 3)).join(','); r.forceEsquive = stEnter(v, 'dodge', 2.5);
+    w.aid = { phase: 'drag' }; r.secoursBase = stNow(w); r.esquiveEnPortant = stEnter(w, 'dodge', 2.5); w.aid = null;
+    WT.run(3); r.apres = stNow(u);
+    const ok = r.esquive && !r.abriPendantEsquive && !r.refusPendantEsquive && r.etat === 'dodge' && r.force === 'false,false,false,false' && r.forceEsquive && r.secoursBase === 'aid' && !r.esquiveEnPortant && r.apres === 'idle';
+    return { ok, detail: `pendant une esquive : abri ${r.abriPendantEsquive ? 'accepté' : 'refusé'}, refus d’ordre ${r.refusPendantEsquive ? 'accepté' : 'refusé'} ; sous ordre impératif : refus/cloué/abri/décrochage ${r.force === 'false,false,false,false' ? 'tous bloqués' : r.force}, esquive ${r.forceEsquive ? 'permise' : 'bloquée'} ; en tirant un blessé : esquive ${r.esquiveEnPortant ? 'permise' : 'bloquée'} ; 3 s plus tard : ${r.apres}` };
+  } },
+  { id: 'decrochage_d_escouade', titre: 'Surclassée, une escouade décroche derrière un fumigène', seed: 302, run() {
+    const L = WT.openLine(260); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const us = [0, 1, 2, 3, 4].map(k => WT.spawn('rifleman', 0, L.x - (k % 2) * 16, L.y - 30 + k * 15, true)), foes = [];
+    for (let k = 0; k < 10; k++) { const e = WT.spawn(k < 3 ? 'machinegunner' : 'rifleman', 1, L.x + 250 + (k % 2) * 18, L.y - 70 + k * 15, true); e.manualT = 1e9; foes.push(e); }
+    const q = makeSquad(0, us), fx = foes.reduce((s, e) => s + e.x, 0) / 10, d0 = Math.round(us.reduce((s, u) => s + Math.abs(fx - u.x), 0) / 5);
+    let tWd = -1, vus = 0; for (let i = 0; i < 30 * 25; i++) { simStep(1 / 30); if (tWd < 0 && G.teams[0].withdraws) tWd = G.time; }
+    const viv = us.filter(u => !WT.out(u)), d1 = viv.length ? Math.round(viv.reduce((s, u) => s + dist(u.x, u.y, fx, L.y), 0) / viv.length) : 0; for (const u of viv) if (visibleTo(u, 1)) vus++;
+    return { ok: tWd > 0 && viv.length >= 2 && d1 > d0 + 100, detail: tWd < 0 ? `pas de décrochage en 25 s ; ${us.filter(WT.out).length}/5 hors de combat` : `5 contre 10 : décrochage à ${tWd.toFixed(1)} s, fumigènes ${G.teams[0].smokes || 0} ; distance à l’ennemi ${d0} → ${d1} px ; ${us.filter(WT.out).length}/5 hors de combat, ${vus} survivant(s) encore en vue de l’ennemi` };
+  } },
+  { id: 'ordre_imperatif_et_obus', titre: 'Ordre impératif : pas de refus, mais on esquive toujours un obus', seed: 303, run() {
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const us = [0, 1, 2, 3].map(k => WT.spawn('rifleman', 0, L.x + (k % 2) * 20, L.y - 20 + k * 14, true)); for (const u of us) { u.forceT = G.time + 30; orderMove(u, L.x + 300, L.y, 'move'); }
+    WT.run(1.5); const c = { x: us.reduce((s, u) => s + u.x, 0) / 4 + 40, y: L.y }, b0 = G.fsm.to.dodge || 0;
+    G.projs.push({ kind: 'arty', spr: 'shell', x: c.x - 600, y: c.y, sx: c.x - 600, sy: c.y, tx: c.x, ty: c.y, team: 1, owner: null, dmg: 240, ap: 2, splash: 76, t: 0, T: 2.2, trail: 0 });
+    WT.run(4); const esq = (G.fsm.to.dodge || 0) - b0, T = G.teams[0]; WT.run(6);
+    const av = Math.round(Math.max(...us.filter(u => !u.dead).map(u => u.x - L.x), 0));
+    return { ok: esq >= 1 && !(T.refused > 0) && av > 120, detail: `${esq} esquive(s) sous ordre impératif, ${T.refused || 0} refus, ${us.filter(WT.out).length}/4 hors de combat, le plus avancé a progressé de ${av} px vers le but` };
   } },
   { id: 'indicateurs_visuels', titre: 'Les indicateurs de l’interface sont là', seed: 108, sansRejeu: true, run() {
     const hq = teamHQ(0), us = []; for (let k = 0; k < 5; k++) us.push(WT.spawn('rifleman', 0, hq.x + 300 + k * 30, hq.y + 60));
