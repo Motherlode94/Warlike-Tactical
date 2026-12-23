@@ -3,7 +3,7 @@
 //  Entités : unités, combat, couverts, blessés, projectiles
 // ============================================================
 const G = { units: [], byId: new Map(), projs: [], fx: [], tracers: [], points: [], teams: [], time: 0, nextId: 1, over: null,
-  sel: [], hash: new Map(), pathBudget: 0, msgs: [], reveal: false, paused: false, view: 0 };
+  sel: [], squads: [], nextSq: 1, hash: new Map(), pathBudget: 0, msgs: [], reveal: false, paused: false, view: 0 };
 const HCELL = 96;
 
 function rebuildHash() {
@@ -63,18 +63,19 @@ function releaseCover(u) { if (u.coverCell >= 0) { if (World.resv[u.coverCell] =
 function orderMove(u, x, y, type) {
   if (u.kind === 'struct') return; releaseCover(u);
   u.order = { type: type || 'move', x: clamp(x, 10, WORLD_W - 10), y: clamp(y, 10, WORLD_H - 10) };
-  u.engaged = false; u.stuckN = 0; u.healT = null; u.busy = false;
+  u.engaged = false; u.stuckN = 0; u.healT = null; u.busy = false; u.secure = null; u.bq = null;
   if (u.kind !== 'air') { u.want = { x: u.order.x, y: u.order.y }; u.path = null; }
 }
 function orderAttack(u, t) {
   if (u.kind === 'struct') return; releaseCover(u);
-  u.order = { type: 'attack', target: t }; u.repT = 0; u.stuckN = 0; u.healT = null; u.busy = false; u.path = null; u.want = null;
+  u.order = { type: 'attack', target: t }; u.repT = 0; u.stuckN = 0; u.healT = null; u.busy = false; u.path = null; u.want = null; u.secure = null; u.bq = null;
 }
-function orderBuild(u, site) { releaseCover(u); u.order = { type: 'build', site }; u.path = null; u.want = null; u.stuckN = 0; }
-function orderStop(u) { u.order = null; u.path = null; u.want = null; u.coverGo = false; }
+function orderBuild(u, site, queue) { releaseCover(u); u.order = { type: 'build', site }; u.path = null; u.want = null; u.stuckN = 0; u.secure = null; u.bq = queue || null; }
+function orderStop(u) { u.order = null; u.path = null; u.want = null; u.coverGo = false; u.secure = null; u.bq = null; }
 function threatPoint(u) {
   if (u.target && !u.target.dead) return u.target;
   if (u.hitFrom && !u.hitFrom.dead && G.time - u.lastHitT < 8) return u.hitFrom;
+  if (u.secure) return u.secure.out;        // zone sécurisée : chacun surveille son secteur, vers l'extérieur
   return G.teams[u.team].front;
 }
 function seekCover(u, cx, cy, rad, th) {
@@ -275,7 +276,9 @@ function pathDone(u) {
   if (!o) return;
   if (o.type === 'move' || (o.type === 'amove' && dist(u.x, u.y, o.x, o.y) < 60)) {
     u.order = null;
-    if (inf && !u.def.medic) { u.coverT = G.time + 2; seekCover(u, u.x, u.y, 72, threatPoint(u)); }
+    // en formation et sans menace, on garde sa place dans le rang ; le couvert sera pris au premier contact
+    const calm = o.form && !u.target && G.time - u.lastHitT > 8 && G.time - u.fireT > 8;
+    if (inf && !u.def.medic && !calm) { u.coverT = G.time + 2; seekCover(u, u.x, u.y, o.cov || 72, threatPoint(u)); }
   }
 }
 function moveGround(u, dt) {
@@ -287,7 +290,7 @@ function moveGround(u, dt) {
   const last = u.pi === path.length - 1, veh = u.kind === 'veh', tol = last ? (veh ? 9 : 4) : (veh ? 16 : 8);
   if (L <= tol) { u.pi++; if (u.pi >= path.length) pathDone(u); return; }
   let sp = u.def.speed;
-  if (!veh) { if (u.prone) sp *= 0.4; else if (u.sup > 0.3) sp *= 0.8; }
+  if (!veh) { if (u.order && u.order.spd && !u.coverGo) sp = Math.min(sp, u.order.spd); if (u.prone) sp *= 0.4; else if (u.sup > 0.3) sp *= 0.8; }
   const want = Math.atan2(dy, dx);
   if (veh) {
     u.ang = turnToward(u.ang, want, u.def.turn * dt); const df = Math.abs(angDiff(u.ang, want));
@@ -354,7 +357,7 @@ function engineerThink(u, dt) {
   const o = u.order;
   if (o && o.type === 'build') {
     const s = o.site;
-    if (!s || s.dead || s.type !== 'site') { u.order = null; return; }
+    if (!s || s.dead || s.type !== 'site') { const nx = u.bq && u.bq.find(q => !q.dead && q.type === 'site'); if (nx) o.site = nx; else { u.order = null; u.bq = null; } return; }
     const reach = (s.reach || 30) + 14, d = dist(u.x, u.y, s.x, s.y);
     if (d > reach) { if (!u.path && !u.want) { u.repT = (u.repT || 0) - dt; if (u.repT <= 0) { u.repT = 1.5; u.want = { x: s.x, y: s.y }; } } }
     else { u.path = null; u.want = null; s.progress += dt; u.ang = Math.atan2(s.y - u.y, s.x - u.x); u.working = true; }
@@ -403,6 +406,11 @@ function updateGround(u, dt) {
   u.scanT -= dt;
   if (u.scanT <= 0) { u.scanT = 0.28 + Math.random() * 0.14; acquire(u); if (inf) coverThink(u); }
   if (d.medic) medicThink(u, dt); else if (d.engineer) engineerThink(u, dt); else if (d.supply) supplyThink(u, dt);
+  // zone sécurisée : une fois le calme revenu, chacun regagne son poste
+  if (u.secure && !u.order && !u.path && !u.want && !u.busy && !u.target && G.time > (u.secT || 0)) {
+    u.secT = G.time + 3; const s = u.secure;
+    if (dist(u.x, u.y, s.sx, s.sy) > 90) { orderMove(u, s.sx, s.sy, 'amove'); u.order.cov = 70; u.secure = s; }
+  }
   // l'IA renvoie d'elle-même les unités à sec se ravitailler
   if (d.ammo && u.ammo <= 0 && G.teams[u.team].ai && !u.retreat) { const dp = teamHQ(u.team, u); if (dp) { u.retreat = true; orderMove(u, dp.x + rand(-80, 80), dp.y + 110); } }
   if (u.retreat && u.ammo > d.ammo * 0.5) u.retreat = false;
@@ -509,7 +517,7 @@ function placeSite(type, team, x, y, rot) {
 }
 function completeSite(s) {
   const d = UNITS[s.build]; s.dead = true; s.silent = true;
-  const cells = (s.fcells || []).filter(c => inb(c.cx, c.cy)).map(c => c.cx + c.cy * GW);
+  const cells = s.tcells || (s.fcells || []).filter(c => inb(c.cx, c.cy)).map(c => c.cx + c.cy * GW);
   if (d.terrain === 'sandbag') { for (const i of cells) if (!World.block[i]) addObs('sandbag', [i]); evictFrom(cells); }
   else if (d.terrain === 'trench') { for (const i of cells) World.zone[i] = Math.max(World.zone[i], 0.72); paintTrench(cells); }
   else { const u = spawnUnit(s.build, s.team, s.x, s.y, { rot: s.rot }); if (d.hq) say(s.team === G.view ? 'Nouveau QG opérationnel' : 'L’ennemi a établi un nouveau QG', s.team === G.view ? 'good' : 'bad'); u.everSeen[s.team] = true; }
@@ -539,6 +547,13 @@ function updateStruct(u, dt) {
       q.t += dt; const ud = UNITS[q.type];
       if (q.t >= ud.time) {
         u.queue.shift(); const dir = G.teams[u.team].dir; let nu;
+        if (ud.kind === 'squad') {
+          const made = ud.members.map(t => { const f = nearestFree(Math.floor((u.x + dir * rand(60, 140)) / CELL), Math.floor((u.y + rand(-110, 110)) / CELL), false); return spawnUnit(t, u.team, f >= 0 ? cellX(f) : u.x, f >= 0 ? cellY(f) : u.y + 70, {}); });
+          const sq = makeSquad(u.team, made), r = u.rally || { x: u.x + dir * 250, y: u.y + rand(-90, 90) };
+          formationMove(made, r.x, r.y, sq.formation, 'move'); G.teams[u.team].made += made.length;
+          if (u.team === G.view) say('Escouade ' + sq.name + ' prête', 'good');
+          return;
+        }
         if (ud.kind === 'air') nu = spawnUnit(q.type, u.team, u.x, u.y, { home: { x: u.x + dir * 150, y: u.y } });
         else { const f = nearestFree(Math.floor((u.x + dir * rand(60, 130)) / CELL), Math.floor((u.y + rand(60, 100) * (Math.random() < 0.5 ? -1 : 1)) / CELL), ud.kind === 'veh'); nu = spawnUnit(q.type, u.team, f >= 0 ? cellX(f) : u.x, f >= 0 ? cellY(f) : u.y + 70, {}); }
         const r = u.rally || { x: u.x + dir * 230 + rand(-60, 60), y: u.y + rand(-110, 110) };
@@ -577,4 +592,102 @@ function updatePoints(dt) {
       if (p.owner === G.view) say('Point ' + p.name + ' capturé', 'good'); else if (p.owner >= 0) say('L’ennemi tient le point ' + p.name, 'bad'); else if (prev === G.view) say('Point ' + p.name + ' perdu', 'bad');
     }
   }
+}
+
+// ============================================================
+//  Escouades, formations, sécurisation de zone
+// ============================================================
+function leaveSquad(u) { const s = u.sq; if (!s) return; s.members = s.members.filter(m => m !== u); u.sq = null; }
+function makeSquad(team, units, name) {
+  const T = G.teams[team];
+  for (const u of units) leaveSquad(u);
+  if (!name) { const n = T.sqN++; name = SQUAD_NAMES[n % SQUAD_NAMES.length] + (n >= SQUAD_NAMES.length ? ' ' + (Math.floor(n / SQUAD_NAMES.length) + 1) : ''); }
+  const s = { id: G.nextSq++, team, name, members: units.slice(), formation: 'line', secure: null };
+  for (const u of units) u.sq = s;
+  G.squads.push(s); return s;
+}
+function pruneSquads() {
+  for (const s of G.squads) if (s.members.some(m => m.dead)) s.members = s.members.filter(m => !m.dead);
+  if (G.squads.some(s => !s.members.length)) G.squads = G.squads.filter(s => s.members.length);
+}
+// Positions relatives : ox = latéral, oy = profondeur vers l'arrière
+function formationSlots(n, f, sp) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (f === 'column') out.push({ ox: (i % 2 ? 0.35 : -0.35) * sp, oy: i * sp * 0.85 });
+    else if (f === 'wedge') { const k = Math.ceil(i / 2), sd = i % 2 ? 1 : -1; out.push({ ox: sd * k * sp * 0.9, oy: k * sp * 0.75 }); }
+    else if (f === 'spread') out.push({ ox: (i - (n - 1) / 2) * sp * 1.9, oy: (i % 2) * sp * 1.6 });
+    else { const per = Math.min(n, 10), r = Math.floor(i / per), c = i % per, rowN = Math.min(per, n - r * per); out.push({ ox: (c - (rowN - 1) / 2) * sp * 1.15, oy: r * sp * 1.2 }); }
+  }
+  return out;
+}
+function formationWidth(units, f) {
+  let w = 0; const inf = units.filter(u => u.kind === 'inf').length, veh = units.filter(u => u.kind === 'veh').length;
+  for (const [n, sp] of [[inf, 27], [veh, 62]]) { if (!n) continue; let a = 1e9, b = -1e9; for (const s of formationSlots(n, f, sp)) { a = Math.min(a, s.ox); b = Math.max(b, s.ox); } w = Math.max(w, b - a + sp); }
+  return Math.max(w, 60);
+}
+// Déplace un groupe en formation : véhicules devant, combattants, puis soutien (infirmiers, sapeurs) à l'arrière
+function formationMove(units, x, y, f, type, opt) {
+  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead); if (!units.length) return;
+  let cx = 0, cy = 0; for (const u of units) { cx += u.x; cy += u.y; } cx /= units.length; cy /= units.length;
+  const a = opt && opt.ang !== undefined ? opt.ang : Math.atan2(y - cy, x - cx), fx = Math.cos(a), fy = Math.sin(a), px = -fy, py = fx;
+  const veh = units.filter(u => u.kind === 'veh'), air = units.filter(u => u.kind === 'air'), inf = units.filter(u => u.kind === 'inf');
+  const fighters = inf.filter(u => !u.def.medic && !u.def.engineer), support = inf.filter(u => u.def.medic || u.def.engineer);
+  let spd = Infinity; if (inf.length > 1) for (const u of inf) spd = Math.min(spd, u.def.speed);   // l'escouade avance au pas du plus lent
+  let depth = 0;
+  const lay = (arr, sp, form) => {
+    if (!arr.length) return; const slots = formationSlots(arr.length, form, sp);
+    if (form === 'column') arr.sort((u, v) => (v.x * fx + v.y * fy) - (u.x * fx + u.y * fy));
+    else { arr.sort((u, v) => (u.x * px + u.y * py) - (v.x * px + v.y * py)); slots.sort((s, t) => s.ox - t.ox || s.oy - t.oy); }
+    let maxD = 0;
+    arr.forEach((u, i) => {
+      const s = slots[i], oy = depth + s.oy; if (s.oy > maxD) maxD = s.oy;
+      orderMove(u, x + px * s.ox - fx * oy, y + py * s.ox - fy * oy, type);
+      if (u.kind === 'inf') { if (isFinite(spd)) u.order.spd = spd; u.order.cov = 48; u.order.form = true; }
+    });
+    depth += maxD + sp;
+  };
+  lay(veh, 62, f); lay(fighters, 27, f); lay(support, 27, 'line'); depth = 0; lay(air, 60, f);
+}
+// Défense tous azimuts d'une zone : les deux tiers face à l'ennemi, le reste sur les flancs et l'arrière
+function secureArea(units, x, y, r, team, key) {
+  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead); if (!units.length) return;
+  const front = G.teams[team].front, base = Math.atan2(front.y - y, front.x - x);
+  const post = (u, a, rad) => {
+    const sx = clamp(x + Math.cos(a) * rad, 20, WORLD_W - 20), sy = clamp(y + Math.sin(a) * rad, 20, WORLD_H - 20);
+    orderMove(u, sx, sy, 'amove'); u.order.cov = 70; if (key) u.order.key = key;
+    u.secure = { x, y, r, sx, sy, out: { x: x + Math.cos(a) * 900, y: y + Math.sin(a) * 900 } };
+  };
+  const support = units.filter(u => u.kind === 'air' || u.def.medic || u.def.engineer || !u.def.weapons.length), fighters = units.filter(u => !support.includes(u));
+  // les armes lourdes au centre du dispositif avant
+  const heavy = u => (u.kind === 'veh' ? 3 : u.type === 'machinegunner' || u.type === 'antiarmor' ? 2 : 1);
+  fighters.sort((u, v) => heavy(v) - heavy(u));
+  const n = fighters.length, nF = Math.ceil(n * 0.65), order = [];
+  for (let i = 0; i < nF; i++) order.push(Math.floor((nF - 1) / 2) + (i % 2 ? 1 : -1) * Math.ceil(i / 2));   // du centre vers les ailes
+  fighters.forEach((u, i) => {
+    if (i < nF) { const k = clamp(order[i], 0, nF - 1); post(u, base + (nF > 1 ? k / (nF - 1) - 0.5 : 0) * 2.3, r * (u.kind === 'veh' ? 0.5 : 0.74)); }
+    else { const k = i - nF, m = n - nF; post(u, base + Math.PI + (m > 1 ? k / (m - 1) - 0.5 : 0) * 2.5, r * 0.6); }
+  });
+  support.forEach((u, i) => post(u, base + Math.PI + (i - (support.length - 1) / 2) * 0.9, u.kind === 'air' ? 10 : r * 0.22));
+}
+
+// ============================================================
+//  Tranchées tracées
+// ============================================================
+function pendingTrench() { const set = new Set(); for (const u of G.units) if (!u.dead && u.type === 'site' && u.tcells) for (const i of u.tcells) set.add(i); return set; }
+function trenchCellOK(i, pend) { return i >= 0 && !World.block[i] && World.zone[i] < 0.7 && !(pend && pend.has(i)); }
+// cells : indices de cases dans l'ordre du tracé. Découpé en chantiers de 6 cases.
+function placeTrench(team, cells) {
+  const T = G.teams[team], per = UNITS.trench.cost, pend = pendingTrench();
+  cells = cells.filter((i, k) => cells.indexOf(i) === k && trenchCellOK(i, pend));
+  if (!cells.length || T.supply < per * cells.length) return null;
+  T.supply -= per * cells.length; const sites = [];
+  for (let k = 0; k < cells.length; k += 6) {
+    const part = cells.slice(Math.max(0, k - 1), k + 6);   // une case de recouvrement : le dessin reste continu
+    let sx = 0, sy = 0; for (const i of part) { sx += cellX(i); sy += cellY(i); } sx /= part.length; sy /= part.length;
+    let rad = 16; for (const i of part) rad = Math.max(rad, dist(sx, sy, cellX(i), cellY(i)) + 12);
+    const s = spawnUnit('site', team, sx, sy, { build: 'trench', progress: 0, need: Math.min(6, cells.length - k) * UNITS.trench.time + 0.5, reach: rad + 8, r: rad, tcells: part });
+    s.hp = s.maxHp = 150; sites.push(s);
+  }
+  return sites;
 }

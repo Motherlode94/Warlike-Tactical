@@ -16,7 +16,7 @@ const Assets = {
     }
   }
 };
-const R = { cv: null, ctx: null, w: 0, h: 0, dpr: 1, fog: null, fctx: null, mini: null, mctx: null, miniBg: null, miniT: 0, ghost: null, box: null, markers: [] };
+const R = { cv: null, ctx: null, w: 0, h: 0, dpr: 1, fog: null, fctx: null, mini: null, mctx: null, miniBg: null, miniT: 0, ghost: null, box: null, markers: [], trench: null };
 const FOG_S = 1 / 12;
 
 function initRender() {
@@ -171,6 +171,11 @@ function draw() {
   }
   const ring = u => { ctx.strokeStyle = u.team === G.view ? '#7dff8a' : '#ff6a5a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(u.x, u.y, Math.min(u.r, 44) + 4, 0, TAU); ctx.stroke(); };
   for (const u of structs) {
+    if (u.tcells) {   // chantier de tranchée : les cases à creuser
+      const k = clamp(u.progress / u.need, 0, 1);
+      for (const i of u.tcells) { ctx.fillStyle = `rgba(74,56,36,${0.25 + 0.5 * k})`; ctx.fillRect(cellX(i) - 11, cellY(i) - 11, 22, 22); ctx.strokeStyle = 'rgba(255,210,74,0.7)'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.strokeRect(cellX(i) - 11, cellY(i) - 11, 22, 22); ctx.setLineDash([]); }
+      continue;
+    }
     if (u.type === 'site') {
       const d = UNITS[u.build], w = Math.max(1, u.rot ? d.fh : d.fw) * CELL, h = Math.max(1, u.rot ? d.fw : d.fh) * CELL;
       ctx.fillStyle = 'rgba(255,210,74,0.14)'; ctx.fillRect(u.x - w / 2, u.y - h / 2, w, h); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.strokeRect(u.x - w / 2, u.y - h / 2, w, h); ctx.setLineDash([]);
@@ -223,6 +228,33 @@ function draw() {
   }
   // interface dans le monde
   for (const u of vis) { if (u.def.strike || u.def.mine) continue; drawBars(ctx, u, selSet.has(u)); }
+  // fanions d'escouade, portés par le premier membre valide
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const q of G.squads) {
+    if (q.members.length < 2) continue; let L = null;
+    for (const m of q.members) if (!m.dead && !m.down && shown(m)) { L = m; break; }
+    if (!L || !inView(L.x, L.y, 40)) continue;
+    const on = q.team === G.view && q.members.every(m => m.dead || selSet.has(m)), x = L.x - 14, y = L.y - Math.min(L.r, 36) - 25;
+    ctx.fillStyle = INK; ctx.fillRect(x - 1, y - 1, 2, 19);
+    ctx.fillStyle = TEAM_COLORS[q.team]; ctx.beginPath(); ctx.moveTo(x + 1, y); ctx.lineTo(x + 15, y + 1.5); ctx.lineTo(x + 15, y + 10.5); ctx.lineTo(x + 1, y + 12); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = on ? '#fff' : INK; ctx.lineWidth = on ? 1.6 : 1; ctx.stroke();
+    ctx.fillStyle = '#0e110d'; ctx.font = 'bold 9.5px sans-serif'; ctx.fillText(q.name[0], x + 8, y + 6.5);
+  }
+  // zones sécurisées des unités sélectionnées
+  if (G.sel.length) {
+    const seen = new Set();
+    for (const u of G.sel) { const s = u.secure; if (!s || u.team !== G.view) continue; const k = Math.round(s.x) + '|' + Math.round(s.y); if (seen.has(k)) continue; seen.add(k);
+      ctx.fillStyle = 'rgba(255,194,71,0.06)'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,194,71,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,194,71,0.9)'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('ZONE SÉCURISÉE', s.x, s.y - s.r - 9); }
+  }
+  // tracé de tranchée en cours
+  const tr = R.trench;
+  if (tr && tr.cells.length) {
+    for (const i of tr.cells) { const ok = tr.ok.has(i); ctx.fillStyle = ok ? (tr.afford ? 'rgba(110,255,130,0.3)' : 'rgba(255,194,71,0.3)') : 'rgba(255,80,60,0.35)'; ctx.fillRect(cellX(i) - 11, cellY(i) - 11, 22, 22); ctx.strokeStyle = ok ? (tr.afford ? '#7dff8a' : '#ffc247') : '#ff5546'; ctx.lineWidth = 1.2; ctx.strokeRect(cellX(i) - 11, cellY(i) - 11, 22, 22); }
+    const l = tr.cells[tr.cells.length - 1]; ctx.font = 'bold 13px sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; const txt = tr.ok.size + ' cases · ' + tr.cost;
+    ctx.strokeText(txt, cellX(l), cellY(l) - 22); ctx.fillStyle = tr.afford ? '#7dff8a' : '#ffc247'; ctx.fillText(txt, cellX(l), cellY(l) - 22);
+  }
   for (const f of G.fx) if (f.name === 'text') { ctx.globalAlpha = 1 - f.t / f.life; ctx.fillStyle = f.color || '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.text, f.x, f.y - f.t * 22); ctx.globalAlpha = 1; }
   // ordres des unités sélectionnées
   if (G.sel.length && G.sel.length <= 40) {

@@ -317,3 +317,14 @@ function paintWreck(name, team, x, y, ang, scale, bright) {
   g.drawImage(im, -w / 2, -h / 2, w, h); g.filter = 'none'; g.restore();
   if (!bright) paintScorch(x, y, Math.max(w, h) * 0.75);
 }
+
+// Cases traversées par un segment (Bresenham, 8-connexe) — tracé des tranchées
+function lineCells(cx0, cy0, cx1, cy1) {
+  const out = []; let dx = Math.abs(cx1 - cx0), dy = -Math.abs(cy1 - cy0), sx = cx0 < cx1 ? 1 : -1, sy = cy0 < cy1 ? 1 : -1, err = dx + dy;
+  for (let n = 0; n < 400; n++) {
+    if (inb(cx0, cy0)) out.push(cx0 + cy0 * GW);
+    if (cx0 === cx1 && cy0 === cy1) break;
+    const e2 = 2 * err; if (e2 >= dy) { err += dy; cx0 += sx; } if (e2 <= dx) { err += dx; cy0 += sy; }
+  }
+  return out;
+}

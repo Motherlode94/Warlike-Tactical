@@ -84,17 +84,24 @@ const UNITS = {
                    desc: 'Invisible pour l’ennemi. Explose sous les véhicules.' },
   sandbag:       { name: 'Sacs de sable', kind: 'struct', terrain: 'sandbag', fw: 3, fh: 1, hp: 1, cost: 15, time: 3, weapons: [], r: 30,
                    desc: 'Mur bas : couvert pour l’infanterie (R pour pivoter).' },
-  trench:        { name: 'Tranchée', kind: 'struct', terrain: 'trench', fw: 5, fh: 1, hp: 1, cost: 30, time: 6, weapons: [], r: 50,
-                   desc: 'Couvert excellent contre tirs et obus (R pour pivoter).' },
+  trench:        { name: 'Tranchée', kind: 'struct', terrain: 'trench', fw: 1, fh: 1, hp: 1, cost: 6, perCell: true, time: 1.1, weapons: [], r: 16,
+                   desc: 'Tracez-la à la souris, bouton enfoncé : 6 par case. Couvert excellent contre tirs et obus.' },
+  // ---------- Escouades préformées (recrutées d'un bloc au QG) ----------
+  squad_rifle:   { name: 'Groupe de combat', kind: 'squad', sprite: 'rifleman', members: ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'medic'],
+                   cost: 350, pop: 7, time: 20, weapons: [], desc: 'Escouade complète : 4 fusiliers, mitrailleur, antichar, infirmier. Moins chère qu’à l’unité.' },
+  squad_support: { name: 'Équipe d’appui', kind: 'squad', sprite: 'machinegunner', members: ['machinegunner', 'machinegunner', 'rifleman', 'rifleman', 'scout'],
+                   cost: 255, pop: 5, time: 16, weapons: [], desc: 'Escouade d’appui-feu : 2 mitrailleurs, 2 fusiliers, 1 éclaireur.' },
   site:          { name: 'Chantier', kind: 'struct', hp: 150, armor: 0, vision: 60, weapons: [], r: 20, fw: 0, fh: 0 },
 };
 for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNITS[k].armor = 0; }
 
-const TRAIN_LIST = ['rifleman', 'machinegunner', 'antiarmor', 'scout', 'medic', 'engineer',
+const TRAIN_LIST = ['squad_rifle', 'squad_support', 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'medic', 'engineer',
                     'buggy', 'apc', 'ifv', 'tank', 'artillery', 'anti_air', 'supply_truck', 'command_truck',
                     'drone', 'fixed_drone', 'helicopter', 'transport_helicopter'];
 const BUILD_LIST = ['sandbag', 'trench', 'mine', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
 
+const FORMATIONS = { line: 'Ligne', column: 'Colonne', wedge: 'Coin', spread: 'Dispersé' };
+const SQUAD_NAMES = 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whisky X-Ray Yankee Zulu'.split(' ');
 const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPerPoint: 5, strikeCost: 260, strikeCd: 75 };
 const COVER_VAL = { sandbag: 0.72, wall: 0.66, rock: 0.6, crate: 0.55, tree: 0.42, hedge: 0.4, struct: 0.6, building: 0.3 };
 const SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +

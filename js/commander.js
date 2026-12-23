@@ -4,11 +4,11 @@
 // ============================================================
 function mkTeam(t, ai, mult) {
   return { id: t, supply: ECO.start, income: 0, pop: 0, popCap: ECO.popBase, points: 0, strikeT: 20, ai, mult: mult || 1, kills: 0, lost: 0, saved: 0, made: 0,
-    aiT: 2 - t, firstWave: 20, squads: [], squadSize: 5, next: null, hqHitT: -99, hitT: -99, buildT: 20, hasCommand: false, front: { x: 0, y: 0 } };
+    aiT: 2 - t, firstWave: 20, sqN: 0, squads: [], squadSize: 5, next: null, hqHitT: -99, hitT: -99, buildT: 20, hasCommand: false, front: { x: 0, y: 0 } };
 }
 function initGame(opts) {
   opts = opts || {};
-  G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
+  G.squads = []; G.nextSq = 1; G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
   genMap(G.seed);
@@ -24,10 +24,13 @@ function initGame(opts) {
     spawnUnit('bunker', t, hx - dir * 12, hy + 12, {}).everSeen = [true, true];
     const start = [['rifleman', 150, -70], ['rifleman', 150, -30], ['rifleman', 150, 30], ['rifleman', 150, 70], ['rifleman', 185, 0], ['machinegunner', 185, -50], ['antiarmor', 185, 50],
       ['medic', 110, -90], ['engineer', 110, 90], ['supply_truck', 30, 130], ['scout', 215, 0]];
+    const first = [];
     for (const [type, ox, oy] of start) {
       const f = nearestFree(Math.floor((hx + dir * ox) / CELL), Math.floor((hy + oy) / CELL), UNITS[type].kind === 'veh');
-      spawnUnit(type, t, cellX(f), cellY(f), {});
+      const u = spawnUnit(type, t, cellX(f), cellY(f), {});
+      if (['rifleman', 'machinegunner', 'antiarmor', 'medic'].includes(type)) first.push(u);
     }
+    makeSquad(t, first);
   }
   G.cam = { x: World.hq[sw ? 1 : 0].cx * CELL + G.teams[0].dir * 260, y: World.hq[0].cy * CELL, z: 1 };
   rebuildHash(); updateVision();
@@ -61,7 +64,7 @@ function simStep(dt) {
   for (const T of G.teams) if (T.ai) aiThink(T, dt);
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 18);
   let anyDead = false; for (let i = 0; i < units.length; i++) if (units[i].dead) { anyDead = true; G.byId.delete(units[i].id); }
-  if (anyDead) { G.units = units.filter(u => !u.dead); G.sel = G.sel.filter(u => !u.dead); }
+  if (anyDead) { G.units = units.filter(u => !u.dead); G.sel = G.sel.filter(u => !u.dead); pruneSquads(); }
   G.winT -= dt;
   if (G.winT <= 0) { G.winT = 1; const a = teamHQ(0), b = teamHQ(1); if (!a || !b) { G.over = { winner: a ? 0 : 1, time: G.time }; } }
 }
@@ -76,7 +79,7 @@ function aiPick(T, cnt) {
   const W = [], add = (k, w, max) => { if (w > 0 && (max === undefined || c(k) < max)) W.push([k, w]); };
   if (c('medic') < 1 + Math.floor(inf / 8)) add('medic', 3);
   if (c('engineer') < 1) add('engineer', 3); else add('engineer', 0.4, 2);
-  add('rifleman', 5); add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
+  add('rifleman', 4); add('squad_rifle', m > 2 ? 1.6 : 0); add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
   if (m > 1.5) { add('buggy', 1, 2); add('apc', 1.6, 3); add('drone', 1.2, 3); add('fixed_drone', 0.8, 1); }
   if (m > 4) { add('ifv', 2.2); add('tank', 1.6); add('artillery', 1, 2); add('command_truck', 1.2, 1); add('anti_air', enemyAir ? 3 : 0.4, enemyAir ? 3 : 1); add('supply_truck', 0.5, 2); }
   if (m > 8) { add('tank', 2); add('helicopter', 1.3, 2); add('transport_helicopter', 0.4, 1); }
@@ -96,6 +99,11 @@ function aiBuild(T, u, hq) {
   const base = Math.atan2(front.y - best.y, front.x - best.x);
   for (let k = 0; k < 8; k++) {
     const a = base + rand(-1.3, 1.3), r = rand(70, 135), x = best.x + Math.cos(a) * r, y = best.y + Math.sin(a) * r;
+    if (type === 'trench') {   // une ligne de sept cases, perpendiculaire à l'axe ennemi
+      const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), ox = Math.round(-Math.sin(base) * 3), oy = Math.round(Math.cos(base) * 3);
+      const st = placeTrench(team, lineCells(cx - ox, cy - oy, cx + ox, cy + oy)); if (st) { orderBuild(u, st[0], st); return; }
+      continue;
+    }
     const s = placeSite(type, team, x, y, Math.random() < 0.5); if (s) { orderBuild(u, s); return; }
   }
 }
@@ -134,13 +142,16 @@ function aiThink(T, dt) {
     s.objT -= 1.2;
     if (s.objT <= 0) {
       s.objT = 6;
+      const go = [];
       s.units.forEach((u, i) => {
         if (u.down || u.retreat || u.def.kamikaze || u.def.orbit) return;
         const o = u.order; if (o && o.key === obj.key) return;
-        if (dist(u.x, u.y, obj.x, obj.y) < 120 && !o) return;
+        if (dist(u.x, u.y, obj.x, obj.y) < 125 && !o) return;
+        if (obj.key !== 'hq' && obj.key !== 'def') { go.push(u); return; }
         const a = i * 2.4, rr = (24 + (i % 6) * 13) * (u.kind === 'veh' ? 2.2 : 1);
         orderMove(u, obj.x - dir * (Math.abs(Math.cos(a)) * rr - 10), obj.y + Math.sin(a) * rr, 'amove'); u.order.key = obj.key;
       });
+      if (go.length) secureArea(go, obj.x, obj.y, 108, team, obj.key);   // un point de contrôle se tient en défense périmétrique
     }
   });
   // --- soutien ---

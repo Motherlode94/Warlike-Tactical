@@ -20,6 +20,13 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 
 - **Couvert autonome** — l'infanterie se place seule derrière murets, sacs de sable, caisses, cratères et
   tranchées, du bon côté par rapport à la menace. Le couvert est directionnel : un contournement l'annule.
+- **Escouades** — un clic sélectionne toute l'escouade (fanion au-dessus du premier membre). On en forme avec G,
+  on en recrute de toutes faites au QG (groupe de combat, équipe d'appui).
+- **Formations** — ligne, colonne, coin, dispersé. L'escouade avance au pas du plus lent, soutien à l'arrière,
+  et ne rompt les rangs pour se mettre à couvert qu'au contact.
+- **Sécuriser la zone** — défense tous azimuts : armes lourdes face à l'ennemi, flancs et arrières couverts,
+  chacun regagne son poste après l'accrochage. L'IA tient ses points de contrôle de la même façon.
+- **Tranchées tracées** — le sapeur trace à la souris, 6 de ravitaillement par case, creusées segment par segment.
 - **Suppression** — les tirs clouent les soldats au sol (plus lents, moins précis). Les grenades délogent
   l'ennemi retranché, qui tente de s'écarter.
 - **Blessés** — un soldat touché tombe et saigne ; les infirmiers (ou l'hélicoptère sanitaire) vont le relever.
@@ -38,6 +45,9 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 | Sélection | clic / glisser · double-clic : tout le type · Maj : ajouter |
 | Déplacer, attaquer, ralliement | clic droit |
 | Attaque-déplacement | touche à gauche de Z/W (A en AZERTY, Q en QWERTY) puis clic |
+| Escouade | G : former · Alt+clic : un seul membre · bouton Dissoudre |
+| Formation · sécuriser la zone | C (ou boutons) · V puis clic |
+| Tranchée | sapeur sélectionné, bouton Tranchée, tracer en maintenant le clic (Maj : enchaîner) |
 | Halte · frappe aérienne | X · F |
 | Construction | sélectionner un sapeur, choisir, cliquer · R pivote · Échap annule |
 | Groupes | Ctrl+1-9 puis 1-9 |
@@ -64,5 +74,6 @@ tools/extract_sprites.py    régénère assets/rts depuis la planche
 
 ## Pistes pour la suite
 
-Vue isométrique, animations de marche, transport de troupes (blindé, hélicoptère), tranchées tracées à la
-souris, formations et « sécuriser la zone », campagne, multijoueur, commandes tactiles.
+Vue isométrique, animations de marche, tourelles indépendantes, transport de troupes (blindé, hélicoptère),
+équipes de tir, chaîne sanitaire (tente, ambulance), routes de ravitaillement coupables, campagne, multijoueur,
+commandes tactiles.
