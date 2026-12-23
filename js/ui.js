@@ -383,8 +383,8 @@ function updateObs() {
     for (const u of G.units) { if (u.dead || u.team !== T.id || u.kind === 'struct') continue; if (u.abandoned) { aband++; continue; }
       if (u.kind === 'inf') { inf++; if (u.down) down++; else { if (u.pinned) pinned++; if (u.inB) inB++; if (u.inV) riding++; if (!u.order && !u.target && !u.secure && !u.inB && !u.inV && !u.def.medic && !u.def.engineer) idle++; } } else if (u.kind === 'veh') veh++; else air++;
       if (u.def.ammo && u.ammo <= 0) dry++; }
-    return `<tr class="t${T.id}"><th>${T.id ? 'Rouge' : 'Bleu'} · ${FACTIONS[T.fac].name}</th><td>${Math.floor(T.supply)}</td><td>${T.points}</td><td>${inf}</td><td>${veh}</td><td>${air}</td><td>${down}</td><td>${idle}</td><td>${pinned}</td><td>${T.refused || 0}</td><td>${dry}</td><td>${inB}</td><td>${riding}</td><td>${aband}</td><td>${T.captures || 0}</td><td>${T.strikes || 0}</td><td>${T.lostCost || 0}</td></tr>`; };
-  el.innerHTML = '<table><tr><th>IA contre IA</th><td>ravit.</td><td>points</td><td>inf.</td><td>véh.</td><td>air</td><td>blessés</td><td>sans ordre</td><td>cloués</td><td>refus</td><td>à sec</td><td>en bât.</td><td>à bord</td><td>abandonnés</td><td>captures</td><td>frappes</td><td>coût perdu</td></tr>' + G.teams.map(row).join('') + '</table>';
+    return `<tr class="t${T.id}"><th>${T.id ? 'Rouge' : 'Bleu'} · ${FACTIONS[T.fac].name}</th><td>${Math.floor(T.supply)}</td><td>${T.points}</td><td>${inf}</td><td>${veh}</td><td>${air}</td><td>${down}</td><td>${idle}</td><td>${pinned}</td><td>${T.refused || 0}</td><td>${T.smokes || 0}</td><td>${dry}</td><td>${inB}</td><td>${riding}</td><td>${aband}</td><td>${T.captures || 0}</td><td>${T.strikes || 0}</td><td>${T.lostCost || 0}</td></tr>`; };
+  el.innerHTML = '<table><tr><th>IA contre IA</th><td>ravit.</td><td>points</td><td>inf.</td><td>véh.</td><td>air</td><td>blessés</td><td>sans ordre</td><td>cloués</td><td>refus</td><td>fumig.</td><td>à sec</td><td>en bât.</td><td>à bord</td><td>abandonnés</td><td>captures</td><td>frappes</td><td>coût perdu</td></tr>' + G.teams.map(row).join('') + '</table>';
 }
 function updateHud(dt) {
   updateObs();

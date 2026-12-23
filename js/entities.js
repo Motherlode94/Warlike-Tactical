@@ -28,7 +28,7 @@ function footprint(def, x, y, rot) {
 function spawnUnit(type, team, x, y, o) {
   const d = UNITS[type];
   const u = { id: G.nextId++, type, def: d, team, kind: d.kind, x, y, ang: G.teams[team].dir < 0 ? Math.PI : 0, r: d.r, hp: d.hp, maxHp: d.hp,
-    ammo: d.ammo || 0, cargo: d.cargo || 0, grenades: d.grenades || 0, vx: 0, vy: 0, path: null, pi: 0, want: null, order: null, moving: false,
+    ammo: d.ammo || 0, cargo: d.cargo || 0, grenades: d.grenades || 0, smoke: d.smoke || 0, vx: 0, vy: 0, path: null, pi: 0, want: null, order: null, moving: false,
     target: null, cd: d.weapons.map(() => rand(0, 0.5)), bl: d.weapons.map(w => WEAPONS[w].burst || 1), sup: 0, prone: false,
     scanT: Math.random() * 0.4, roleT: Math.random() * 0.5, seenAt: [-9, -9], everSeen: [false, false], lastHitT: -9, fireT: -9, hitFrom: null,
     coverCell: -1, coverT: 0, coverGo: false, inCover: 0, down: false, dead: false, stuck: 0, stuckN: 0, anim: Math.random() * 10,
@@ -81,10 +81,21 @@ function threatPoint(u) {
   if (u.secure) return u.secure.out;        // zone sécurisée : chacun surveille son secteur, vers l'extérieur
   return G.teams[u.team].front;
 }
+// Fumigène : jeté entre soi et le tireur par celui qui en a encore, s'il n'y a pas déjà un écran à cet endroit
+function popSmoke(u, th) {
+  if (u.kind !== 'inf' || u.inB) return false; const a = Math.atan2(th.y - u.y, th.x - u.x), x = u.x + Math.cos(a) * 48, y = u.y + Math.sin(a) * 48;
+  for (const m of G.smokes) if (dist(m.x, m.y, x, y) < 95) return false;
+  let who = u.smoke > 0 ? u : null; if (!who) forNear(u.x, u.y, 70, e => { if (!who && e.team === u.team && e.kind === 'inf' && !e.dead && !e.down && e.smoke > 0 && dist(e.x, e.y, u.x, u.y) < 70) who = e; });
+  if (!who) return false; who.smoke--;
+  G.smokes.push({ x, y, r: 58, t: 0, T: 16, team: u.team, seed: Math.random() }); G.teams[u.team].smokes = (G.teams[u.team].smokes || 0) + 1; Sfx.at('click', x, y);
+  return true;
+}
 function seekCover(u, cx, cy, rad, th) {
   let i = findCover(u, cx, cy, rad, th.x, th.y);
   if (i < 0 && G.time - Math.max(u.fireT || -9, u.lastHitT || -9) < 2.5) {   // sous le feu et pas de poste de tir abrité : on se cache d'abord
     i = findCover(u, cx, cy, Math.max(rad, 130), th.x, th.y, true);
+    if (i < 0) i = findCover(u, cx, cy, 240, th.x, th.y, true);   // rien tout près : on décroche vers un abri plus lointain
+    if (i < 0 || dist(cx, cy, cellX(i), cellY(i)) > 120) popSmoke(u, th);   // long trajet à découvert, ou rien du tout : fumigène
     if (i < 0) { u.proneT = G.time + 3.5; return false; }   // rien du tout : à plat ventre
   }
   if (i < 0) return false;
@@ -179,7 +190,7 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
       const v = t.order.v;
       if (v && !v.dead && dist(t.x, t.y, v.x, v.y) < v.r + 50 && segPt(u.x, u.y, t.x, t.y, v.x, v.y) < Math.min(v.r, 30) * 0.85) { const c = v.def.armor >= 1 ? 0.7 : 0.45; if (c > cover) { cover = c; hx = v.x + rand(-8, 8); hy = v.y + rand(-8, 8); } }
     }
-    ch *= (1 - cover); if (t.prone) ch *= 0.75;
+    ch *= (1 - cover); if (t.prone) ch *= 0.6;
   } else if (t.kind === 'air') ch *= w.aa * (t.def.kamikaze ? 0.5 : 1);
   else ch = Math.min(0.95, ch * 1.35);
   const hit = Math.random() < ch; let ex = t.x, ey = t.y;
@@ -261,7 +272,7 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
 }
 function damage(t, amt, src, explosive) {
   if (t.dead || amt <= 0 || t.inTent || t.inV) return;
-  if (t.down) { if (explosive && amt > 30) killUnit(t); return; }
+  if (t.down) { if (explosive && amt > 75) killUnit(t); return; }   // un blessé à terre n'est achevé que par une explosion toute proche
   t.hp -= amt; t.lastHitT = G.time;
   if (t.kind === 'veh' && !t.abandoned && !t.bailRoll && t.hp > 0 && t.hp < t.maxHp * 0.3) { t.bailRoll = true; if (Math.random() < 0.55) abandonVehicle(t); }   // trop touché : l'équipage évacue
   if (src && !src.dead && src.team !== t.team) { t.hitFrom = src; if (!explosive && src.kind !== 'air' && src.seenAt[t.team] < G.time + 1.2) { src.seenAt[t.team] = G.time + 1.2; src.everSeen[t.team] = true; } }   // on sait d'où vient le coup : on peut riposter
@@ -269,7 +280,7 @@ function damage(t, amt, src, explosive) {
   G.teams[t.team].hitT = G.time; G.teams[t.team].hitAt = t;
   if (t.hp <= 0) {
     if (src && src.team !== t.team) G.teams[src.team].kills++;
-    if (t.kind === 'inf' && !(explosive && amt > 150) && Math.random() < 0.62) goDown(t); else killUnit(t);
+    if (t.kind === 'inf' && !(explosive && amt > 150) && Math.random() < 0.72) goDown(t); else killUnit(t);
   }
 }
 function shockNear(t) { forNear(t.x, t.y, 95, e => { if (e !== t && e.team === t.team && e.kind === 'inf' && !e.dead && !e.down && dist(e.x, e.y, t.x, t.y) < 95) e.shock = Math.min(1.2, (e.shock || 0) + 0.5); }); }
@@ -378,6 +389,7 @@ function coverThink(u) {
   if (u.order && u.order.type === 'escort') { u.inCover = 0.6; return; }   // son couvert, c'est le blindé
   const th = threatPoint(u), i = cellIdx(u.x, u.y);
   u.inCover = i >= 0 ? cellCover(i, th.x, th.y) : 0;
+  if (u.inCover < 0.3 && !u.moving && G.time - u.fireT < 1.6 && !(i >= 0 && World.zone[i] >= 0.3)) u.proneT = G.time + 2.5;   // en attendant mieux, on ne reste pas debout
   if (u.coverGo || u.want || u.path || u.busy || G.time < u.coverT) return;
   const o = u.order, free = !o || (o.type === 'amove' && u.engaged);
   if (!free) return;
@@ -432,6 +444,7 @@ function nerveThink(u) {
   if (o && o.type === 'amove' && u.def.ammo && u.ammo <= 0 && u.target && G.time > (u.forceT || 0)) {
     const th = u.target; u.order = null; u.path = null; u.want = null; u.coverT = G.time + 4; seekCover(u, u.x, u.y, 100, th);
     const T = G.teams[u.team]; if (u.team === G.view && G.time > (T.drySayT || 0)) { T.drySayT = G.time + 8; say(u.def.name + ' à court de munitions : il s’abrite au lieu d’avancer', 'bad'); } return; }
+  if (o && G.time < (u.forceT || 0) && G.time - u.fireT < 1.2) u.sprintT = G.time + 1.5;   // ordre impératif sous le feu : au pas de course
   if (!o || (o.type !== 'move' && o.type !== 'amove') || G.time < (u.forceT || 0) || u.aid || u.carry || u.coverGo || u.busy || (o.type === 'amove' && u.engaged)) return;
   if (G.time - u.fireT > 1.2) return;   // personne ne lui tire dessus
   const th = threatPoint(u), adv = Math.cos(Math.atan2(th.y - u.y, th.x - u.x) - Math.atan2(o.y - u.y, o.x - u.x)) > 0.25;
@@ -443,7 +456,8 @@ function nerveThink(u) {
     if (u.sq && u.sq.adv) { const q = u.sq, live = q.members.filter(m => !m.dead && !m.down && m.kind === 'inf'); if (live.filter(m => G.time - (m.refT || -99) < 6).length * 2 >= live.length) { q.adv = null; q.refT = G.time; } }
     const T = G.teams[u.team]; T.refused = (T.refused || 0) + 1;
     if (u.team === G.view && G.time > (T.refSayT || 0)) { T.refSayT = G.time + 6; say((u.sq ? 'Escouade ' + u.sq.name : u.def.name) + ' : trop de pertes, refuse d’avancer. Redonnez l’ordre pour l’imposer', 'bad'); }
-  } else if (cov < 0.3 && (u.sup > 0.35 || o.type === 'amove')) {   // pris à découvert : un bond vers l'abri le plus proche, l'ordre attend
+  } else if (!adv && o.type === 'move') { u.sprintT = G.time + 1.5;   // on s'éloigne du tireur : on court, on ne s'arrête pas
+  } else if (cov < 0.3 && (u.sup > 0.35 || o.type === 'amove' || adv)) {   // pris à découvert : un bond vers l'abri le plus proche, l'ordre attend
     u.pinned = { o, until: G.time + 3 }; u.path = null; u.want = null; u.coverT = G.time + 3;
     seekCover(u, u.x, u.y, 85, th);
   }
@@ -1068,6 +1082,14 @@ function updateBounds() {
     const M = a.mover === 1 ? t1 : t2, C = a.mover === 1 ? t2 : t1, cc = cen(C), dC = dist(cc.x, cc.y, a.x, a.y);
     const ang = dC > 30 ? Math.atan2(a.y - cc.y, a.x - cc.x) : Math.atan2(a.y - cen(M).y, a.x - cen(M).x), step = Math.min(135, dC), side = (a.mover === 1 ? -1 : 1) * 36;
     const px = cc.x + Math.cos(ang) * step - Math.sin(ang) * side, py = cc.y + Math.sin(ang) * step + Math.cos(ang) * side;
+    // tenir à distance : on ne se rue pas au contact d'un ennemi qu'on ne domine pas nettement ; on le fixe depuis les abris
+    { let ne = null, nd = 1e9, nE = 0; forNear(px, py, 330, e => { if (e.team === q.team || e.dead || e.down || e.abandoned || e.kind === 'air' || e.kind === 'struct' || !e.def.weapons.length || !visibleTo(e, q.team)) return; const d = dist(px, py, e.x, e.y); if (d < 330) { nE++; if (d < nd) { nd = d; ne = e; } } });
+      const nI = live.filter(u => u.kind === 'inf').length, armor = live.some(u => u.def.shield);
+      if (ne && nd < 235 && !armor && nI < nE * 1.6 && (a.held = (a.held || 0) + 1) <= 40) {
+        for (const u of live) if (u.kind === 'inf' && !u.coverGo && !u.path && u.inCover < 0.3 && G.time > u.coverT) { u.coverT = G.time + 3; seekCover(u, u.x, u.y, 95, ne); }
+        if (a.legs) a.mover = a.mover === 1 ? 2 : 1; a.t = 0; a.standoff = G.time; continue;
+      }
+      if (a.held > 40) a.held = -12; }   // après 25 s de fixation, on retente quelques bonds
     // l'équipe qui couvre s'arrête et prend un couvert face à la menace
     for (const u of C) if (u.order && u.order.adv === a) { const k = u.order.key; orderStop(u); if (u.kind === 'inf') { u.coverT = G.time + 3; seekCover(u, u.x, u.y, 85, threatPoint(u)); } if (k) u.aiKey = k; }
     a.legs++; a.t = 0;

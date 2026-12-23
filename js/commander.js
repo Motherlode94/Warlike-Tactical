@@ -9,7 +9,7 @@ function mkTeam(t, ai, mult) {
 function initGame(opts) {
   opts = opts || {};
   G.parts = []; G.fires = []; G.squads = []; G.nextSq = 1; G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
-  G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
+  G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
   genMap(G.seed);
@@ -77,6 +77,7 @@ function simStep(dt) {
     if (u.kind === 'struct') updateStruct(u, dt); else if (u.kind === 'air') updateAir(u, dt); else updateGround(u, dt);
   }
   G.boundT = (G.boundT || 0) - dt; if (G.boundT <= 0) { G.boundT = 0.3; updateBounds(); }
+  if (G.smokes.length) { for (const m of G.smokes) m.t += dt; if (G.smokes[0].t > G.smokes[0].T) G.smokes = G.smokes.filter(m => m.t <= m.T); }
   G.dodgeT = (G.dodgeT || 0) - dt; if (G.dodgeT <= 0) { G.dodgeT = 0.25; dodgeIncoming(); }
   G.aiSupT = (G.aiSupT || 0) - dt; if (G.aiSupT <= 0) { G.aiSupT = 2; aiSupport(); }
   G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); }

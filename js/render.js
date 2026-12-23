@@ -337,6 +337,11 @@ function draw() {
     } else { const s = f.s1 !== undefined ? f.s + (f.s1 - f.s) * k : f.s; drawSprite(ctx, f.name, 0, f.x, f.y, f.rot, s, f.a * (1 - k * k)); }
   }
   // le feuillage devient translucide au-dessus de vos troupes : on voit qui est dessous
+  for (const m of G.smokes || []) {   // écrans de fumée : bouffées grises qui gonflent puis se dissipent
+    const k = m.t / m.T, a = Math.min(1, m.t / 1.2) * (k > 0.75 ? (1 - k) / 0.25 : 1), R0 = m.r * (0.55 + 0.45 * Math.min(1, m.t / 2.5));
+    for (let j = 0; j < 7; j++) { const an = m.seed * 6.283 + j * 0.9 + G.time * 0.05 * (j % 2 ? 1 : -1), rr2 = j ? R0 * 0.45 : 0, x = m.x + Math.cos(an) * rr2, y = m.y + Math.sin(an) * rr2 * 0.8, r = R0 * (j ? 0.62 : 0.8);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(214,214,206,${0.62 * a})`); g.addColorStop(0.7, `rgba(196,196,188,${0.42 * a})`); g.addColorStop(1, 'rgba(190,190,182,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+  }
   const under = G.units.filter(u => u.team === G.view && !u.dead && u.kind !== 'air' && u.kind !== 'struct' && !u.inB && !u.inV);
   for (const o of trees) { const R = (o.rad || 24) + 8; let f = false; for (const u of under) { const dx = u.x - o.x, dy = u.y - o.y; if (dx * dx + dy * dy < R * R) { f = true; break; } } drawCanopy(ctx, o, f); }
   if (World.wires.length) { ctx.strokeStyle = 'rgba(20,20,18,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); for (const wv of World.wires) { if (!inView((wv[0] + wv[2]) / 2, wv[1], 120)) continue; for (const off of [-7, 7]) { ctx.moveTo(wv[0] + off, wv[1]); ctx.quadraticCurveTo((wv[0] + wv[2]) / 2 + off, wv[1] + 7, wv[2] + off, wv[3]); } } ctx.stroke(); }

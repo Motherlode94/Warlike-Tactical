@@ -46,7 +46,8 @@ WT.ambush = function (nFoes) {
 
 WT.scenarios = [
   { id: 'refus_et_ordre_imperatif', titre: 'Refus d’ordre, puis ordre impératif', seed: 101, run() {
-    const a = WT.ambush(6), T = G.teams[0]; WT.run(12);
+    // l'escouade avance sous le feu ; deux hommes tombent à côté des autres (pertes imposées, pour ne pas dépendre de la chance des tireurs)
+    const a = WT.ambush(6), T = G.teams[0]; WT.run(5); killUnit(a.us[0]); goDown(a.us[1]); WT.run(5);
     const refus = T.refused || 0, vivants = a.us.filter(u => !WT.out(u));
     // ordre impératif : mêmes règles que l'interface (ordre redonné dans les 12 s)
     for (const u of vivants) { u.forceT = G.time + 25; u.refT = -99; u.shock = 0; orderMove(u, a.dest.x, a.dest.y, 'move'); }
@@ -165,7 +166,20 @@ WT.scenarios = [
     const debout = () => all.filter(u => !WT.out(u) && !u.inB && !u.prone && !u.moving && !u.coverGo && !u.aid && !u.carry && !(u.def.medic && u.healT) && u.inCover < 0.3 && World.zone[cellIdx(u.x, u.y)] < 0.3 && G.time - u.fireT < 1.5);
     let max = 0, somme = 0, n = 0; const qui = {};
     for (let sec = 0; sec < 40; sec++) { WT.run(1); if (sec < 5) continue; const d = debout(); max = Math.max(max, d.length); somme += d.length; n++; for (const u of d) qui[u.type] = (qui[u.type] || 0) + 1; }
-    return { ok: max <= 1 && somme / n < 0.4, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14` };
+    return { ok: max <= 1 && somme / n < 0.1, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14 (${all.filter(u => u.dead).length} tués, ${all.filter(u => !u.dead && u.down).length} blessés à terre), fumigènes ${(G.teams[0].smokes || 0) + (G.teams[1].smokes || 0)}, distance moyenne entre les deux escouades ${Math.round(Math.abs(A.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, A.filter(u => !u.dead).length) - B.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, B.filter(u => !u.dead).length)))} px` };
+  } },
+  { id: 'fumigene_coupe_le_tir', titre: 'Un fumigène coupe la vue et le tir', seed: 207, run() {
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const us = [0, 1, 2].map(k => WT.spawn('rifleman', 0, L.x, L.y - 16 + k * 16, true)), mg = WT.spawn('machinegunner', 1, L.x + 280, L.y, true); mg.hp = mg.maxHp = 9e5; mg.manualT = 1e9;
+    for (const u of us) { u.manualT = 1e9; u.hp = u.maxHp = 9e5; u.cd = [9999]; }
+    let avant = 0, pendant = 0, apres = 0, phase = 0; const stop = WT.spy(u => { if (u !== mg) return; if (phase === 0) avant++; else if (phase === 1) pendant++; else apres++; });
+    const fige = () => { for (const u of us.concat([mg])) { u.path = null; u.want = null; u.coverGo = false; } };
+    for (let i = 0; i < 180; i++) { simStep(1 / 30); fige(); }
+    const seuls = (G.teams[0].smokes || 0) > 0, lance = seuls || popSmoke(us[1], mg); if (!G.smokes.length) popSmoke(us[0], mg); for (let i = 0; i < 30; i++) { simStep(1 / 30); fige(); }   // une seconde pour que l'écran se forme
+    phase = 1; const vuPendant0 = G.time; let vu = false; for (let i = 0; i < 300; i++) { simStep(1 / 30); fige(); if (i > 30 && us.some(u => visibleTo(u, 1))) vu = true; }
+    phase = 2; while (G.smokes.length && G.time < vuPendant0 + 40) { simStep(1 / 30); fige(); } for (let i = 0; i < 180; i++) { simStep(1 / 30); fige(); }
+    stop();
+    return { ok: lance && avant > 0 && pendant === 0 && !vu && apres > 0, detail: `fumigène ${seuls ? 'lancé par les soldats eux-mêmes' : lance ? 'lancé sur demande' : 'refusé'} ; tirs de la mitrailleuse : ${avant} avant, ${pendant} pendant l’écran, ${apres} après sa dissipation ; soldats vus à travers : ${vu ? 'oui' : 'non'}` };
   } },
   { id: 'indicateurs_visuels', titre: 'Les indicateurs de l’interface sont là', seed: 108, sansRejeu: true, run() {
     const hq = teamHQ(0), us = []; for (let k = 0; k < 5; k++) us.push(WT.spawn('rifleman', 0, hq.x + 300 + k * 30, hq.y + 60));

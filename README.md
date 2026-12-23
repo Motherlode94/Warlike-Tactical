@@ -161,9 +161,14 @@ visible, un bouton fait passer la vitesse de ×1 à ×8 et un tableau de bord co
 - Celui qui vous touche se dévoile une seconde : on peut riposter.
 - Un soldat à sec s'abrite au lieu de poursuivre l'assaut ; l'IA ne relance pas une escouade qui vient de refuser.
 
+- Sous le feu à découvert : abri de combat, sinon cachette, sinon abri plus lointain derrière un fumigène, sinon à plat ventre.
+- Fumigènes (fusiliers, sapeurs, éclaireurs, commandos) : l'écran coupe la vue et le tir direct pendant une quinzaine de secondes.
+- Une escouade ne se rue pas au contact d'un ennemi qu'elle ne domine pas : elle le fixe depuis les abris, à portée de fusil.
+- Ordre de déplacement simple vers le tireur : par bonds d'abri en abri ; en s'éloignant ou sous ordre impératif : au pas de course.
+
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue quatorze situations à graines fixes (huit de certification, six de cohérence des engagements) : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue quinze situations à graines fixes (huit de certification, sept de cohérence des engagements) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 
