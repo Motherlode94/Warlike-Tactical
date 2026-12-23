@@ -48,15 +48,15 @@ WT.scenarios = [
   { id: 'refus_et_ordre_imperatif', titre: 'Refus d’ordre, puis ordre impératif', seed: 101, run() {
     // l'escouade avance sous le feu ; deux hommes tombent à côté des autres (pertes imposées, pour ne pas dépendre de la chance des tireurs)
     const a = WT.ambush(6), T = G.teams[0]; WT.run(5); killUnit(a.us[0]); goDown(a.us[1]); WT.run(5);
-    const refus = T.refused || 0, vivants = a.us.filter(u => !WT.out(u));
+    const refus = (T.refused || 0) + (T.withdraws || 0), vivants = a.us.filter(u => !WT.out(u));
     // ordre impératif : mêmes règles que l'interface (ordre redonné dans les 12 s)
-    for (const u of vivants) { u.forceT = G.time + 25; u.refT = -99; u.shock = 0; orderMove(u, a.dest.x, a.dest.y, 'move'); }
+    for (const u of vivants) { u.forceT = G.time + 25; u.refT = -99; u.shock = 0; u.st = null; if (u.sq) u.sq.holdT = 0; orderMove(u, a.dest.x, a.dest.y, 'move'); }
     const d0 = vivants.length ? Math.min(...vivants.map(u => dist(u.x, u.y, a.dest.x, a.dest.y))) : 0; let tirs = 0;
     const stop = WT.spy((u, w, t) => { if (u.team === 1 && vivants.includes(t)) tirs++; }); let d1 = d0;
     for (let i = 0; i < 180; i++) { simStep(1 / 30); for (const u of vivants) if (!WT.out(u)) d1 = Math.min(d1, dist(u.x, u.y, a.dest.x, a.dest.y)); }   // le plus près atteint, même par un soldat tombé ensuite
-    stop(); const refusApres = (T.refused || 0) - refus;
+    stop(); const refusApres = (T.refused || 0) + (T.withdraws || 0) - refus;
     return { ok: refus >= 1 && vivants.length >= 1 && refusApres === 0 && d1 < d0 && tirs > 0,
-      detail: `${refus} refus ; sous ordre impératif : ${refusApres} nouveau refus, ${vivants.length} soldats repartent (${Math.round(d0)} → ${Math.round(d1)} px du but au plus près), ${tirs} tirs ennemis reçus, ${vivants.filter(WT.out).length} tombés` };
+      detail: `${refus} refus ou décrochage ; sous ordre impératif : ${refusApres} nouveau, ${vivants.length} soldats repartent (${Math.round(d0)} → ${Math.round(d1)} px du but au plus près), ${tirs} tirs ennemis reçus, ${vivants.filter(WT.out).length} tombés` };
   } },
   { id: 'autonomie_symetrique', titre: 'Autonomie identique pour les deux camps', seed: 102, run() {
     const r = [];
@@ -64,7 +64,7 @@ WT.scenarios = [
       const hq = teamHQ(team), dir = G.teams[team].dir, bx = hq.x + dir * 520, by = hq.y + 40, us = [];
       for (let k = 0; k < 8; k++) us.push(WT.spawn(k === 6 ? 'machinegunner' : 'rifleman', team, bx + (k % 3) * 9, by + Math.floor(k / 3) * 9));
       WT.run(12); const gap = WT.minGap(us), front = dir > 0 ? Math.max(...us.map(u => u.x)) : Math.min(...us.map(u => u.x));
-      const foe = WT.spawn('supply_truck', 1 - team, front + dir * 300, by, true); foe.hp = foe.maxHp = 9e5;   // cible inerte, hors de portée de fusil (250 px)
+      const foe = WT.spawn('supply_truck', 1 - team, front + dir * 300, by, true); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9;   // cible inerte, hors de portée de fusil (250 px)
       let tirs = 0; const stop = WT.spy(u => { if (us.includes(u)) tirs++; }); WT.run(14); stop();
       r.push({ gap, tirs, ordres: us.filter(u => u.order).length }); for (const u of us.concat([foe])) u.dead = true; WT.run(0.2);
     }
@@ -166,7 +166,7 @@ WT.scenarios = [
     const debout = () => all.filter(u => !WT.out(u) && !u.inB && !u.prone && !u.moving && !u.coverGo && !u.aid && !u.carry && !(u.def.medic && u.healT) && u.inCover < 0.3 && World.zone[cellIdx(u.x, u.y)] < 0.3 && G.time - u.fireT < 1.5);
     let max = 0, somme = 0, n = 0; const qui = {};
     for (let sec = 0; sec < 40; sec++) { WT.run(1); if (sec < 5) continue; const d = debout(); max = Math.max(max, d.length); somme += d.length; n++; for (const u of d) qui[u.type] = (qui[u.type] || 0) + 1; }
-    return { ok: max <= 1 && somme / n < 0.1, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14 (${all.filter(u => u.dead).length} tués, ${all.filter(u => !u.dead && u.down).length} blessés à terre), décrochages ${(G.teams[0].withdraws || 0) + (G.teams[1].withdraws || 0)}, fumigènes ${(G.teams[0].smokes || 0) + (G.teams[1].smokes || 0)}, distance moyenne entre les deux escouades ${Math.round(Math.abs(A.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, A.filter(u => !u.dead).length) - B.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, B.filter(u => !u.dead).length)))} px` };
+    return { ok: max === 0, detail: `debout à découvert sous le feu : ${(somme / n).toFixed(2)} en moyenne, ${max} au pire, sur 14 soldats et 35 relevés${Object.keys(qui).length ? ' (' + Object.keys(qui).map(k => k + ' ' + qui[k]).join(', ') + ')' : ''} ; hors de combat ${all.filter(WT.out).length}/14 (${all.filter(u => u.dead).length} tués, ${all.filter(u => !u.dead && u.down).length} blessés à terre), décrochages ${(G.teams[0].withdraws || 0) + (G.teams[1].withdraws || 0)}, fumigènes ${(G.teams[0].smokes || 0) + (G.teams[1].smokes || 0)}, distance moyenne entre les deux escouades ${Math.round(Math.abs(A.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, A.filter(u => !u.dead).length) - B.filter(u => !u.dead).reduce((s, u) => s + u.x, 0) / Math.max(1, B.filter(u => !u.dead).length)))} px` };
   } },
   { id: 'fumigene_coupe_le_tir', titre: 'Un fumigène coupe la vue et le tir', seed: 207, run() {
     const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
@@ -208,6 +208,25 @@ WT.scenarios = [
     WT.run(4); const esq = (G.fsm.to.dodge || 0) - b0, T = G.teams[0]; WT.run(6);
     const av = Math.round(Math.max(...us.filter(u => !u.dead).map(u => u.x - L.x), 0));
     return { ok: esq >= 1 && !(T.refused > 0) && av > 120, detail: `${esq} esquive(s) sous ordre impératif, ${T.refused || 0} refus, ${us.filter(WT.out).length}/4 hors de combat, le plus avancé a progressé de ${av} px vers le but` };
+  } },
+  { id: 'vehicule_se_replie', titre: 'Un blindé très touché se replie, sauf ordre impératif', seed: 304, run() {
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; const r = [];
+    const tr = WT.spawn('repair_truck', 0, L.x, L.y, true), f2 = WT.spawn('machinegunner', 1, L.x + 200, L.y, true); f2.manualT = 1e9; f2.hp = f2.maxHp = 9e5; tr.hp = tr.maxHp = 9e4; let camion = 0, replis = 0; const w0 = G.teams[0].vehWd || 0;
+    for (let i = 0; i < 240; i++) { simStep(1 / 30); f2.path = null; f2.want = null; f2.coverGo = false; camion = Math.max(camion, Math.round(dist(tr.x, tr.y, f2.x, f2.y) - 200)); } replis = (G.teams[0].vehWd || 0) - w0;
+    tr.dead = true; f2.dead = true; WT.run(0.3);
+    for (const force of [false, true]) {
+      const tk = WT.spawn('tank', 0, L.x, L.y, true), foe = WT.spawn('tank', 1, L.x + 290, L.y, true); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9; tk.hp = tk.maxHp * 0.4; tk.bailRoll = true; if (force) tk.forceT = G.time + 40;
+      const x0 = tk.x; let etat = ''; for (let i = 0; i < 30 * 9; i++) { simStep(1 / 30); if (stNow(tk) === 'withdraw') etat = 'withdraw'; if (tk.hp < tk.maxHp * 0.2) tk.hp = tk.maxHp * 0.2; }
+      r.push({ recul: Math.round(dist(tk.x, tk.y, foe.x, foe.y) - 290), etat, mort: tk.dead }); tk.dead = true; foe.dead = true; WT.run(0.3);
+    }
+    return { ok: r[0].etat === 'withdraw' && r[0].recul > 120 && r[1].etat === '' && r[1].recul < 60 && replis >= 1 && camion > 60,
+      detail: `char à 40 % pris à partie : recule de ${r[0].recul} px ; le même sous ordre impératif : ${r[1].etat ? 'se replie' : 'tient'} (${r[1].recul} px) ; camion atelier sous le feu : ${replis} repli, s’éloigne jusqu’à ${camion} px` };
+  } },
+  { id: 'vehicule_initiative', titre: 'Sans ordre, un blindé s’avance à portée de ce qu’il voit', seed: 305, run() {
+    const L = WT.openLine(420); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const apc = WT.spawn('apc', 0, L.x, L.y, true), foe = WT.spawn('supply_truck', 1, L.x + 345, L.y, true); foe.hp = foe.maxHp = 9e5; foe.wdT = 1e9; apc.manualT = 0;
+    let tirs = 0; const stop = WT.spy(u => { if (u === apc) tirs++; }); WT.run(14); stop(); const d = Math.round(dist(apc.x, apc.y, foe.x, foe.y)), ecart = Math.round(dist(apc.x, apc.y, L.x, L.y));
+    return { ok: tirs > 0 && d < 310 && ecart < 250, detail: `cible à 345 px (portée de la mitrailleuse 300) : le blindé avance de ${ecart} px, finit à ${d} px et tire ${tirs} fois, sans ordre` };
   } },
   { id: 'indicateurs_visuels', titre: 'Les indicateurs de l’interface sont là', seed: 108, sansRejeu: true, run() {
     const hq = teamHQ(0), us = []; for (let k = 0; k < 5; k++) us.push(WT.spawn('rifleman', 0, hq.x + 300 + k * 30, hq.y + 60));

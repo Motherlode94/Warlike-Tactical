@@ -187,13 +187,16 @@ refus d'ordre · cloué au sol · gagne un abri · exécute un ordre · initiati
 
 - L'ordre impératif bloque le refus, l'arrêt à l'abri et le décrochage, pas l'esquive : la physique et les conséquences restent.
 - Après un écart (esquive, bond à l'abri), le soldat reprend sa route.
+- Véhicules : mêmes états. Sous 45 % ou sans arme, un engin touché se replie d'environ 260 px vers l'arrière (une fois toutes les
+  35 s) ; sans ordre, un engin armé qui voit un ennemi hors de portée s'avance jusqu'à pouvoir tirer, sans s'éloigner de plus de 240 px.
+- Après un décrochage, l'escouade repart de son effectif du moment, ne redécroche pas avant 45 s et l'IA ne la relance pas avant 40 s.
 - Décrochage : une escouade prise à partie qui a perdu un tiers des siens face à un ennemi au moins aussi nombreux, ou qui est
   surclassée à 1,7 contre 1, rompt derrière un fumigène et se replie d'environ 230 px hors de vue. Elle ne décroche pas si elle
   tient un bâtiment, a un blindé avec elle ou est sous ordre impératif.
 
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue dix-huit situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue vingt situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 

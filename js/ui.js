@@ -118,7 +118,7 @@ function contextOrder(w) {
   const sel = myUnits(); if (!sel.length) return;
   if (sel.every(u => u.kind === 'struct')) { for (const u of sel) if (u.def.hq) u.rally = { x: w.x, y: w.y }; marker('move', w.x, w.y); return; }
   const mob = sel.filter(u => u.kind !== 'struct' && !u.down), t = pickUnit(w.x, w.y, false);
-  { let forced = false; for (const u of mob) if (G.time - (u.refT || -99) < 12) { u.forceT = G.time + 25; u.refT = -99; u.shock = 0; forced = true; } if (forced) say('Ordre impératif : ils y vont', 'bad'); }
+  { let forced = false; for (const u of mob) if (G.time - (u.refT || -99) < 12 || stNow(u) === 'withdraw') { u.forceT = G.time + 25; u.st = null; if (u.sq) u.sq.holdT = 0; u.refT = -99; u.shock = 0; forced = true; } if (forced) say('Ordre impératif : ils y vont', 'bad'); }
   if (t && t.abandoned && !t.dead && (t.team === G.view || mob.some(u => u.kind === 'inf'))) {   // véhicule abandonné, ami ou ennemi : on y envoie de quoi le remettre en service
     const foot0 = mob.filter(u => u.kind === 'inf'); if (!foot0.length) { say('Il faut de l’infanterie pour reprendre un véhicule abandonné', 'bad'); return; }
     const need = crewNeed(t) - (t.capTeam === G.view ? t.crewIn : 0);
@@ -371,6 +371,7 @@ function unitState(u) {
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : 'Clic droit : point de ralliement';
   if (u.abandoned) return 'Abandonné — clic droit avec ' + crewNeed(u) + ' fantassins pour le reprendre';
   if (u.def.bridger) return u.bridgeUsed ? 'Pont posé' : 'Pont replié — à poser au bord de la rivière';
+  if (u.kind === 'veh' && !u.abandoned && stNow(u) === 'withdraw') return 'Se replie — ' + (u.def.weapons.length ? 'trop endommagé' : 'pris sous le feu');
   if (u.kind === 'inf') { const st = stNow(u); if (st === 'withdraw') return 'Décroche — se replie hors de vue'; if (st === 'dodge') return 'Se jette hors de la zone d’impact'; }
   if (u.kind === 'inf' && G.time - (u.refT || -99) < 8) return 'Refuse d’avancer — trop de pertes';
   if (u.pinned) return 'Cloué au sol — reprendra l’ordre';

@@ -331,6 +331,7 @@ function blockedAt(x, y, u) {
 }
 function pathDone(u) {
   u.path = null; u.stuck = 0;
+  if (u.kind === 'inf' && G.time - u.fireT < 1.6) u.proneT = G.time + 2.5;
   if (u.aid || u.carry || u.fetch) return;
   const o = u.order, inf = u.kind === 'inf';
   if (u.coverGo) { u.coverGo = false; return; }
@@ -443,13 +444,34 @@ function pickCoverSlot(u, ax, ay, th) {
 // ============================================================
 const ST = { down: 100, riding: 95, garrison: 95, aid: 85, dodge: 80, withdraw: 65, refuse: 60, pinned: 50, cover: 40, order: 20, auto: 10, idle: 0 };
 const ST_FORCED_OFF = { refuse: 1, pinned: 1, cover: 1, auto: 1, withdraw: 1 };
-function stBase(u) { return u.down ? 'down' : u.inV ? 'riding' : u.inB ? 'garrison' : (u.aid || u.carry || u.healT || u.fetch) ? 'aid' : u.order ? 'order' : 'idle'; }
+function stBase(u) { return u.down || u.abandoned ? 'down' : u.inV ? 'riding' : u.inB ? 'garrison' : (u.aid || u.carry || u.healT || u.fetch) ? 'aid' : u.order ? 'order' : 'idle'; }
 function stNow(u) { const b = stBase(u); return u.st && G.time < u.stUntil && ST[u.st] > ST[b] ? u.st : b; }
 function stEnter(u, s, dur) {
   const cur = stNow(u), F = G.fsm;
   if (ST[s] < ST[cur] || (ST_FORCED_OFF[s] && G.time < (u.forceT || 0))) { F.blocked++; F.block[s + '<' + cur] = (F.block[s + '<' + cur] || 0) + 1; return false; }
   if (cur !== s) { F.trans++; F.to[s] = (F.to[s] || 0) + 1; }
   u.st = s; u.stUntil = G.time + dur; return true;
+}
+// Véhicules : mêmes états que l'infanterie (ordre, initiative, repli). Très endommagé ou sans arme sous le feu, l'engin se replie ;
+// sans ordre, un engin armé qui voit un ennemi hors de portée s'avance jusqu'à pouvoir tirer, sans s'éloigner.
+function vehThink(u) {
+  const d = u.def, st = stNow(u); if (st === 'down' || st === 'riding') return;
+  if (st === 'withdraw') { if (!u.order && !u.path && !u.want) u.stUntil = 0; return; }
+  const hit = G.time - (u.lastHitT || -9) < 1.5, src = u.hitFrom && !u.hitFrom.dead ? u.hitFrom : u.target;
+  if (hit && src && G.time > (u.wdT || 0) && (u.hp < u.maxHp * 0.45 || (!d.weapons.length && !d.jam)) && stEnter(u, 'withdraw', 12)) {
+    const hq = teamHQ(u.team), away = Math.atan2(u.y - src.y, u.x - src.x), home = hq ? Math.atan2(hq.y - u.y, hq.x - u.x) : away, a = away + angDiff(away, home) * 0.4;
+    const f = nearestFree(Math.floor((u.x + Math.cos(a) * 260) / CELL), Math.floor((u.y + Math.sin(a) * 260) / CELL), true);
+    if (u.sq && u.sq.adv) { for (const m of u.sq.members) if (m.order && m.order.type === 'escort' && m.order.v === u) m.order = null; }   // l'infanterie qui le suivait ne recule pas avec lui
+    orderMove(u, cellX(f), cellY(f), 'move'); u.wdT = G.time + 35; u.manualT = G.time + 12; G.teams[u.team].vehWd = (G.teams[u.team].vehWd || 0) + 1;
+    if (u.team === G.view && !G.observer) say(d.name + ' se replie : ' + (d.weapons.length ? 'trop endommagé' : 'pris sous le feu'), 'bad');
+    return;
+  }
+  if (st !== 'idle' || !d.weapons.length || d.weapons.some(n => WEAPONS[n].indirect) || G.time < u.manualT || G.time < (u.autoT || 0) || G.time < (u.wdT || 0) - 15) return;
+  u.autoT = G.time + 2; const t = u.target; if (!t || t.dead || t.kind === 'air') return;
+  const rng = rangeVs(u, t), dd = dist(u.x, u.y, t.x, t.y), h = u.home || (u.home = { x: u.x, y: u.y });
+  if (!(rng > 0 && dd > rng * 0.97 && dd < rng + 200) || !(u.ammo > 0)) return;
+  const k = (dd - rng * 0.85) / dd, px = u.x + (t.x - u.x) * k, py = u.y + (t.y - u.y) * k; if (dist(px, py, h.x, h.y) > 240 || !stEnter(u, 'auto', 3)) return;
+  const f = nearestFree(Math.floor(px / CELL), Math.floor(py / CELL), true); u.want = { x: cellX(f), y: cellY(f) }; u.path = null;
 }
 // Décrochage d'escouade : trop de pertes ou nettement surclassée au contact, elle rompt derrière un fumigène et se replie hors de vue
 function squadMorale() {
@@ -467,7 +489,7 @@ function squadMorale() {
     // centre de la menace (moyenne simple des ennemis vus)
     let tx = 0, ty = 0, k = 0; forNear(cx, cy, 340, e => { if (e.team === q.team || e.dead || e.down || e.kind === 'air' || e.kind === 'struct' || !e.def.weapons.length || !visibleTo(e, q.team) || dist(cx, cy, e.x, e.y) > 340) return; tx += e.x; ty += e.y; k++; }); if (!k) continue; tx /= k; ty /= k;
     const hq = teamHQ(q.team), away = Math.atan2(cy - ty, cx - tx), home = hq ? Math.atan2(hq.y - cy, hq.x - cx) : away, ang = away + angDiff(away, home) * 0.35, th = { x: tx, y: ty };
-    q.adv = null; q.secure = null; q.wdT = G.time + 22; q.refT = G.time; G.teams[q.team].withdraws = (G.teams[q.team].withdraws || 0) + 1; let smoked = false;
+    q.adv = null; q.secure = null; q.wdT = G.time + 45; q.refT = G.time; q.holdT = G.time + 40; q.peak = live.length; q.lostN = 0; q.wdN = (q.wdN || 0) + 1; G.teams[q.team].withdraws = (G.teams[q.team].withdraws || 0) + 1; let smoked = false;   // elle repart de son effectif du moment ; l'IA ne la relance pas avant 40 s G.teams[q.team].withdraws = (G.teams[q.team].withdraws || 0) + 1; let smoked = false;
     for (const u of live) {
       if (!stEnter(u, 'withdraw', 9)) continue;   // celui qui porte un blessé finit son geste
       if (!smoked) smoked = popSmoke(u, th);
@@ -626,6 +648,7 @@ function updateGround(u, dt) {
   if (d.ammo && u.ammo <= 0 && G.teams[u.team].ai && !u.retreat) { const dp = teamHQ(u.team, u); if (dp) { u.retreat = true; orderMove(u, dp.x + rand(-80, 80), dp.y + 110); } }
   if (u.retreat && u.ammo > d.ammo * 0.5) u.retreat = false;
 
+  if (!inf && scan && !d.convoy) vehThink(u);
   if (inf && scan && !u.inB && (!d.medic || (!u.healT && !u.carry && !u.fetch))) nerveThink(u);
   const o = u.order, tgt = u.target; let hold = false;
   if (o && !u.busy) {
@@ -1076,11 +1099,11 @@ function updateBounds() {
   }
   for (const q of G.squads) {
     const a = q.adv; if (!a) continue; a.t += 0.3;
-    const live = q.members.filter(u => !u.dead && !u.down && !u.inV && !u.retreat && u.kind !== 'air'); if (!live.length) { q.adv = null; continue; }
+    const live = q.members.filter(u => !u.dead && !u.down && !u.inV && !u.retreat && stNow(u) !== 'withdraw' && u.kind !== 'air'); if (!live.length) { q.adv = null; continue; }
     const t1 = live.filter(u => u.ft === 1), t2 = live.filter(u => u.ft === 2), sup = live.filter(u => !u.ft);
     const tag = arr => { for (const u of arr) if (u.order) { u.order.adv = a; if (a.key) u.order.key = a.key; } };
     const dismount = () => { let n = 0; for (const v of q.members) if (!v.dead && v.pax && v.pax.length) n += unloadVehicle(v).length; a.riding = false; return n; };
-    const finish = () => { q.adv = null; dismount(); if (a.fin) { secureArea(q.members.filter(u => !u.dead && !u.down && !u.retreat && u.kind !== 'air'), a.x, a.y, a.fin.r, q.team, a.key); q.secure = { x: a.x, y: a.y, r: a.fin.r }; } };
+    const finish = () => { q.adv = null; dismount(); if (a.fin) { secureArea(q.members.filter(u => !u.dead && !u.down && !u.retreat && stNow(u) !== 'withdraw' && u.kind !== 'air'), a.x, a.y, a.fin.r, q.team, a.key); q.secure = { x: a.x, y: a.y, r: a.fin.r }; } };
     // ---- escouade portée (IA) : on monte dans les blindés pour un long trajet, on descend au contact ou à l'arrivée
     if (q.autoMount && a.mode !== 'mount') {   // état relu à chaque fois : un nouvel ordre en route ne laisse personne enfermé
       const carr = q.members.filter(v => !v.dead && v.pax && v.pax.length), cl = cen(live);
