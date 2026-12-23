@@ -45,12 +45,13 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
   fissure, perd un angle de toiture, fume, puis s'effondre dans un nuage de poussière en laissant des pans de mur.
 - **Balles visibles** — chaque tir est un trait lumineux qui part du canon et file jusqu'à sa cible ; l'impact
   se produit à l'arrivée.
-- **Carte** — campagne d'arrière-saison coupée par une rivière : trois ponts de bois pour les véhicules,
-  l'infanterie passe à gué (lente et exposée). Villes distinctes avec immeubles à toit plat, maisons,
+- **Carte** — campagne d'arrière-saison coupée par une rivière : trois ponts de bois et deux gués pour les
+  véhicules (au ralenti dans l'eau), l'infanterie traverse partout, lentement et à découvert. Les bâtiments
+  ont du volume : on voit leur façade sud, fenêtres, balcons et portes, que les dégâts noircissent et éventrent. Villes distinctes avec immeubles à toit plat, maisons,
   potagers clôturés, voitures, barils qui explosent, aire de jeux, puits, poteaux et fils ; champs clôturés
   (les blés dissimulent l'infanterie immobile, les prés ont leurs bottes de foin), ruines, bosquets,
   cratères et vieilles tranchées. Les véhicules laissent des traces.
-- **Pelleteuse et passerelle** — la pelleteuse creuse cinq fois plus vite qu'un sapeur ; une passerelle de
+- **Pelleteuse et passerelle** — la pelleteuse creuse cinq fois plus vite qu'un sapeur, bras articulé animé ; une passerelle de
   planches fait franchir une tranchée aux véhicules.
 - **Terrain destructible** — les obus rasent bâtiments et murets et creusent des cratères qui servent de couvert.
 - **Génie** — sacs de sable, tranchées, mines, nids de mitrailleuse, postes antichar, sol-air, radar, QG avancé.

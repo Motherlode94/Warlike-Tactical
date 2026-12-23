@@ -320,7 +320,7 @@ function moveGround(u, dt) {
     u.ang = turnToward(u.ang, want, u.def.turn * dt); const df = Math.abs(angDiff(u.ang, want));
     if (df > 0.75) sp = 0; else sp *= 1 - df * 0.6; dx = Math.cos(u.ang); dy = Math.sin(u.ang);
   } else { u.ang = turnToward(u.ang, want, 12 * dt); dx /= L; dy /= L; }
-  if (!veh) { const wi = cellIdx(u.x, u.y); u.wade = wi >= 0 && World.trench[wi] === 2; if (u.wade) sp *= 0.5; }   // passage à gué : lent et à découvert
+  { const wi = cellIdx(u.x, u.y), fd = wi >= 0 && World.ford[wi]; u.wade = wi >= 0 && (fd || World.trench[wi] === 2); if (u.wade) sp *= veh ? 0.42 : fd ? 0.7 : 0.5; }   // traversée de la rivière : lent et à découvert
   const step = Math.min(sp * dt, L);
   let nx = u.x + dx * step, ny = u.y + dy * step;
   if (blockedAt(nx, ny, u)) { if (!blockedAt(nx, u.y, u)) ny = u.y; else if (!blockedAt(u.x, ny, u)) nx = u.x; else { nx = u.x; ny = u.y; } }

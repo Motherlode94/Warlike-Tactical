@@ -194,18 +194,18 @@ make_new(''); make_new('red')
 print('+ mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter')
 
 def make_excavator(sub):
-    """Pelleteuse : châssis chenillé du VCI, tourelle remplacée par une cabine, flèche articulée et godet."""
-    src = base(sub, 'ifv'); h0, w = src.shape[:2]; top = 74; im = np.zeros((h0 + top, w, 4), np.uint8); im[top:] = src
-    TEAM, TEAM_D = ((214, 122, 36), (170, 92, 26)) if not sub else ((52, 52, 208), (38, 38, 160))
+    """Pelleteuse : châssis chenillé du VCI, tourelle remplacée par une plateforme à cabine.
+    La flèche, le balancier et le godet sont dessinés et animés par le jeu (render.js)."""
+    im = base(sub, 'ifv'); h0, w = im.shape[:2]
+    TEAM = (214, 122, 36) if not sub else (52, 52, 208)
     def d(col, m):
-        box(col, m, int(w * 0.17), top + int(h0 * 0.20), int(w * 0.83), top + int(h0 * 0.80), TEAM)                 # plateforme tournante
-        box(col, m, int(w * 0.24), top + int(h0 * 0.66), int(w * 0.76), top + int(h0 * 0.78), STEEL_D)               # contrepoids
-        box(col, m, int(w * 0.21), top + int(h0 * 0.25), int(w * 0.50), top + int(h0 * 0.56), (52, 54, 54))          # cabine
-        cv2.rectangle(col, (int(w * 0.25), top + int(h0 * 0.28)), (int(w * 0.46), top + int(h0 * 0.42)), (230, 200, 150), -1)   # vitre
-        bar(col, m, int(w * 0.66), top + int(h0 * 0.56), int(w * 0.66), 44, 14, TEAM)                                 # flèche
-        bar(col, m, int(w * 0.66), top + int(h0 * 0.50), int(w * 0.66), top + int(h0 * 0.28), 5, (200, 205, 205), 1) # vérin
-        bar(col, m, int(w * 0.66), 44, int(w * 0.50), 26, 11, TEAM_D)                                                 # balancier
-        box(col, m, int(w * 0.33), 6, int(w * 0.67), 24, STEEL)                                                       # godet
-        for k in range(4): cv2.rectangle(col, (int(w * 0.36) + k * int(w * 0.08), 2), (int(w * 0.36) + k * int(w * 0.08) + 5, 8), INK, -1); cv2.rectangle(m, (int(w * 0.36) + k * int(w * 0.08), 2), (int(w * 0.36) + k * int(w * 0.08) + 5, 8), 255, -1)
+        box(col, m, int(w * 0.17), int(h0 * 0.06), int(w * 0.83), int(h0 * 0.80), TEAM)                    # plateforme tournante (couvre tourelle et canon)
+        box(col, m, int(w * 0.24), int(h0 * 0.66), int(w * 0.76), int(h0 * 0.78), STEEL_D)                  # contrepoids
+        box(col, m, int(w * 0.21), int(h0 * 0.20), int(w * 0.50), int(h0 * 0.54), (52, 54, 54))             # cabine
+        cv2.rectangle(col, (int(w * 0.25), int(h0 * 0.23)), (int(w * 0.46), int(h0 * 0.38)), (230, 200, 150), -1)   # vitre
+        disc(col, m, int(w * 0.66), int(h0 * 0.40), 9, STEEL_D)                                              # pivot de la flèche
+    # le canon dépasse du châssis vers l'avant : on l'efface
+    yy = np.arange(h0)[:, None] * np.ones((1, w)); xx = np.arange(w)[None, :] * np.ones((h0, 1))
+    im[..., 3][(yy < h0 * 0.10) & (np.abs(xx - w / 2) < w * 0.14)] = 0
     shape(im, d); wr(sub, 'excavator', im)
 make_excavator(''); make_excavator('red'); print('+ excavator')

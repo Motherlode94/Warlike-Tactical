@@ -9,6 +9,7 @@ const World = {
   zone: new Float32Array(NCELL),   // couvert de zone : cratère, tranchée, ruines, épave
   trench: new Uint8Array(NCELL),   // tranchée : infranchissable pour les véhicules
   resv: new Int32Array(NCELL),     // case de couvert réservée par une unité
+  ford: new Uint8Array(NCELL),     // gué : franchissable par tous, au ralenti
   conceal: new Uint8Array(NCELL),  // blés hauts : l'infanterie immobile y est plus dure à repérer
   keep: new Uint8Array(NCELL),     // cases à laisser libres (routes, bases)
   obstacles: [null], navDirty: true, ground: null, gctx: null, roads: [], hq: [], pts: [], craters: 0, fields: [], deco: [], wires: [], riverHW: new Float32Array(GH),
@@ -151,7 +152,7 @@ function findPath(sx, sy, tx, ty, veh) {
       if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (!inb(nx, ny)) continue;
       const ni = nx + ny * GW; if (b[ni] || closed[ni] === cur || (veh && tr[ni])) continue;
       if (dx && dy && (b[cx + dx + cy * GW] || b[cx + ny * GW])) continue;
-      let cost = (dx && dy) ? 1.4142 : 1; if (veh && v[ni]) cost += 7;
+      let cost = (dx && dy) ? 1.4142 : 1; if (veh && v[ni]) cost += 7; if (World.ford[ni]) cost += 2.5;
       const ng = gc + cost;
       if (open[ni] === cur && ng >= g[ni]) continue;
       g[ni] = ng; par[ni] = c; open[ni] = cur; const h = H(nx, ny); heap.push(ng + h * 1.05, ni);
@@ -177,7 +178,7 @@ function findPath(sx, sy, tx, ty, veh) {
 // ============================================================
 function genMap(seed) {
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
-  World.block.fill(0); World.trench.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
+  World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
   const M = cx => GW - 1 - cx;
   World.hq = [{ cx: 14, cy: 50 }, { cx: GW - 14, cy: 50 }];
   World.pts = [{ cx: 46, cy: 50, name: 'A' }, { cx: 80, cy: 19, name: 'B' }, { cx: 80, cy: 50, name: 'C' }, { cx: 80, cy: 81, name: 'D' }, { cx: GW - 46, cy: 50, name: 'E' }];
@@ -198,7 +199,9 @@ function genMap(seed) {
   const bridgeRows = new Set(); for (const by of [19, 50, 81]) for (let k = -1; k <= 1; k++) bridgeRows.add(by + k);
   for (let cy = 0; cy < GH; cy++) {
     const hw = 1.5 + (Math.sin(cy * 0.19 + seed * 1.3) > 0.2 ? 1 : 0); World.riverHW[cy] = hw; if (bridgeRows.has(cy)) continue;
-    for (let cx = 75; cx < 85; cx++) if (Math.abs(cx + 0.5 - 80) < hw) { const i = cx + cy * GW; World.trench[i] = 2; keep[i] = 1; }
+    const fordRow = (cy >= 33 && cy <= 36) || (cy >= 64 && cy <= 67);   // deux gués entre les ponts
+    for (let cx = 75; cx < 85; cx++) if (Math.abs(cx + 0.5 - 80) < hw) { const i = cx + cy * GW; keep[i] = 1; if (fordRow) World.ford[i] = 1; else World.trench[i] = 2; }
+    if (fordRow) for (let cx = 70; cx < 90; cx++) keep[cx + cy * GW] = 1;   // abords dégagés
   }
   const free = (cx, cy, w, h, m) => {
     for (let y = cy - m; y < cy + h + m; y++) for (let x = cx - m; x < cx + w + m; x++) {
@@ -327,6 +330,16 @@ function paintGround(seed) {
   { const gr = g.createLinearGradient(WORLD_W / 2 - 60, 0, WORLD_W / 2 + 60, 0); gr.addColorStop(0, 'rgba(30,52,60,0.45)'); gr.addColorStop(0.5, 'rgba(90,150,170,0.25)'); gr.addColorStop(1, 'rgba(30,52,60,0.45)'); g.fillStyle = gr; g.fillRect(WORLD_W / 2 - 80, 0, 160, WORLD_H); }
   g.strokeStyle = 'rgba(190,225,235,0.35)'; g.lineWidth = 1.5; for (let k = 0; k < 420; k++) { const x = WORLD_W / 2 + rr(-55, 55), y = rr(0, WORLD_H), l = rr(8, 22); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + rr(-4, 4), y + l / 2, x, y + l); g.stroke(); }
   g.restore();
+  // gués : eau peu profonde sur lit de galets, rampes de terre de chaque côté
+  for (const fy of [33, 64]) {
+    const y0 = fy * CELL, y1 = (fy + 4) * CELL, xc = WORLD_W / 2;
+    for (const sd of [-1, 1]) { const gr = g.createLinearGradient(xc + sd * 60, 0, xc + sd * 230, 0); gr.addColorStop(0, 'rgba(118,100,68,0.8)'); gr.addColorStop(1, 'rgba(118,100,68,0)'); g.fillStyle = gr; g.fillRect(Math.min(xc + sd * 60, xc + sd * 230), y0 + 8, 170, y1 - y0 - 16); }
+    g.save(); trace(); g.clip();
+    g.fillStyle = 'rgba(176,186,160,0.62)'; g.fillRect(xc - 90, y0, 180, y1 - y0);
+    for (let k = 0; k < 150; k++) { g.fillStyle = ['#8c8f86', '#a3a59b', '#74776f'][Math.floor(rr(0, 3))]; g.beginPath(); g.ellipse(xc + rr(-66, 66), rr(y0 + 3, y1 - 3), rr(2, 5.5), rr(1.6, 4), rr(0, 3), 0, TAU); g.fill(); }
+    g.strokeStyle = 'rgba(235,245,245,0.5)'; g.lineWidth = 1.5; for (let k = 0; k < 26; k++) { const x = xc + rr(-62, 62), y = rr(y0, y1); g.beginPath(); g.moveTo(x - 6, y); g.quadraticCurveTo(x, y + 3, x + 6, y); g.stroke(); }
+    g.restore();
+  }
   // routes
   for (const pass of [[40, '#6e5f43', 0.9], [32, '#927f5b', 1], [3, '#7c6b4a', 0.5]]) {
     g.lineWidth = pass[0]; g.strokeStyle = pass[1]; g.globalAlpha = pass[2];

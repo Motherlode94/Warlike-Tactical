@@ -50,9 +50,28 @@ function drawObs(ctx, o) {
   const t = o.type;
   if (t === 'building') {
     const x = o.bx * CELL, y = o.by * CELL, w = o.bw * CELL, h = o.bh * CELL, dmg = o.hp / o.maxHp;
-    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(x + 5, y + 7, w, h);
+    // Volume : on voit la façade sud, sous le toit, comme dans une vue légèrement inclinée. Les unités passent devant.
+    const FH = o.block ? 36 : 14, sd0 = k => Math.abs(Math.sin(o.seed * 57 + k * 9.3));
+    ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.moveTo(x + w, y + 4); ctx.lineTo(x + w + FH * 0.55, y + 4 + FH * 0.5); ctx.lineTo(x + w + FH * 0.55, y + h + FH); ctx.lineTo(x + 6, y + h + FH + FH * 0.3); ctx.lineTo(x + 6, y + h); ctx.closePath(); ctx.fill();   // ombre portée
+    ctx.fillStyle = o.block ? ['#c8c5ba', '#bdb9ad', '#cfc9b8'][Math.floor(o.seed * 3)] : ['#e2d8bf', '#d5c59f', '#c6cdd0', '#dccab0'][Math.floor(o.seed * 4)];
+    ctx.fillRect(x, y + h, w, FH); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x, y + h, w, FH);
+    if (o.block) {
+      ctx.fillStyle = 'rgba(120,70,40,0.16)'; ctx.fillRect(x + 1, y + h + FH - 9, w - 2, 8);   // soubassement taché
+      const cols = Math.max(2, Math.floor((w - 10) / 15)), gap = (w - 10) / cols;
+      for (let r = 0; r < 3; r++) for (let c = 0; c < cols; c++) {
+        const wx = x + 5 + c * gap + (gap - 8) / 2, wy = y + h + 4 + r * 10.5, dead = dmg < 0.75 && sd0(r * 7 + c) > dmg;
+        ctx.fillStyle = dead ? '#1d1a17' : (sd0(c + r * 3) > 0.8 ? '#e9d48a' : '#34424e'); ctx.fillRect(wx, wy, 8, 7); ctx.lineWidth = 1; ctx.strokeRect(wx, wy, 8, 7);
+        if (!dead && r < 2 && c % 2 === 0) { ctx.fillStyle = '#6f7275'; ctx.fillRect(wx - 2, wy + 6.5, 12, 2); }   // balcon
+        if (dead && sd0(c * 5 + r) > 0.5) { ctx.fillStyle = 'rgba(20,18,15,0.55)'; ctx.fillRect(wx - 1, wy - 5, 10, 5); }   // suie
+      }
+      ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x + w / 2 - 5, y + h + FH - 11, 10, 11); ctx.strokeRect(x + w / 2 - 5, y + h + FH - 11, 10, 11);
+    } else {
+      const n = Math.max(1, Math.floor(w / 30));
+      for (let c = 0; c < n; c++) { const wx = x + (c + 0.5) * w / n - 4 + (c === 0 ? -6 : 0); ctx.fillStyle = dmg < 0.6 && sd0(c) > 0.4 ? '#1d1a17' : '#3a4852'; ctx.fillRect(wx, y + h + 3, 8, 6); ctx.lineWidth = 1; ctx.strokeRect(wx, y + h + 3, 8, 6); }
+      ctx.fillStyle = '#5a4127'; ctx.fillRect(x + w * (0.3 + sd0(3) * 0.4), y + h + 4, 7, 10); ctx.strokeRect(x + w * (0.3 + sd0(3) * 0.4), y + h + 4, 7, 10);
+    }
+    if (dmg < 0.5) { const bx = x + w * (0.2 + sd0(11) * 0.5); ctx.fillStyle = '#1d1a17'; ctx.beginPath(); ctx.moveTo(bx, y + h + 1); ctx.lineTo(bx + 16, y + h + 1); ctx.lineTo(bx + 21, y + h + FH * 0.55); ctx.lineTo(bx + 9, y + h + FH * 0.8); ctx.lineTo(bx - 4, y + h + FH * 0.5); ctx.closePath(); ctx.fill(); }   // brèche
     if (o.block) {   // immeuble : toit plat en béton, acrotère, édicules et mousse
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x + 9, y + 13, w, h);
       ctx.fillStyle = '#d9d6cc'; ctx.fillRect(x, y, w, h); ctx.fillStyle = o.roof; ctx.fillRect(x + 5, y + 5, w - 10, h - 10);
       ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); ctx.lineWidth = 1; ctx.strokeRect(x + 5, y + 5, w - 10, h - 10);
       const sd = k => Math.abs(Math.sin(o.seed * 91 + k * 12.7));
@@ -166,7 +185,22 @@ function drawUnit(ctx, u) {
   else if (u.type === 'turret') { if (Math.cos(u.ang) < 0) ctx.scale(-1, 1); }
   else if (u.type === 'cover') { if (Math.cos(u.ang) > 0) ctx.scale(-1, 1); }
   ctx.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
+  if (d.digger) drawArm(ctx, u, im.width * s, im.height * s);
   ctx.restore();
+}
+// Bras de la pelleteuse, dans le repère du véhicule (l'avant est vers -y) : flèche, balancier, godet. Il balaie et plonge quand elle creuse.
+function drawArm(ctx, u, w, h) {
+  const tm = u.team === 1 ? ['#d03a34', '#a32a28'] : ['#2478d6', '#1b5aa3'], k = u.working ? G.time * 2.6 + u.id : 0;
+  const swing = u.working ? Math.sin(k) * 0.42 : 0, reach = u.working ? 0.72 + 0.28 * Math.sin(k * 1.31 + 1) : 0.8, px = w * 0.16, py = -h * 0.10;
+  const a1 = -Math.PI / 2 + swing, L1 = 24 * reach + 6, ex = px + Math.cos(a1) * L1, ey = py + Math.sin(a1) * L1;
+  const a2 = a1 - 0.55 + (1 - reach) * 1.5, L2 = 15, bx = ex + Math.cos(a2) * L2, by = ey + Math.sin(a2) * L2;
+  const seg = (x0, y0, x1, y1, wd, col) => { ctx.strokeStyle = INK; ctx.lineWidth = wd + 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.stroke(); };
+  seg(px, py, ex, ey, 4.6, tm[0]); seg(ex, ey, bx, by, 3.6, tm[1]);
+  ctx.strokeStyle = '#d6dad8'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(px + 2, py - 3); ctx.lineTo(px + Math.cos(a1) * L1 * 0.6 + 2, py + Math.sin(a1) * L1 * 0.6); ctx.stroke();   // vérin
+  ctx.save(); ctx.translate(bx, by); ctx.rotate(a2 + Math.PI / 2 + (u.working ? Math.sin(k * 1.31 + 1) * 0.5 : 0));
+  ctx.fillStyle = INK; ctx.fillRect(-6.2, -5.2, 12.4, 9.4); ctx.fillStyle = '#8b8f8d'; ctx.fillRect(-5, -4, 10, 7); ctx.fillStyle = INK; for (let q = -4; q <= 3; q += 2.6) ctx.fillRect(q, -6.4, 1.5, 2.6);   // godet et dents
+  ctx.restore(); ctx.lineCap = 'butt';
+  ctx.fillStyle = '#4e5250'; ctx.beginPath(); ctx.arc(px, py, 3, 0, TAU); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
 }
 function drawBars(ctx, u, sel) {
   const own = u.team === G.view, w = clamp(u.r * 1.8, 16, 54), x = u.x - w / 2, y = u.y - Math.min(u.r, 36) - (u.kind === 'inf' ? 13 : 10);
@@ -230,7 +264,8 @@ function draw() {
   }
   // obstacles
   const obs = World.obstacles, trees = [];
-  for (let i = 1; i < obs.length; i++) { const o = obs[i]; if (!o || o.type === 'struct' || !inView(o.x, o.y, 120)) continue; drawObs(ctx, o); if (o.type === 'tree') trees.push(o); }
+  for (let i = 1; i < obs.length; i++) { const o = obs[i]; if (o && o.type === 'building' && inView(o.x, o.y, 160)) drawObs(ctx, o); }   // bâtiments d'abord : leur façade passe sous le reste
+  for (let i = 1; i < obs.length; i++) { const o = obs[i]; if (!o || o.type === 'struct' || o.type === 'building' || !inView(o.x, o.y, 120)) continue; drawObs(ctx, o); if (o.type === 'tree') trees.push(o); }
   for (const d of World.deco) if (inView(d.x, d.y, 40)) drawDeco(ctx, d);
   // unités par couche
   const selSet = new Set(G.sel), structs = [], inf = [], veh = [], air = [], vis = [];
