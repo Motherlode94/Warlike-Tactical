@@ -146,6 +146,15 @@ Vue isométrique, animations de marche, tourelles indépendantes,
 routes de ravitaillement coupables, campagne, multijoueur,
 commandes tactiles.
 
+## Non-régression (WT.CERT.01)
+
+`tests/scenarios.js` rejoue huit situations à graines fixes : refus d'ordre et ordre impératif, autonomie des deux camps,
+embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
+directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
+
+- Dans un navigateur : ouvrir `index.html?test`.
+- En ligne de commande : `python3 tools/run_tests.py` (Playwright et Chrome ; code de sortie 1 au moindre échec).
+
 ## Vérifier les modèles
 
 `python3 tools/extract_sprites.py` régénère tous les modèles à partir de `assets/atlas_original.png`.

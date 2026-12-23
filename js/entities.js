@@ -845,7 +845,7 @@ function updateVision() {
       if (e.def.hidden) { if (!(det || (eng && d < 100) || d < 26)) return; }
       else if (e.kind === 'inf' && !air && !det) { const ci = cellIdx(e.x, e.y); if (ci >= 0 && World.conceal[ci] && !e.moving && G.time - (e.shotT || -9) > 2) r *= 0.6;   // tapi dans les blés
         if (e.def.stealth && !e.moving) r *= 0.55; else if (e.prone || (e.inCover > 0.5 && !e.moving && G.time - (e.shotT || -9) > 2)) r *= 0.8; }
-      if (d <= r + Math.min(e.r, 40)) { e.seenAt[team] = G.time; e.everSeen[team] = true; }
+      if (d <= r + Math.min(e.r, 40)) { if (e.seenAt[team] < G.time) e.seenAt[team] = G.time; e.everSeen[team] = true; }   // sans écourter une révélation en cours (départ de roquette)
     });
   }
 }

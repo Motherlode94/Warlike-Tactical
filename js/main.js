@@ -23,7 +23,7 @@ function frame(now) {
   if (k.ArrowLeft || k.KeyA) mx--; if (k.ArrowRight || k.KeyD) mx++; if (k.ArrowUp || k.KeyW) my--; if (k.ArrowDown || k.KeyS) my++;
   if (m.in && document.hasFocus() && !UI.drag && !UI.pan && !params.has('noedge')) { if (m.x < 5) mx--; else if (m.x > R.w - 5) mx++; if (m.y < 5) my--; else if (m.y > R.h - 5) my++; }
   c.x += mx * sp; c.y += my * sp;
-  if (!G.paused) { Main.acc += dt * Main.speed; let n = 0; while (Main.acc >= STEP && n < 8) { simStep(STEP); Main.acc -= STEP; n++; } if (n === 8) Main.acc = 0; }
+  if (!G.paused && !Main.testing) { Main.acc += dt * Main.speed; let n = 0; while (Main.acc >= STEP && n < 8) { simStep(STEP); Main.acc -= STEP; n++; } if (n === 8) Main.acc = 0; }
   draw(); drawMini(dt); updateHud(dt);
   if (G.over && !Main.ended) { Main.ended = true; setTimeout(showEnd, 1800); }
 }
@@ -35,6 +35,7 @@ window.addEventListener('load', () => {
   $('b-start').onclick = () => { Sfx.init(); startGame(); }; $('b-again').onclick = () => startGame();
   Assets.load(p => { $('loadbar').style.width = (p * 100) + '%'; }, () => {
     $('loading').classList.add('hidden'); const b = $('b-start'); b.disabled = false; b.textContent = 'Déployer';
+    if (params.has('test')) { const sc = document.createElement('script'); sc.src = 'tests/scenarios.js'; sc.onload = () => { if (!params.has('headless')) WT.show(); window.__wtReady = true; }; document.head.appendChild(sc); }   // suite de non-régression
     if (params.has('demo') || params.has('auto')) startGame();
   });
 });

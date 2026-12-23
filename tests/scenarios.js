@@ -1,0 +1,142 @@
+'use strict';
+// WT.CERT.01 — Scénarios de non-régression, reproductibles.
+// Chaque scénario repart d'une carte neuve (graine fixe) avec un générateur aléatoire à graine fixe,
+// puis est rejoué une seconde fois : les deux passages doivent donner exactement le même état.
+// Lancement : ouvrir index.html?test dans un navigateur, ou python3 tools/run_tests.py.
+
+const WT = { MAP_SEED: 7, results: [], done: false };
+
+WT.fresh = function (seed) {
+  Math.random = mulberry32(seed);
+  initGame({ seed: WT.MAP_SEED, demo: true, reveal: true });
+  G.paused = true; for (const T of G.teams) T.ai = false;
+  for (const u of G.units) if (u.kind !== 'struct') u.dead = true;
+  G.squads = []; G.projs.length = 0;
+  WT.run(0.2);
+};
+WT.run = function (sec) { for (let i = 0, n = Math.round(sec * 30); i < n; i++) simStep(1 / 30); };
+WT.spawn = function (type, team, x, y, exact) {
+  if (exact) return spawnUnit(type, team, x, y, {});
+  const f = nearestFree(Math.floor(x / CELL), Math.floor(y / CELL), UNITS[type].kind === 'veh');
+  return spawnUnit(type, team, cellX(f), cellY(f), {});
+};
+WT.out = u => u.dead || u.down;
+WT.minGap = function (us) { let m = 1e9; for (const a of us) for (const b of us) if (a !== b && !WT.out(a) && !WT.out(b)) m = Math.min(m, dist(a.x, a.y, b.x, b.y)); return Math.round(m); };
+WT.hash = function () { let h = 0; for (const u of G.units) if (!u.dead) h += u.x * 3 + u.y * 7 + u.hp * 11 + u.team; return Math.round(h * 100) + ':' + G.units.filter(u => !u.dead).length + ':' + G.time.toFixed(2); };
+WT.spy = function (fn) { const real = fireWeapon; fireWeapon = function (u, i, w, t) { fn(u, w, t); return real.apply(this, arguments); }; return () => { fireWeapon = real; }; };
+WT.pathLen = function (p) { let L = 0; if (p) for (let i = 1; i < p.length; i++) L += dist(p[i - 1].x, p[i - 1].y, p[i].x, p[i].y); return Math.round(L); };
+
+// Embuscade commune aux scénarios 1 et 3 : six fusiliers envoyés à découvert sur huit tireurs en place
+WT.ambush = function (nFoes) {
+  const hq = teamHQ(0), bx = hq.x + 520, by = hq.y + 40, us = [];
+  for (let k = 0; k < 6; k++) us.push(WT.spawn('rifleman', 0, bx - 120, by - 330 + k * 16));
+  const foes = []; for (let k = 0; k < (nFoes || 8); k++) { const m = WT.spawn(k < (nFoes || 8) / 2 ? 'machinegunner' : 'rifleman', 1, bx + 300, by - 360 + k * 18); m.hp = m.maxHp = 9e5; foes.push(m); }
+  makeSquad(0, us); const dest = { x: bx + 330, y: by - 300 };
+  for (const u of us) orderMove(u, dest.x, dest.y, 'move');
+  return { us, foes, dest };
+};
+
+WT.scenarios = [
+  { id: 'refus_et_ordre_imperatif', titre: 'Refus d’ordre, puis ordre impératif', seed: 101, run() {
+    const a = WT.ambush(6), T = G.teams[0]; WT.run(12);
+    const refus = T.refused || 0, vivants = a.us.filter(u => !WT.out(u));
+    // ordre impératif : mêmes règles que l'interface (ordre redonné dans les 12 s)
+    for (const u of vivants) { u.forceT = G.time + 25; u.refT = -99; u.shock = 0; orderMove(u, a.dest.x, a.dest.y, 'move'); }
+    const d0 = vivants.length ? Math.min(...vivants.map(u => dist(u.x, u.y, a.dest.x, a.dest.y))) : 0; let tirs = 0;
+    const stop = WT.spy((u, w, t) => { if (u.team === 1 && vivants.includes(t)) tirs++; }); WT.run(6); stop();
+    const refusApres = (T.refused || 0) - refus, encore = vivants.filter(u => !u.dead);
+    const d1 = encore.length ? Math.min(...encore.map(u => dist(u.x, u.y, a.dest.x, a.dest.y))) : d0;
+    return { ok: refus >= 1 && vivants.length >= 1 && refusApres === 0 && d1 < d0 && tirs > 0,
+      detail: `${refus} refus ; sous ordre impératif : ${refusApres} nouveau refus, ${vivants.length} soldats repartent (${Math.round(d0)} → ${Math.round(d1)} px du but), ${tirs} tirs ennemis reçus` };
+  } },
+  { id: 'autonomie_symetrique', titre: 'Autonomie identique pour les deux camps', seed: 102, run() {
+    const r = [];
+    for (const team of [0, 1]) {
+      const hq = teamHQ(team), dir = G.teams[team].dir, bx = hq.x + dir * 520, by = hq.y + 40, us = [];
+      for (let k = 0; k < 8; k++) us.push(WT.spawn(k === 6 ? 'machinegunner' : 'rifleman', team, bx + (k % 3) * 9, by + Math.floor(k / 3) * 9));
+      WT.run(12); const gap = WT.minGap(us), front = dir > 0 ? Math.max(...us.map(u => u.x)) : Math.min(...us.map(u => u.x));
+      const foe = WT.spawn('supply_truck', 1 - team, front + dir * 300, by, true); foe.hp = foe.maxHp = 9e5;   // cible inerte, hors de portée de fusil (250 px)
+      let tirs = 0; const stop = WT.spy(u => { if (us.includes(u)) tirs++; }); WT.run(14); stop();
+      r.push({ gap, tirs, ordres: us.filter(u => u.order).length }); for (const u of us.concat([foe])) u.dead = true; WT.run(0.2);
+    }
+    return { ok: r.every(x => x.gap >= 20 && x.tirs > 0), detail: r.map((x, i) => `camp ${i} : écart mini ${x.gap} px, ${x.tirs} tirs sans ordre`).join(' ; ') };
+  } },
+  { id: 'embuscade_meurtriere', titre: 'Une embuscade garde ses conséquences', seed: 103, run() {
+    const a = WT.ambush(); WT.run(18); const pertes = a.us.filter(WT.out).length, arrives = a.us.filter(u => !WT.out(u) && dist(u.x, u.y, a.dest.x, a.dest.y) < 60).length;
+    return { ok: pertes >= 2 && arrives === 0, detail: `${pertes} hors de combat sur 6, ${arrives} arrivé au but` };
+  } },
+  { id: 'riposte_blinde_en_mouvement', titre: 'Un char qui roule riposte au canon', seed: 104, run() {
+    const hq = teamHQ(0), bx = hq.x + 520, by = hq.y + 240, tk = WT.spawn('tank', 0, bx - 200, by), at = WT.spawn('antiarmor', 1, bx + 260, by + 15);
+    const rf = [0, 1].map(k => WT.spawn('rifleman', 1, bx + 200, by - 50 + k * 110)); orderMove(tk, bx + 700, by, 'move');
+    let canon = 0; const stop = WT.spy((u, w) => { if (u === tk && w.proj && u.moving) canon++; }); WT.run(14); stop();
+    return { ok: canon >= 1 && WT.out(at) && !tk.dead, detail: `${canon} coups de canon tirés en roulant ; antichar ${WT.out(at) ? 'hors de combat' : 'intact'} ; char ${tk.dead ? 'détruit' : Math.round(tk.hp) + '/' + tk.maxHp}` };
+  } },
+  { id: 'revelation_tireur_antichar', titre: 'Un départ de roquette dévoile le tireur', seed: 105, run() {
+    // un camion (vue 280 px) ne voit pas l'antichar posté à 310 px ; après le tir, si
+    const hq = teamHQ(0), bx = hq.x + 520, by = hq.y + 240, cam = WT.spawn('supply_truck', 0, bx - 45, by); cam.hp = cam.maxHp = 9e5;
+    const at = WT.spawn('antiarmor', 1, bx + 260, by + 15); at.manualT = 1e9; let tShot = -1, vuAvant = false;
+    const stop = WT.spy((u, w) => { if (u === at && w.proj && tShot < 0) { tShot = G.time; vuAvant = visibleTo(at, 0); } });
+    for (let i = 0; i < 360 && tShot < 0; i++) simStep(1 / 30); WT.run(0.5); stop();
+    const vuApres = visibleTo(at, 0);
+    return { ok: tShot >= 0 && !vuAvant && vuApres, detail: tShot < 0 ? 'aucun tir en 12 s' : `tir à ${tShot.toFixed(1)} s, à ${Math.round(dist(at.x, at.y, cam.x, cam.y))} px ; vu avant le tir : ${vuAvant ? 'oui' : 'non'} ; vu une demi-seconde après : ${vuApres ? 'oui' : 'non'}` };
+  } },
+  { id: 'franchissement_pont', titre: 'Pose du pont et franchissement', seed: 106, run() {
+    const y = 58 * CELL + 12, bl = WT.spawn('bridgelayer', 0, 70 * CELL, y), tk = WT.spawn('tank', 0, 66 * CELL, y + 10), dest = { x: 92 * CELL, y };
+    const ordre = orderBridge(bl); WT.run(16); const second = orderBridge(bl);
+    orderMove(bl, bl.x - 60, bl.y + 110, 'move'); orderMove(tk, dest.x, dest.y, 'move'); let yPass = -1;
+    for (let i = 0; i < 900; i++) { simStep(1 / 30); if (yPass < 0 && tk.x >= 80 * CELL) yPass = tk.y; }
+    const surPont = yPass >= 0 && Math.abs(yPass - y) < 2.2 * CELL;
+    return { ok: bl.bridgeUsed === true && second === 'used' && surPont && tk.x > 84 * CELL,
+      detail: `ordre « ${ordre} », pont ${bl.bridgeUsed ? 'posé' : 'non posé'}, second essai « ${second} » ; le char passe la rivière à la rangée ${yPass < 0 ? '—' : Math.floor(yPass / CELL)} (pont en 58, ponts fixes en 49–51 et gués en 64–67), arrive en case ${Math.round(tk.x / CELL)}` };
+  } },
+  { id: 'couvert_directionnel', titre: 'Un couvert ne protège que du bon côté', seed: 107, run() {
+    // premier muret ou rang de sacs de sable avec une case libre à l'ouest et à l'est
+    let found = null;
+    for (const ob of World.obstacles) { if (!ob || !ob.low || (ob.type !== 'sandbag' && ob.type !== 'wall')) continue;
+      for (const i of ob.cells) { const cx = i % GW, cy = Math.floor(i / GW); if (cx < 3 || cx > GW - 4) continue;
+        const w = i - 1, e = i + 1; if (World.block[w] || World.block[e] || World.zone[w] > 0 || World.trench[w]) continue; found = { ob, w, y: cellY(i), cy }; break; }
+      if (found) break; }
+    if (!found) return { ok: false, detail: 'aucun muret utilisable sur la carte' };
+    const px = cellX(found.w), py = found.y, face = cellCover(found.w, px + 300, py), dos = cellCover(found.w, px - 300, py);
+    const r1 = ray(px + 110, py, px, py), rf = r1.cover, b1 = r1.blocked, r2 = ray(px - 110, py, px, py), rd = r2.cover;
+    return { ok: face >= 0.3 && dos < 0.1 && rf > 0 && rd === 0, detail: `${found.ob.type} : couvert ${face.toFixed(2)} face à la menace, ${dos.toFixed(2)} menace dans le dos ; ligne de tir ${rf.toFixed(2)}${b1 ? ' (bloquée)' : ''} / ${rd.toFixed(2)}` };
+  } },
+  { id: 'indicateurs_visuels', titre: 'Les indicateurs de l’interface sont là', seed: 108, sansRejeu: true, run() {
+    const hq = teamHQ(0), us = []; for (let k = 0; k < 5; k++) us.push(WT.spawn('rifleman', 0, hq.x + 300 + k * 30, hq.y + 60));
+    const q = makeSquad(0, us); WT.run(1); const $q = s => document.querySelectorAll(s).length;
+    G.sel = us.slice(); UI.sig = ''; updateHud(0.1); updateHud(0.1);
+    const pill = (document.getElementById('sq-pill') || {}).textContent || '', minis = $q('#minis .mu'), groupes = $q('#cmds .cgrp');
+    G.sel = [hq]; UI.sig = ''; updateHud(0.1);
+    const onglets = $q('#cmds .tab'), cartes = $q('#cmds .card'), frappe = document.getElementById('b-strike').textContent;
+    G.sel = []; UI.sig = ''; updateHud(0.1);
+    return { ok: pill.length > 0 && minis === 5 && groupes >= 2 && onglets === 4 && cartes >= 8 && /radar requis/.test(frappe),
+      detail: `pastille « ${pill} », ${minis} vignettes pour 5 soldats, ${groupes} groupes d’ordres, ${onglets} onglets, ${cartes} cartes, bouton « ${frappe} »` };
+  } },
+];
+
+WT.runAll = async function (onStep) {
+  const realRandom = Math.random; WT.results = []; WT.done = false; Main.testing = true;
+  for (const s of WT.scenarios) {
+    const r = { id: s.id, titre: s.titre, seed: s.seed, ok: false, detail: '', repro: null };
+    try {
+      WT.fresh(s.seed); const a = s.run(), h1 = WT.hash();
+      r.ok = !!a.ok; r.detail = a.detail;
+      if (!s.sansRejeu) { WT.fresh(s.seed); const b = s.run(), h2 = WT.hash(); r.repro = h1 === h2 && b.detail === a.detail; if (!r.repro) { r.ok = false; r.detail += ` — NON REPRODUCTIBLE (${h1} / ${h2})`; } }
+    } catch (e) { r.ok = false; r.detail = 'ERREUR : ' + String(e && e.stack || e).slice(0, 300); }
+    WT.results.push(r); if (onStep) onStep(r); await new Promise(f => setTimeout(f, 0));
+  }
+  Math.random = realRandom; WT.done = true; return WT.results;
+};
+
+// Affichage dans la page quand on ouvre index.html?test
+WT.show = function () {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:99;background:#12160f;color:#dfe5d2;font:14px/1.5 system-ui,sans-serif;padding:28px 34px;overflow:auto';
+  box.innerHTML = '<h1 style="font-size:22px;margin:0 0 4px">WarLike Tactical — non-régression (WT.CERT.01)</h1><p style="margin:0 0 18px;color:#8f9a80">Carte ' + WT.MAP_SEED + ', graines fixes, chaque scénario joué deux fois.</p><div id="wt-list"></div><p id="wt-sum" style="font-weight:600;margin-top:16px">En cours…</p>';
+  document.body.appendChild(box);
+  WT.runAll(r => {
+    const d = document.createElement('div'); d.style.cssText = 'margin:0 0 10px;padding-left:12px;border-left:3px solid ' + (r.ok ? '#5fe05a' : '#f04a3a');
+    d.innerHTML = '<b>' + (r.ok ? 'OK' : 'ÉCHEC') + '</b> · ' + r.titre + (r.repro ? ' <span style="color:#8f9a80">· reproductible</span>' : '') + '<br><span style="color:#b7c0a8"></span>';
+    d.querySelector('span:last-child').textContent = r.detail; document.getElementById('wt-list').appendChild(d);
+  }).then(rs => { const n = rs.filter(r => r.ok).length; document.getElementById('wt-sum').textContent = n + ' scénarios réussis sur ' + rs.length; });
+};
