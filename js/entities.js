@@ -565,11 +565,11 @@ function updateAir(u, dt) {
   else if (v > 14) u.ang = turnToward(u.ang, Math.atan2(u.vy, u.vx), 5 * dt);
   if (d.weapons.length) combat(u, dt);
 }
-function callStrike(team, x, y) {
-  const T = G.teams[team]; if (T.strikeT > 0 || T.supply < ECO.strikeCost) return false;
-  T.supply -= ECO.strikeCost; T.strikeT = ECO.strikeCd;
+function callStrike(team, x, y, kind) {
+  const S = STRIKES[kind] || STRIKES.bomb, T = G.teams[team]; if (T.strikeT > 0 || T.supply < S.cost) return false;
+  T.supply -= S.cost; T.strikeT = ECO.strikeCd;
   const sx = T.dir > 0 ? -260 : WORLD_W + 260, sy = clamp(y + rand(-260, 260), 100, WORLD_H - 100), a = Math.atan2(y - sy, x - sx);
-  const f = spawnUnit('fighter', team, sx, sy, { ang: a, strikeAt: { x, y }, bombs: 6, bombT: 0 });
+  const f = spawnUnit(S.plane, team, sx, sy, { ang: a, strikeAt: { x, y }, bombs: S.n, bombT: 0, sk: S });
   f.seenAt = [1e9, 1e9];
   if (team === G.view) say('Frappe aérienne en route', 'good'); else if (visibleAt(x, y)) say('Avion ennemi en approche !', 'bad');
   return true;
@@ -578,12 +578,12 @@ function visibleAt() { return true; }
 function strikeUpdate(u, dt) {
   const sp = u.def.speed; u.x += Math.cos(u.ang) * sp * dt; u.y += Math.sin(u.ang) * sp * dt; u.seenAt[0] = u.seenAt[1] = G.time;
   const s = u.strikeAt, ahead = (s.x - u.x) * Math.cos(u.ang) + (s.y - u.y) * Math.sin(u.ang);
-  if (u.bombs > 0 && ahead < 190) {
+  if (u.bombs > 0 && ahead < 190 + ((u.sk ? u.sk.n * u.sk.gap : 276) - 276) / 2) {
     u.bombT -= dt;
     if (u.bombT <= 0) {
-      u.bombT = 0.085; const k = 6 - u.bombs; u.bombs--;
-      const tx = s.x + Math.cos(u.ang) * (k - 2.5) * 46 + rand(-16, 16), ty = s.y + Math.sin(u.ang) * (k - 2.5) * 46 + rand(-16, 16);
-      G.projs.push({ kind: 'bomb', x: u.x, y: u.y, sx: u.x, sy: u.y, tx, ty, team: u.team, owner: null, dmg: 340, ap: 4, splash: 82, t: 0, T: 0.55 });
+      const S = u.sk || STRIKES.bomb; u.bombT = S.int; const k = S.n - u.bombs; u.bombs--;
+      const tx = s.x + Math.cos(u.ang) * (k - (S.n - 1) / 2) * S.gap + rand(-S.jit, S.jit), ty = s.y + Math.sin(u.ang) * (k - (S.n - 1) / 2) * S.gap + rand(-S.jit, S.jit);
+      G.projs.push({ kind: 'bomb', x: u.x, y: u.y, sx: u.x, sy: u.y, tx, ty, team: u.team, owner: null, dmg: S.dmg, ap: S.ap, splash: S.splash, t: 0, T: 0.55 });
     }
   }
   if (u.x < -400 || u.x > WORLD_W + 400 || u.y < -400 || u.y > WORLD_H + 400) { u.dead = true; }
@@ -615,8 +615,27 @@ function completeSite(s) {
     if (d.tent) for (let k = 0; k < 2; k++) { const f = nearestFree(Math.floor(u.x / CELL) + (k ? 2 : -2), Math.floor(u.y / CELL) + 2, false); if (f >= 0) spawnUnit('medic', s.team, cellX(f), cellY(f), { tent: u }); } }
   Sfx.at('click', s.x, s.y);
 }
+function denied(team, type) { const F = FACTIONS[team]; if (!F) return false; if (F.deny.includes(type)) return true; const d = UNITS[type]; return !!(d.squadOf && d.squadOf.some(k => F.deny.includes(k))); }
+// Camion atelier et brouilleur : effets de zone, deux fois par seconde
+function supportAuras(dt) {
+  for (const s of G.units) {
+    if (s.dead || s.inV) continue; const d = s.def;
+    if (d.repair && !s.moving) {
+      for (const e of G.units) { if (e.dead || e.team !== s.team || e === s || (e.kind !== 'veh' && e.kind !== 'struct') || e.type === 'site' || e.hp >= e.maxHp || e.moving) continue;
+        if (dist(s.x, s.y, e.x, e.y) < d.aura + Math.min(e.r, 40) && G.time - (e.lastHitT || -9) > 3) { e.hp = Math.min(e.maxHp, e.hp + d.repair * dt * (e.kind === 'struct' ? 2 : 1)); if (Math.random() < 0.35 && fxOn(e.x, e.y)) sparks(e.x + rand(-10, 10), e.y + rand(-10, 10), 3, 40, 130); } }
+    }
+    if (d.jam) {
+      for (const e of G.units) { if (e.dead || e.team === s.team || e.kind !== 'air' || e.def.strike || !(e.def.battery || e.def.kamikaze || e.def.drone || e.type === 'ucav' || e.type === 'fixed_drone')) continue;
+        if (dist(s.x, s.y, e.x, e.y) > d.jam * (e.def.kamikaze ? 1 : 1.45)) continue;   // les drones armés sont brouillés de plus loin que leur portée de tir
+        e.jamT = G.time + 1.2; e.jam = (e.jam || 0) + dt;
+        if (e.cd) for (let i = 0; i < e.cd.length; i++) e.cd[i] = Math.max(e.cd[i], 1.5);
+        if ((e.def.kamikaze || e.def.battery) && e.jam > 0.9) { if (e.team === G.view) say(e.def.name + ' brouillé : liaison perdue', 'bad'); killUnit(e); } }
+    }
+  }
+}
 function queueUnit(b, type) {
   const d = UNITS[type], T = G.teams[b.team];
+  if (denied(b.team, type)) return false;
   if (!b.queue || b.queue.length >= 8 || T.supply < d.cost) return false;
   let qp = 0; for (const u of G.units) if (!u.dead && u.team === b.team && u.queue) for (const q of u.queue) qp += UNITS[q.type].pop;
   if (T.pop + qp + d.pop > T.popCap) return false;

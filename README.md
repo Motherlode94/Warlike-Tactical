@@ -52,6 +52,13 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
   Les premiers montés tirent par les meurtrières ou les portières (4 dans le blindé léger, 2 dans le VCI, le buggy
   et l'hélicoptère), armes légères seulement et avec moins de précision. L'IA fait monter son infanterie pour les
   longs trajets et la fait descendre au contact, sous le feu ou à l'approche de l'objectif.
+- **Deux doctrines** : la Coalition (bleu) a les missiles guidés (équipe missile antichar, buggy antichar), le drone armé,
+  l'hélicoptère d'assaut et le transport blindé à roues ; la Fédération (rouge) a le lance-roquettes multiple, le
+  thermobarique, le drone d'attaque longue portée et le brouilleur. Chacune n'a pas ce que l'autre possède.
+- **Unités spécialisées** : tireur d'élite, commando, camion atelier (répare à l'arrêt autour de lui), brouilleur (fait
+  tomber les drones-suicides, empêche les drones armés de tirer), hélicoptère d'assaut (12 places).
+- **Deux frappes aériennes** : bombardement (F, 260) contre ouvrages et infanterie, appui rapproché (Maj+F, 180) contre
+  une colonne de blindés. Délai commun.
 - **Progression derrière les blindés** : les places sont comptées (buggy 2, VCI 4, blindé léger 6, hélicoptère 8) ;
   seul le camion de transport emporte 18 fantassins, soit deux escouades. Les soldats qui n'ont pas de place — ou
   toute l'infanterie d'une escouade qui marche avec un char, un VCI ou un blindé léger — avancent à pied dans le

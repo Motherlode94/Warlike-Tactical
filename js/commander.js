@@ -67,6 +67,7 @@ function simStep(dt) {
     if (u.kind === 'struct') updateStruct(u, dt); else if (u.kind === 'air') updateAir(u, dt); else updateGround(u, dt);
   }
   G.boundT = (G.boundT || 0) - dt; if (G.boundT <= 0) { G.boundT = 0.3; updateBounds(); }
+  G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); }
   separate(); updateProjs(dt); updateFx(dt); updatePoints(dt); economy(dt);
   for (const T of G.teams) if (T.ai) aiThink(T, dt);
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 18);
@@ -83,15 +84,16 @@ function aiPick(T, cnt) {
   const inf = c('rifleman') + c('machinegunner') + c('antiarmor') + c('scout');
   if (c('supply_truck') < 1 && m > 0.6) return 'supply_truck';
   if (inf < 6) return ['rifleman', 'rifleman', 'machinegunner', 'antiarmor'][Math.floor(Math.random() * 4)];   // armée décimée : on reconstitue l'infanterie d'abord
-  const W = [], add = (k, w, max) => { if (w > 0 && (max === undefined || c(k) < max)) W.push([k, w]); };
+  const W = [], add = (k, w, max) => { if (w > 0 && !denied(team, k) && (max === undefined || c(k) < max)) W.push([k, w]); };
+  const enemyDrones = G.units.some(u => u.team !== team && u.kind === 'air' && !u.dead && u.everSeen[team] && (u.def.kamikaze || u.def.battery || u.type === 'ucav'));
   if (c('medic') < 1 + Math.floor(inf / 8)) add('medic', 3);
   if (c('engineer') < 1) add('engineer', 3); else add('engineer', 0.4, 2);
   add('rifleman', 4); add('squad_rifle', m > 2 ? 1.6 : 0); add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
   if (m > 1.5) { add('buggy', 1, 2); add('apc', 1.6, 3); add('drone', 1.2, 3); add('fixed_drone', 0.8, 1); }
-  if (m > 2) { add('mortar', 1, 2); add('manpads', enemyAir ? 2 : 0, 2); }
+  if (m > 2) { add('sniper', 0.7, 2); add('commando', 0.9, 3); add('mrap', 1.2, 2); add('mortar', 1, 2); add('manpads', enemyAir ? 2 : 0, 2); }
   if (m > 3) { add('ambulance', 0.9, 1); add('droneop', 0.8, 2); add('loiter', 0.8, 2); }
-  if (m > 5) { add('atgm_buggy', 1, 2); add('sam_apc', enemyAir ? 1.5 : 0, 2); }
-  if (m > 8) { add('mlrs', 0.8, 1); add('ucav', 0.6, 1); }
+  if (m > 5) { add('atgm_team', 1, 2); add('repair_truck', 0.7, 1); add('ew_truck', enemyDrones ? 2 : 0.3, 1); add('shahed', 0.9, 2); add('atgm_buggy', 1, 2); add('sam_apc', enemyAir ? 1.5 : 0, 2); }
+  if (m > 8) { add('mlrs', 0.8, 1); add('tos', 0.8, 1); add('ucav', 0.6, 1); add('assault_helicopter', 0.5, 1); }
   if (m > 4) { add('ifv', 2.2); add('tank', 1.6); add('artillery', 1, 2); add('command_truck', 1.2, 1); add('anti_air', enemyAir ? 3 : 0.4, enemyAir ? 3 : 1); add('supply_truck', 0.5, 2); }
   if (m > 8) { add('tank', 2); add('helicopter', 1.3, 2); add('transport_helicopter', 0.4, 1); }
   let tot = 0; for (const w of W) tot += w[1]; let r = Math.random() * tot;
@@ -198,6 +200,6 @@ function aiThink(T, dt) {
       let v = 0; forNear(e.x, e.y, 110, n => { if (n.team !== team && !n.dead && n.kind !== 'air' && dist(e.x, e.y, n.x, n.y) < 110) v += n.kind === 'struct' ? 2.5 : n.kind === 'veh' ? 2 : 1; });
       if (v > bv) { bv = v; best = e; }
     }
-    if (best) callStrike(team, best.x, best.y);
+    if (best) callStrike(team, best.x, best.y, Math.random() < 0.4 ? 'cas' : 'bomb');
   }
 }

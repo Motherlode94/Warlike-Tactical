@@ -12,6 +12,7 @@ function startGame() {
   Main.speed = +params.get('speed') || 1;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.remove('hidden');
   Main.ended = false; UI.sig = ''; R.miniT = 0; setMode(null);
+  if (!demo) { const F = FACTIONS[G.view], E = FACTIONS[1 - G.view]; say('Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
   if (!Main.running) { Main.running = true; Main.last = performance.now(); requestAnimationFrame(frame); }
 }
 function frame(now) {
