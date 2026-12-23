@@ -48,7 +48,7 @@ const UNITS = {
                    desc: 'Lance-roquettes contre véhicules et bâtiments.' },
   scout:         { name: 'Éclaireur', kind: 'inf', sprite: 'scout', scale: 0.3, face: 0.78, r: 8, hp: 85, speed: 76, vision: 520, cost: 60, pop: 1, time: 6, weapons: ['sniper'], ammo: 50, stealth: true,
                    desc: 'Tireur de précision, grande portée de vue. Repère pour l’artillerie.' },
-  atgm_team:     { name: 'Équipe missile antichar', kind: 'inf', sprite: 'atgm_team', scale: 0.3, face: 0.7, r: 9, hp: 100, speed: 44, vision: 520, cost: 170, pop: 2, time: 12, weapons: ['atgm_m', 'carbine'], ammo: 60,
+  atgm_team:     { short: 'Missile antichar', name: 'Équipe missile antichar', kind: 'inf', sprite: 'atgm_team', scale: 0.3, face: 0.7, r: 9, hp: 100, speed: 44, vision: 520, cost: 170, pop: 2, time: 12, weapons: ['atgm_m', 'carbine'], ammo: 60,
                    desc: 'Poste de tir sur trépied : missile guidé à très longue portée, cinq coups. Doit être à l’arrêt pour tirer ; lent à déplacer.' },
   sniper:        { name: 'Tireur d’élite', kind: 'inf', sprite: 'sniper', scale: 0.3, face: 0.78, r: 8, hp: 80, speed: 58, vision: 560, cost: 120, pop: 1, time: 10, weapons: ['sniper_h'], ammo: 40, stealth: true,
                    desc: 'Fusil lourd, très longue portée, presque invisible immobile. Tire à l’arrêt seulement. Cloue l’infanterie au sol.' },
@@ -56,7 +56,7 @@ const UNITS = {
                    desc: 'Forces spéciales : rapide, discret à l’arrêt, redoutable de près et en ville. Grenades et une charge antichar.' },
   deminer:       { name: 'Démineur', kind: 'inf', sprite: 'deminer', scale: 0.3, face: 0.66, r: 8, hp: 100, speed: 56, vision: 300, cost: 70, pop: 1, time: 7, weapons: ['pistol'], ammo: 0, detector: true, clear: 80,
                    desc: 'Repère les mines dans son champ de vision et neutralise en deux secondes celles qui sont à sa portée. À envoyer devant les blindés.' },
-  jammer:        { name: 'Brouilleur portable', kind: 'inf', sprite: 'jammer', scale: 0.3, face: 0.66, r: 8, hp: 100, speed: 58, vision: 380, cost: 110, pop: 1, time: 9, weapons: ['pistol'], ammo: 0, jam: 210,
+  jammer:        { short: 'Brouilleur portable', name: 'Brouilleur portable', kind: 'inf', sprite: 'jammer', scale: 0.3, face: 0.66, r: 8, hp: 100, speed: 58, vision: 380, cost: 110, pop: 1, time: 9, weapons: ['pistol'], ammo: 0, jam: 210,
                    desc: 'Fusil anti-drone : bulle de brouillage courte autour de lui. Protège une escouade ou un blindé, pas un secteur entier.' },
   crewman:       { name: 'Équipage', kind: 'inf', sprite: 'crewman', scale: 0.3, face: 0.66, r: 8, hp: 70, speed: 64, vision: 260, cost: 0, pop: 0, time: 0, weapons: ['carbine'], ammo: 30,
                    desc: 'Équipage sorti de son véhicule. Peut remonter dans un véhicule abandonné pour le remettre en service.' },
@@ -83,25 +83,25 @@ const UNITS = {
                    desc: 'Tir indirect très longue portée sur toute cible repérée par un allié.' },
   anti_air:      { name: 'DCA', kind: 'veh', sprite: 'anti_air', scale: 0.3, r: 21, hp: 400, armor: 2, speed: 85, turn: 2.0, vision: 480, cost: 230, pop: 3, time: 13, weapons: ['flak'], ammo: 800,
                    desc: 'Bitube anti-aérien : drones et hélicoptères. Efficace aussi au sol.' },
-  troop_truck:   { name: 'Camion de transport', kind: 'veh', sprite: 'troop_truck', scale: 0.33, rear: true, r: 23, hp: 300, armor: 0, speed: 98, turn: 2.1, vision: 280, cost: 150, pop: 2, time: 10, weapons: [], ammo: 0, carry: 18,
+  troop_truck:   { short: 'Transport de troupes', name: 'Camion de transport', kind: 'veh', sprite: 'troop_truck', scale: 0.33, rear: true, r: 23, hp: 300, armor: 0, speed: 98, turn: 2.1, vision: 280, cost: 150, pop: 2, time: 10, weapons: [], ammo: 0, carry: 18,
                    desc: 'Emporte dix-huit fantassins, soit deux escouades. Non blindé et sans arme : à garder loin du feu.' },
-  mrap:          { name: 'Transport blindé à roues', kind: 'veh', shield: true, sprite: 'mrap', scale: 0.29, r: 20, hp: 360, armor: 1, speed: 118, turn: 2.4, vision: 360, cost: 150, pop: 2, time: 9, weapons: ['hmg'], ammo: 400, carry: 8, ports: 2,
+  mrap:          { short: 'Transport à roues', name: 'Transport blindé à roues', kind: 'veh', shield: true, sprite: 'mrap', scale: 0.29, r: 20, hp: 360, armor: 1, speed: 118, turn: 2.4, vision: 360, cost: 150, pop: 2, time: 9, weapons: ['hmg'], ammo: 400, carry: 8, ports: 2,
                    desc: 'Rapide sur route, huit places, blindage léger : entre le buggy et le blindé léger.' },
   repair_truck:  { name: 'Camion atelier', kind: 'veh', sprite: 'repair_truck', scale: 0.3, rear: true, r: 21, hp: 280, armor: 0, speed: 92, turn: 2.1, vision: 280, cost: 160, pop: 2, time: 11, weapons: [], ammo: 0, repair: 16, aura: 100,
                    desc: 'Répare les véhicules et les ouvrages à l’arrêt autour de lui. Ne ravitaille pas en munitions.' },
-  tos:           { name: 'Lance-roquettes thermobarique', kind: 'veh', sprite: 'tos', scale: 0.3, r: 26, hp: 620, armor: 3, speed: 62, turn: 1.5, vision: 320, cost: 520, pop: 4, time: 24, weapons: ['thermo'], ammo: 120,
+  tos:           { short: 'Thermobarique', name: 'Lance-roquettes thermobarique', kind: 'veh', sprite: 'tos', scale: 0.3, r: 26, hp: 620, armor: 3, speed: 62, turn: 1.5, vision: 320, cost: 520, pop: 4, time: 24, weapons: ['thermo'], ammo: 120,
                    desc: 'Salve de six roquettes thermobariques à moyenne portée : rase un pâté de maisons ou une ligne de tranchées. Très long à recharger.' },
   ew_truck:      { name: 'Brouilleur', kind: 'veh', sprite: 'ew_truck', scale: 0.3, rear: true, r: 21, hp: 260, armor: 0, speed: 90, turn: 2.1, vision: 300, cost: 200, pop: 2, time: 12, weapons: [], ammo: 0, jam: 340,
                    desc: 'Guerre électronique : les drones ennemis qui entrent dans sa bulle perdent leur liaison et tombent ; les drones armés ne peuvent plus tirer.' },
-  bridgelayer:   { name: 'Char poseur de pont', kind: 'veh', sprite: 'bridgelayer', scale: 0.3, r: 26, hp: 700, armor: 3, speed: 60, turn: 1.5, vision: 300, cost: 280, pop: 3, time: 16, weapons: [], ammo: 0, bridger: true, emptySprite: 'bridgelayer_empty',
+  bridgelayer:   { short: 'Poseur de pont', name: 'Char poseur de pont', kind: 'veh', sprite: 'bridgelayer', scale: 0.3, r: 26, hp: 700, armor: 3, speed: 60, turn: 1.5, vision: 300, cost: 280, pop: 3, time: 16, weapons: [], ammo: 0, bridger: true, emptySprite: 'bridgelayer_empty',
                    desc: 'Amenez-le au bord de la rivière et posez le pont [B] : il jette une travée large de trois cases que tout peut emprunter. Un seul pont par char : une fois la travée posée, il reste un châssis blindé sans emploi.' },
-  supply_truck:  { name: 'Camion de ravitaillement', kind: 'veh', sprite: 'supply_truck', scale: 0.3, rear: true, r: 21, hp: 260, armor: 0, speed: 100, turn: 2.2, vision: 280, cost: 120, pop: 2, time: 9, weapons: [], ammo: 0, cargo: 900, supply: true,
+  supply_truck:  { short: 'Ravitaillement', name: 'Camion de ravitaillement', kind: 'veh', sprite: 'supply_truck', scale: 0.3, rear: true, r: 21, hp: 260, armor: 0, speed: 100, turn: 2.2, vision: 280, cost: 120, pop: 2, time: 9, weapons: [], ammo: 0, cargo: 900, supply: true,
                    desc: 'Réapprovisionne en munitions autour de lui, puis fait la navette avec le QG.' },
   atgm_buggy:    { name: 'Buggy antichar', kind: 'veh', sprite: 'atgm_buggy', scale: 0.3, r: 19, hp: 220, armor: 1, speed: 140, turn: 3.0, vision: 460, cost: 190, pop: 2, time: 11, weapons: ['atgm_v'], ammo: 80,
                    desc: 'Chasseur de chars rapide : missiles guidés à longue portée, blindage nul.' },
   sam_apc:       { name: 'Blindé sol-air', kind: 'veh', sprite: 'sam_apc', scale: 0.3, r: 21, hp: 420, armor: 2, speed: 90, turn: 2.1, vision: 600, cost: 260, pop: 3, time: 14, weapons: ['sam_v'], ammo: 120,
                    desc: 'Batterie de missiles mobile : couvre les colonnes contre l’aviation et les drones.' },
-  mlrs:          { name: 'Lance-roquettes multiple', kind: 'veh', sprite: 'mlrs', scale: 0.3, rear: true, r: 22, hp: 300, armor: 1, speed: 78, turn: 1.8, vision: 300, cost: 460, pop: 4, time: 22, weapons: ['rocketpod'], ammo: 240,
+  mlrs:          { short: 'Lance-roquettes', name: 'Lance-roquettes multiple', kind: 'veh', sprite: 'mlrs', scale: 0.3, rear: true, r: 22, hp: 300, armor: 1, speed: 78, turn: 1.8, vision: 300, cost: 460, pop: 4, time: 22, weapons: ['rocketpod'], ammo: 240,
                    desc: 'Salve de huit roquettes à très longue portée sur une zone repérée. Imprécis, dévastateur, long à recharger.' },
   excavator:     { name: 'Pelleteuse', kind: 'veh', sprite: 'excavator', scale: 0.3, r: 22, hp: 420, armor: 1, speed: 62, turn: 1.6, vision: 260, cost: 160, pop: 2, time: 12, weapons: [], ammo: 0, engineer: true, digger: true, digRate: 5,
                    desc: 'Creuse les tranchées cinq fois plus vite qu’un sapeur et pose les passerelles. Ne construit rien d’autre.' },
@@ -112,19 +112,19 @@ const UNITS = {
   // ---------- Aérien ----------
   drone:         { name: 'Drone FPV', kind: 'air', sprite: 'drone', scale: 0.2, r: 9, hp: 18, speed: 215, vision: 320, cost: 70, pop: 1, time: 6, weapons: [], ammo: 0, kamikaze: { dmg: 300, ap: 6, splash: 38 }, battery: 80,
                    desc: 'Drone kamikaze : clic droit sur une cible pour plonger dessus.' },
-  fixed_drone:   { name: 'Drone de reconnaissance', kind: 'air', sprite: 'fixed_drone', scale: 0.24, r: 12, hp: 40, speed: 125, vision: 600, cost: 90, pop: 1, time: 8, weapons: [], ammo: 0, orbit: 110,
+  fixed_drone:   { short: 'Drone de reco', name: 'Drone de reconnaissance', kind: 'air', sprite: 'fixed_drone', scale: 0.24, r: 12, hp: 40, speed: 125, vision: 600, cost: 90, pop: 1, time: 8, weapons: [], ammo: 0, orbit: 110,
                    desc: 'Tourne au-dessus d’une zone et révèle l’ennemi.' },
   loiter:        { name: 'Munition rôdeuse', kind: 'air', sprite: 'loiter', scale: 0.19, r: 10, hp: 30, speed: 165, vision: 460, cost: 130, pop: 1, time: 9, weapons: [], ammo: 0, kamikaze: { dmg: 430, ap: 7, splash: 46 }, battery: 150, orbit: 95, loiter: true,
                    desc: 'Tourne au-dessus d’une zone et plonge d’elle-même sur le premier véhicule ou poste repéré. Charge plus lourde que le FPV.' },
   ucav:          { name: 'Drone armé', kind: 'air', sprite: 'ucav', scale: 0.25, r: 16, hp: 110, speed: 140, vision: 540, cost: 360, pop: 3, time: 18, weapons: ['hellfire'], ammo: 4, orbit: 150,
                    desc: 'Orbite et tire quatre missiles antichars guidés, puis rentre se réarmer au QG.' },
-  helicopter:    { name: 'Hélicoptère d’attaque', kind: 'air', sprite: 'helicopter', scale: 0.34, r: 22, hp: 420, armor: 1, speed: 150, vision: 480, cost: 520, pop: 5, time: 24, weapons: ['helirocket', 'heligun'], ammo: 500,
+  helicopter:    { short: 'Hélico d’attaque', name: 'Hélicoptère d’attaque', kind: 'air', sprite: 'helicopter', scale: 0.34, r: 22, hp: 420, armor: 1, speed: 150, vision: 480, cost: 520, pop: 5, time: 24, weapons: ['helirocket', 'heligun'], ammo: 500,
                    desc: 'Roquettes et canon. Craint la DCA et les missiles sol-air.' },
-  transport_helicopter: { name: 'Hélicoptère sanitaire', kind: 'air', sprite: 'transport_helicopter', scale: 0.36, r: 26, hp: 480, armor: 1, speed: 130, vision: 420, cost: 320, pop: 4, time: 18, weapons: [], ammo: 0, cargo: 700, supply: true, medevac: true, carry: 8, ports: 2,
+  transport_helicopter: { short: 'Hélico sanitaire', name: 'Hélicoptère sanitaire', kind: 'air', sprite: 'transport_helicopter', scale: 0.36, r: 26, hp: 480, armor: 1, speed: 130, vision: 420, cost: 320, pop: 4, time: 18, weapons: [], ammo: 0, cargo: 700, supply: true, medevac: true, carry: 8, ports: 2,
                    desc: 'Transporte huit fantassins par-dessus la rivière et les lignes, relève les blessés et ravitaille les troupes qu’il survole.' },
-  assault_helicopter: { name: 'Hélicoptère d’assaut', kind: 'air', sprite: 'assault_helicopter', scale: 0.36, r: 26, hp: 540, armor: 1, speed: 140, vision: 440, cost: 420, pop: 4, time: 20, weapons: ['heligun'], ammo: 400, carry: 12, ports: 4,
+  assault_helicopter: { short: 'Hélico d’assaut', name: 'Hélicoptère d’assaut', kind: 'air', sprite: 'assault_helicopter', scale: 0.36, r: 26, hp: 540, armor: 1, speed: 140, vision: 440, cost: 420, pop: 4, time: 20, weapons: ['heligun'], ammo: 400, carry: 12, ports: 4,
                    desc: 'Dépose douze fantassins derrière les lignes et les appuie au canon de sabord.' },
-  shahed:        { name: 'Drone d’attaque longue portée', kind: 'air', sprite: 'shahed', scale: 0.26, r: 13, hp: 45, speed: 115, vision: 420, cost: 170, pop: 1, time: 10, weapons: [], ammo: 0, kamikaze: { dmg: 520, ap: 4, splash: 90 }, battery: 420, orbit: 120, loiter: true,
+  shahed:        { short: 'Drone longue portée', name: 'Drone d’attaque longue portée', kind: 'air', sprite: 'shahed', scale: 0.26, r: 13, hp: 45, speed: 115, vision: 420, cost: 170, pop: 1, time: 10, weapons: [], ammo: 0, kamikaze: { dmg: 520, ap: 4, splash: 90 }, battery: 420, orbit: 120, loiter: true,
                    desc: 'Lent, bruyant, très grande autonomie et grosse charge explosive : pour les ouvrages, l’artillerie et les concentrations.' },
   attack_plane:  { name: 'Avion d’appui', kind: 'air', sprite: 'attack_plane', scale: 0.42, r: 30, hp: 9999, speed: 400, vision: 0, cost: 0, pop: 0, time: 0, weapons: [], ammo: 0, strike: true },
   fighter:       { name: 'Chasseur-bombardier', kind: 'air', sprite: 'fighter', scale: 0.42, r: 30, hp: 9999, speed: 520, vision: 0, cost: 0, pop: 0, time: 0, weapons: [], ammo: 0, strike: true },
@@ -137,7 +137,7 @@ const UNITS = {
                    desc: 'Missiles guidés longue portée contre les blindés.' },
   missile_turret:{ name: 'Batterie sol-air', kind: 'struct', sprite: 'missile_turret', scale: 0.38, r: 22, fw: 2, fh: 2, hp: 420, armor: 2, vision: 600, cost: 170, time: 14, weapons: ['sam'], ammo: 0,
                    desc: 'Missiles contre drones, hélicoptères.' },
-  radar:         { name: 'Radar', kind: 'struct', sprite: 'radar', scale: 0.4, r: 26, fw: 2, fh: 2, hp: 380, armor: 1, vision: 760, cost: 150, time: 14, weapons: [], ammo: 0, detector: true,
+  radar:         { name: 'Radar', kind: 'struct', sprite: 'radar', scale: 0.4, r: 26, fw: 2, fh: 2, hp: 380, armor: 1, vision: 760, cost: 150, time: 14, weapons: [], ammo: 0, detector: true, command: true,
                    desc: 'Très grande portée de détection, y compris les mines.' },
   medtent:       { name: 'Tente médicale', kind: 'struct', tent: true, r: 34, fw: 3, fh: 2, hp: 320, vision: 220, cost: 170, time: 14, weapons: [], ammo: 0, low: true,
                    desc: 'Poste de secours avec deux brancardiers : ils vont chercher les blessés et les ramènent. Un blessé en ressort rétabli ; l’infanterie proche est soignée.' },
@@ -148,19 +148,31 @@ const UNITS = {
   trench:        { name: 'Tranchée', kind: 'struct', terrain: 'trench', fw: 1, fh: 1, hp: 1, cost: 6, perCell: true, time: 1.1, weapons: [], r: 16,
                    desc: 'Tracez-la à la souris, bouton enfoncé : 6 par case. Couvert excellent pour l’infanterie, infranchissable pour les véhicules. Un obus lourd peut la combler.' },
   // ---------- Escouades préformées (recrutées d'un bloc au QG) ----------
-  squad_rifle:   { name: 'Groupe de combat', kind: 'squad', sprite: 'rifleman', members: ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'medic'],
-                   cost: 350, pop: 7, time: 20, weapons: [], desc: 'Escouade complète : 4 fusiliers, mitrailleur, antichar, infirmier. Moins chère qu’à l’unité.' },
-  squad_support: { name: 'Équipe d’appui', kind: 'squad', sprite: 'machinegunner', members: ['machinegunner', 'machinegunner', 'rifleman', 'rifleman', 'scout'],
-                   cost: 255, pop: 5, time: 16, weapons: [], desc: 'Escouade d’appui-feu : 2 mitrailleurs, 2 fusiliers, 1 éclaireur.' },
+  squad_rifle:   { name: 'Groupe de combat', kind: 'squad', sprite: 'rifleman', members: ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'medic'], cost: 400,
+                   desc: 'L’escouade de base : six fusiliers, un mitrailleur, un antichar, un infirmier.' },
+  team_mg:       { short: 'Mitrailleuses', name: 'Équipe mitrailleuse', kind: 'squad', sprite: 'machinegunner', members: ['machinegunner', 'machinegunner', 'rifleman'], cost: 165, desc: 'Deux mitrailleuses et un pourvoyeur : fixe l’infanterie adverse.' },
+  team_at:       { short: 'Antichar', name: 'Équipe antichar', kind: 'squad', sprite: 'antiarmor', members: ['antiarmor', 'antiarmor', 'rifleman'], cost: 200, desc: 'Deux lance-roquettes et un fusilier : embuscade contre les blindés.' },
+  team_recon:    { short: 'Reconnaissance', name: 'Équipe de reconnaissance', kind: 'squad', sprite: 'scout', members: ['scout', 'scout', 'scout', 'scout'], cost: 220, desc: 'Quatre éclaireurs : voient loin, discrets à l’arrêt, repèrent pour l’artillerie.' },
+  team_eng:      { short: 'Génie', name: 'Section du génie', kind: 'squad', sprite: 'engineer', members: ['engineer', 'engineer', 'engineer', 'deminer'], cost: 230, desc: 'Trois sapeurs et un démineur : bâtir, réparer, ouvrir un champ de mines.' },
+  team_manpads:  { short: 'Sol-air', name: 'Équipe sol-air', kind: 'squad', sprite: 'manpads', members: ['manpads', 'manpads'], cost: 185, desc: 'Deux missiles épaulés contre hélicoptères et drones.' },
+  team_mortar:   { short: 'Mortiers', name: 'Section de mortiers', kind: 'squad', sprite: 'mortar', members: ['mortar', 'mortar', 'rifleman', 'rifleman'], cost: 275, desc: 'Deux tubes et deux fusiliers pour les garder.' },
+  team_sniper:   { short: 'Tireurs d’élite', name: 'Binôme de tireurs d’élite', kind: 'squad', sprite: 'sniper', members: ['sniper', 'scout'], cost: 165, desc: 'Un tireur et son observateur.' },
+  team_atgm:     { short: 'Missile antichar', name: 'Équipe missile antichar', kind: 'squad', sprite: 'atgm_team', members: ['atgm_team', 'rifleman', 'rifleman'], cost: 230, desc: 'Un poste de tir sur trépied et deux fusiliers de protection.' },
+  squad_support: { short: 'Appui sanitaire', name: 'Équipe d’appui', kind: 'squad', sprite: 'medic', members: ['medic', 'medic', 'rifleman'], cost: 145, desc: 'Deux infirmiers et un fusilier : relève et soigne les blessés d’un secteur.' },
+  team_sf:       { name: 'Forces spéciales', kind: 'squad', sprite: 'commando', members: ['commando', 'commando', 'commando', 'commando', 'commando'], cost: 500, desc: 'Cinq commandos : infiltration, combat rapproché, coup de main.' },
+  lorry:         { name: 'Camion du convoi', kind: 'veh', sprite: 'supply_truck', scale: 0.3, rear: true, r: 21, hp: 240, armor: 0, speed: 112, turn: 2.3, vision: 200, cost: 0, pop: 0, time: 0, weapons: [], ammo: 0, convoy: true,
+                   desc: 'Apporte le ravitaillement au QG. S’il est détruit en route, son chargement est perdu.' },
   plank:         { name: 'Passerelle', kind: 'struct', terrain: 'plank', fw: 1, fh: 1, hp: 1, cost: 20, time: 3, weapons: [], r: 14,
                    desc: 'Planches jetées en travers d’une tranchée : les véhicules peuvent franchir à cet endroit.' },
   site:          { name: 'Chantier', kind: 'struct', hp: 150, armor: 0, vision: 60, weapons: [], r: 20, fw: 0, fh: 0 },
 };
+for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'squad') { d.pop = d.members.reduce((n, m) => n + UNITS[m].pop, 0); d.time = Math.round(d.members.reduce((n, m) => n + UNITS[m].time, 0) * 0.45); d.weapons = []; } }
 for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNITS[k].armor = 0; }
 // Équipage des véhicules : il évacue un engin trop touché et peut le reprendre ; sans équipage, un véhicule ne fait rien
 for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'veh') d.crew = d.crew || (d.armor >= 3 ? 3 : 2); }
 
-const TRAIN_LIST = ['squad_rifle', 'squad_support', 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'atgm_team', 'sniper', 'commando', 'mortar', 'manpads', 'droneop', 'jammer', 'medic', 'engineer', 'deminer',
+const TEAM_LIST = ['squad_rifle', 'team_mg', 'team_at', 'team_recon', 'team_eng', 'team_manpads', 'team_mortar', 'team_sniper', 'team_atgm', 'squad_support', 'team_sf'];
+const TRAIN_LIST = [...TEAM_LIST, 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'atgm_team', 'sniper', 'commando', 'mortar', 'manpads', 'droneop', 'jammer', 'medic', 'engineer', 'deminer',
                     'buggy', 'atgm_buggy', 'mrap', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'tos', 'anti_air', 'sam_apc', 'ew_truck', 'troop_truck', 'supply_truck', 'repair_truck', 'excavator', 'bridgelayer', 'ambulance', 'command_truck',
                     'drone', 'loiter', 'fixed_drone', 'shahed', 'ucav', 'helicopter', 'assault_helicopter', 'transport_helicopter'];
 // Deux doctrines : chacune a ses trous volontaires
@@ -176,7 +188,7 @@ const BUILD_LIST = ['sandbag', 'trench', 'plank', 'mine', 'medtent', 'cover', 't
 
 const FORMATIONS = { line: 'Ligne', column: 'Colonne', wedge: 'Coin', spread: 'Dispersé' };
 const SQUAD_NAMES = 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whisky X-Ray Yankee Zulu'.split(' ');
-const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPerPoint: 5, strikeCost: 260, strikeCd: 75 };
+const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPerPoint: 5, strikeCost: 260, strikeCd: 75, convoy: 20 };
 const COVER_VAL = { sandbag: 0.72, wall: 0.66, rock: 0.6, crate: 0.55, tree: 0.42, hedge: 0.4, struct: 0.6, building: 0.3, fence: 0.28, car: 0.58, hay: 0.5, barrel: 0.4 };
 const SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
   'transport_helicopter fighter helicopter drone fixed_drone shell missile w_lmg rocket grenade mine medkit ammo repair w_rifle w_smg w_launcher ' +

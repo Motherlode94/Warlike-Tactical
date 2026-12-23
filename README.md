@@ -56,9 +56,13 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
   l'hélicoptère d'assaut et le transport blindé à roues ; la Fédération (rouge) a le lance-roquettes multiple, le
   thermobarique, le drone d'attaque longue portée et le brouilleur. Chacune n'a pas ce que l'autre possède.
 - **Unités spécialisées** : tireur d'élite, commando, camion atelier (répare à l'arrêt autour de lui), brouilleur (fait
-  tomber les drones-suicides, empêche les drones armés de tirer), hélicoptère d'assaut (12 places).
+  tomber les drones FPV, munitions rôdeuses et drones longue portée, empêche les drones armés de tirer), hélicoptère d'assaut (12 places).
 - **Deux frappes aériennes** : bombardement (F, 260) contre ouvrages et infanterie, appui rapproché (Maj+F, 180) contre
   une colonne de blindés. Délai commun.
+- **Recrutement par équipes** : le QG propose quatre onglets (Équipes, Soldats, Véhicules, Aériens) ; chaque carte
+  affiche le coût et l'effectif. Onze équipes constituées, du groupe de combat de neuf aux forces spéciales.
+- **Convois** : le ravitaillement ne tombe plus du ciel. Il s'accumule à l'arrière et arrive au QG par camion toutes les
+  20 s ; les trois prochaines arrivées sont affichées au-dessus du QG. Un camion détruit en route, c'est son chargement perdu.
 - **Choix de la doctrine** à l'écran d'accueil (Coalition ou Fédération) ; l'adversaire prend l'autre. La Coalition a un
   brouilleur portable à courte bulle, la Fédération le camion brouilleur.
 - **Équipages** : un véhicule tombé sous 30 % peut être évacué par son équipage (drapeau blanc). Clic droit dessus avec
@@ -84,7 +88,7 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 - **Génie** — sacs de sable, tranchées, mines, nids de mitrailleuse, postes antichar, sol-air, radar, QG avancé.
 - **Armes combinées** — infanterie (fusilier, mitrailleur, antichar, éclaireur, mortier, sol-air portable,
   opérateur drone, infirmier, sapeur), véhicules (buggy, buggy antichar, blindé léger, VCI, char, DCA,
-  blindé sol-air, camions, ambulance, pelleteuse), artillerie (obusier automoteur, lance-roquettes multiple), aérien
+  blindé sol-air, camions, ambulance, pelleteuse), artillerie (artillerie automotrice, lance-roquettes multiple, thermobarique), aérien
   (drone FPV, munition rôdeuse, drone de reconnaissance, drone armé, hélicoptères), frappe aérienne.
 - **Économie** — cinq points de contrôle (A–E) financent l'armée ; on gagne en détruisant le QG adverse.
 - **IA adverse** — produit, forme des escouades, capture, fortifie, envoie des drones et des frappes.
@@ -132,3 +136,9 @@ tools/extract_sprites.py    régénère assets/rts depuis la planche
 Vue isométrique, animations de marche, tourelles indépendantes,
 routes de ravitaillement coupables, campagne, multijoueur,
 commandes tactiles.
+
+## Vérifier les modèles
+
+`python3 tools/extract_sprites.py` régénère tous les modèles à partir de `assets/atlas_original.png`.
+`python3 tools/check_sprites.py` compare ensuite chaque image à l'empreinte enregistrée dans `tools/sprites.sha1.json`
+et liste celles qui ont changé, manquent ou sont nouvelles ; `--update` enregistre l'état courant comme référence.

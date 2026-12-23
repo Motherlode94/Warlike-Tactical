@@ -220,12 +220,20 @@ function drawBars(ctx, u, sel) {
   if (u.type === 'site') {
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - 18, u.y + 12, 36, 4); ctx.fillStyle = '#ffd24a'; ctx.fillRect(u.x - 18, u.y + 12, 36 * clamp(u.progress / u.need, 0, 1), 4); return;
   }
+  if (own && u.def.hq) {   // prochains camions, comme un tableau d'arrivées au-dessus du dépôt
+    const T = G.teams[u.team]; ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+    for (let k = 0; k < 3; k++) { const s = Math.max(0, Math.ceil((T.convT || 0) + k * ECO.convoy)), px = u.x + (k - 1) * 74, py = u.y - u.r - 34;
+      ctx.fillStyle = 'rgba(16,20,14,0.82)'; ctx.fillRect(px - 34, py - 9, 68, 16); ctx.fillStyle = k ? '#b9c2ac' : '#f0d58a'; ctx.fillText('CAMION ' + s + ' S', px, py + 3); }
+    ctx.textAlign = 'left';
+  }
   const f = u.hp / u.maxHp;
   if (sel || f < 0.999) {
     ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y - 1, w + 2, 5);
     ctx.fillStyle = f > 0.6 ? '#5fe05a' : f > 0.3 ? '#f0c23a' : '#f04a3a'; ctx.fillRect(x, y, w * clamp(f, 0, 1), 3);
   }
   if (u.abandoned) { ctx.fillStyle = INK; ctx.fillRect(u.x - 1.5, y - 22, 3, 18); ctx.fillStyle = '#f4f1e6'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(u.x + 1.5, y - 22); ctx.lineTo(u.x + 17, y - 17); ctx.lineTo(u.x + 1.5, y - 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // drapeau blanc : véhicule abandonné
+  if (own && u.kind === 'veh' && !u.abandoned && !u.bailRoll && f < 0.42 && Math.sin(G.time * 9) > -0.2) {   // bientôt sous 30 % : l'équipage risque d'évacuer
+    ctx.fillStyle = '#ff9a2e'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(u.x, y - 19); ctx.lineTo(u.x + 8, y - 5); ctx.lineTo(u.x - 8, y - 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.fillRect(u.x - 1, y - 14, 2, 5); ctx.fillRect(u.x - 1, y - 8, 2, 2); }
   if (!own) return;
   if (sel && u.def.ammo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#f2d98a'; ctx.fillRect(x, y + 4.5, w * u.ammo / u.def.ammo, 2); }
   if (sel && u.def.cargo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#6fc4ff'; ctx.fillRect(x, y + 4.5, w * u.cargo / u.def.cargo, 2); }

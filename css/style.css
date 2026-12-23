@@ -85,3 +85,14 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; } td { padding:
 @media (max-width: 900px) { #sel-info { width: 170px; } .cmd { width: 44px; height: 44px; } #minimap { width: 176px; height: 110px; } }
 
 .facnote { color: var(--mute); font-size: 13px; line-height: 1.45; margin: -8px 0 16px; min-height: 38px; }
+
+/* Recrutement : onglets et cartes d'équipe */
+.tabs { display: flex; gap: 4px; width: 100%; margin-bottom: 6px; } .tabs .tab { height: 28px; min-width: 96px; text-transform: uppercase; letter-spacing: 0.08em; font-size: 11.5px; }
+.cards { display: grid; grid-template-columns: repeat(6, 122px); gap: 4px; }
+.cmd.card { width: 122px; height: 66px; display: block; overflow: hidden; text-align: left; }
+.cmd.card .top { position: absolute; left: 6px; top: 3px; right: 6px; display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; pointer-events: none; }
+.cmd.card .top b { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; } .cmd.card .top i { font-style: normal; color: var(--text); display: inline-flex; gap: 3px; align-items: center; }
+.cmd.card .top svg { fill: #f0a437; }
+.cmd.card .pics { position: absolute; left: 4px; right: 4px; top: 17px; height: 33px; display: flex; justify-content: flex-end; gap: 0; pointer-events: none; }
+.cmd.card .pics img { width: auto; height: 100%; padding: 0; margin-left: -4px; }
+.cmd.card .nm { position: absolute; left: 6px; right: 4px; bottom: 2px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #cfd6c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }

@@ -39,12 +39,20 @@ function initGame(opts) {
 function economy(dt) {
   for (const T of G.teams) {
     let pts = 0; for (const p of G.points) if (p.owner === T.id) pts++;
-    T.points = pts; T.income = (ECO.baseIncome + pts * ECO.pointIncome) * T.mult; T.supply += T.income * dt;
+    T.points = pts; T.income = (ECO.baseIncome + pts * ECO.pointIncome) * T.mult;
+    // le ravitaillement n'apparaît plus tout seul : il s'accumule à l'arrière et arrive par camion
+    T.pending = (T.pending || 0) + T.income * dt; T.convT = (T.convT === undefined ? ECO.convoy : T.convT) - dt;
+    if (T.convT <= 0) { T.convT += ECO.convoy; const hq = teamHQ(T.id);
+      if (hq) { const ex = T.dir > 0 ? 36 : WORLD_W - 36, f = nearestFree(Math.floor(ex / CELL), Math.floor((hq.y + rand(-70, 70)) / CELL), true);
+        const l = spawnUnit('lorry', T.id, f >= 0 ? cellX(f) : ex, f >= 0 ? cellY(f) : hq.y, { load: T.pending }); T.pending = 0; l.bornT = G.time; orderMove(l, hq.x - T.dir * 10, hq.y + 78, 'move'); } }
     T.popCap = ECO.popBase + pts * ECO.popPerPoint; if (T.strikeT > 0) T.strikeT -= dt;
   }
   G.popT -= dt;
   if (G.popT <= 0) {
     G.popT = 0.5; for (const T of G.teams) { T.pop = 0; T.hasCommand = false; }
+    for (const u of G.units) { if (u.dead || u.abandoned || !u.def.convoy) continue; const T = G.teams[u.team], hq = teamHQ(u.team); if (!hq) continue;   // arrivée des camions
+      if (dist(u.x, u.y, hq.x, hq.y) < hq.r + 95) { T.supply += u.load; T.delivered = (T.delivered || 0) + u.load; if (u.team === G.view) say('Camion arrivé : +' + Math.round(u.load) + ' de ravitaillement', 'good'); u.load = 0; u.dead = true; G.sel = G.sel.filter(x => x !== u); }
+      else if (!u.order && !u.path && !u.want && G.time - u.bornT > 2) orderMove(u, hq.x - T.dir * 10, hq.y + 78, 'move'); }
     for (const u of G.units) { if (u.dead || u.abandoned) continue; const T = G.teams[u.team]; T.pop += u.def.pop || 0; if (u.def.command) T.hasCommand = true; }
   }
 }
@@ -84,12 +92,13 @@ function aiPick(T, cnt) {
   const enemyAir = G.units.some(u => u.team !== team && u.kind === 'air' && !u.dead && u.everSeen[team] && !u.def.strike);
   const inf = c('rifleman') + c('machinegunner') + c('antiarmor') + c('scout');
   if (c('supply_truck') < 1 && m > 0.6) return 'supply_truck';
+  if (m > 4.5 && inf >= 6 && c('command_truck') < 1 && !T.hasCommand) return 'command_truck';   // sans radar, pas de frappe : l'IA s'en dote dès qu'elle le peut
   if (inf < 6) return ['rifleman', 'rifleman', 'machinegunner', 'antiarmor'][Math.floor(Math.random() * 4)];   // armée décimée : on reconstitue l'infanterie d'abord
   const W = [], add = (k, w, max) => { if (w > 0 && !denied(team, k) && (max === undefined || c(k) < max)) W.push([k, w]); };
   const enemyDrones = G.units.some(u => u.team !== team && u.kind === 'air' && !u.dead && u.everSeen[team] && (u.def.kamikaze || u.def.battery || u.type === 'ucav'));
   if (c('medic') < 1 + Math.floor(inf / 8)) add('medic', 3);
   if (c('engineer') < 1) add('engineer', 3); else add('engineer', 0.4, 2);
-  add('rifleman', 4); add('squad_rifle', m > 2 ? 1.6 : 0); add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
+  add('rifleman', 4); add('squad_rifle', m > 2 ? 1.6 : 0); if (m > 2) { add('team_mg', 1); add('team_at', 0.9); add('team_mortar', 0.5); add('team_sf', m > 5 ? 0.5 : 0); add('team_atgm', m > 5 ? 0.6 : 0); } add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
   if (m > 1.5) { add('buggy', 1, 2); add('apc', 1.6, 3); add('drone', 1.2, 3); add('fixed_drone', 0.8, 1); }
   if (m > 2) { add('deminer', 0.5, 1); add('sniper', 0.7, 2); add('commando', 0.9, 3); add('mrap', 1.2, 2); add('mortar', 1, 2); add('manpads', enemyAir ? 2 : 0, 2); }
   if (m > 3) { add('ambulance', 0.9, 1); add('droneop', 0.8, 2); add('loiter', 0.8, 2); }

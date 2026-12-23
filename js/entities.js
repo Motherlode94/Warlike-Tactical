@@ -274,10 +274,11 @@ function goDown(t) {
 }
 function revive(t) { t.down = false; t.stab = false; t.carrier = null; t.aidId = 0; t.inTent = null; t.hp = t.maxHp * 0.4; t.sup = 0.3; t.medicId = 0; addFx('text', t.x, t.y - 10, { life: 1, text: '+', color: '#7dff8a' }); G.teams[t.team].saved++; }
 function killUnit(u) {
-  if (u.dead) return; u.dead = true; releaseCover(u); G.teams[u.team].lost++;
+  if (u.dead) return; u.dead = true; releaseCover(u); G.teams[u.team].lost++; G.teams[u.team].lostCost = (G.teams[u.team].lostCost || 0) + (u.def.cost || 0);
   if (u.aid) endAid(u); if (u.carry) { u.carry.carrier = null; u.carry = null; }
   if (u.pax && u.pax.length) { const px = u.pax.slice(); unloadVehicle(u); for (const c of px) if (!c.dead) damage(c, u.kind === 'air' ? rand(70, 170) : rand(35, 120), null, true); }   // passagers éjectés de l'épave
   if (u.kind === 'veh' && !u.abandoned && u.def.crew) bailCrew(u, 0.35, true);   // une partie de l'équipage s'extrait de l'épave
+  if (u.def.convoy && u.load > 0) { if (u.team === G.view) say('Convoi détruit : ' + Math.round(u.load) + ' de ravitaillement perdu', 'bad'); else if (visibleTo(u, G.view)) say('Convoi ennemi détruit', 'good'); }
   if (u.patients) for (const p of u.patients) p.u.inTent = null;   // la tente tombe : les blessés restent à terre
   if (u.load) for (const c of u.load) { c.inTent = null; c.x = u.x + rand(-14, 14); c.y = u.y + rand(-14, 14); }
   const d = u.def;
@@ -571,7 +572,7 @@ function updateAir(u, dt) {
 }
 function callStrike(team, x, y, kind) {
   const S = STRIKES[kind] || STRIKES.bomb, T = G.teams[team]; if (T.strikeT > 0 || T.supply < S.cost) return false;
-  T.supply -= S.cost; T.strikeT = ECO.strikeCd;
+  T.supply -= S.cost; T.strikes = (T.strikes || 0) + 1; T.strikeT = ECO.strikeCd;
   const sx = T.dir > 0 ? -260 : WORLD_W + 260, sy = clamp(y + rand(-260, 260), 100, WORLD_H - 100), a = Math.atan2(y - sy, x - sx);
   const f = spawnUnit(S.plane, team, sx, sy, { ang: a, strikeAt: { x, y }, bombs: S.n, bombT: 0, sk: S });
   f.seenAt = [1e9, 1e9];
@@ -631,7 +632,7 @@ function abandonVehicle(v) {
   if (v.pax && v.pax.length) unloadVehicle(v);
   const crew = bailCrew(v, 1, false); const hq = teamHQ(v.team); if (hq && G.teams[v.team].ai) { const a = Math.atan2(hq.y - v.y, hq.x - v.x); for (const c of crew) orderMove(c, v.x + Math.cos(a) * 150 + rand(-30, 30), v.y + Math.sin(a) * 150 + rand(-30, 30), 'move'); }   // l'équipage se replie d'une centaine de mètres et attend
   if (v.sq) leaveSquad(v);
-  v.abandoned = true; v.capTeam = -1; v.crewIn = 0; v.order = null; v.path = null; v.want = null; v.target = null; v.moving = false; v.escT = 0;
+  G.teams[v.team].abandons = (G.teams[v.team].abandons || 0) + 1; v.abandoned = true; v.capTeam = -1; v.crewIn = 0; v.order = null; v.path = null; v.want = null; v.target = null; v.moving = false; v.escT = 0;
   G.sel = G.sel.filter(u => u !== v);
   if (v.team === G.view) say(v.def.name + ' : l’équipage a évacué', 'bad'); else if (visibleTo(v, G.view)) say(v.def.name + ' ennemi abandonné — il peut être repris', 'good');
 }
@@ -640,7 +641,7 @@ function captureVehicle(u, v) {
   if (v.capTeam !== u.team) { v.capTeam = u.team; v.crewIn = 0; }
   v.crewIn++; releaseCover(u); if (u.sq) leaveSquad(u); u.dead = true; G.sel = G.sel.filter(x => x !== u);
   if (v.crewIn < crewNeed(v)) return;
-  const was = v.team; v.team = u.team; v.abandoned = false; v.target = null; v.order = null; v.seenAt = [G.time, G.time]; if (v.cd) v.cd = v.cd.map(() => 2);
+  const was = v.team; G.teams[u.team].captures = (G.teams[u.team].captures || 0) + (was !== u.team ? 1 : 0); v.team = u.team; v.abandoned = false; v.target = null; v.order = null; v.seenAt = [G.time, G.time]; if (v.cd) v.cd = v.cd.map(() => 2);
   if (u.team === G.view) say(was === u.team ? v.def.name + ' remis en service' : v.def.name + ' ennemi capturé !', 'good'); else if (was === G.view) say('L’ennemi a capturé votre ' + v.def.name, 'bad');
   Sfx.at('click', v.x, v.y);
 }
@@ -683,7 +684,7 @@ function aiSupport() {
     }
   }
 }
-function denied(team, type) { const F = FACTIONS[G.teams[team] ? G.teams[team].fac : team]; if (!F) return false; if (F.deny.includes(type)) return true; const d = UNITS[type]; return !!(d.squadOf && d.squadOf.some(k => F.deny.includes(k))); }
+function denied(team, type) { const F = FACTIONS[G.teams[team] ? G.teams[team].fac : team]; if (!F) return false; if (F.deny.includes(type)) return true; const d = UNITS[type]; return !!(d.members && d.members.some(k => F.deny.includes(k))); }
 // Camion atelier et brouilleur : effets de zone, deux fois par seconde
 function supportAuras(dt) {
   for (const s of G.units) {

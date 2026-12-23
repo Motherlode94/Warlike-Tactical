@@ -264,9 +264,10 @@ function initInput() {
 function labelKeys() { const L = UI.keyLabel; $('k-amove').textContent = L.KeyQ; $('k-pan').textContent = L.KeyW + L.KeyA + L.KeyS + L.KeyD; UI.sig = ''; }
 function togglePause() { if (G.over) return; G.paused = !G.paused; $('b-pause').textContent = G.paused ? 'Reprendre' : 'Pause'; }
 function toggleHelp(on) { $('help').classList.toggle('hidden', !on); G.paused = on; $('b-pause').textContent = on ? 'Reprendre' : 'Pause'; }
-function startStrike(kind) { const S = STRIKES[kind] || STRIKES.bomb; UI.strikeKind = S === STRIKES.cas ? 'cas' : 'bomb'; const T = G.teams[G.view]; if (!T.hasCommand) { say('Frappe aérienne : il faut un camion radar', 'bad'); return; } if (T.strikeT > 0) { say('Frappe disponible dans ' + Math.ceil(T.strikeT) + ' s', 'bad'); return; } if (T.supply < S.cost) { say('Ravitaillement insuffisant (' + S.cost + ')', 'bad'); return; } setMode('strike'); }
+function startStrike(kind) { const S = STRIKES[kind] || STRIKES.bomb; UI.strikeKind = S === STRIKES.cas ? 'cas' : 'bomb'; const T = G.teams[G.view]; if (!T.hasCommand) { say('Frappe aérienne : il faut un camion radar ou un radar fixe', 'bad'); return; } if (T.strikeT > 0) { say('Frappe disponible dans ' + Math.ceil(T.strikeT) + ' s', 'bad'); return; } if (T.supply < S.cost) { say('Ravitaillement insuffisant (' + S.cost + ')', 'bad'); return; } setMode('strike'); }
 function doAct(act, shift) {
   const [a, type] = act.split(':'); Sfx.init();
+  if (a === 'tab') { UI.trainTab = type; UI.sig = ''; return; }
   if (a === 'train') {
     const b = myUnits().find(u => u.def.hq); if (!b) return; const n = shift ? 5 : 1; let ok = false;
     for (let i = 0; i < n; i++) if (queueUnit(b, type)) ok = true;
@@ -286,6 +287,18 @@ function doAct(act, shift) {
 }
 
 // ---------- HUD ----------
+const MAN = '<svg viewBox="0 0 10 12" width="9" height="11"><circle cx="5" cy="3" r="2.6"/><path d="M0.6 12c0-4 1.8-5.6 4.4-5.6s4.4 1.6 4.4 5.6z"/></svg>';
+// Carte de recrutement : coût, effectif, silhouettes de l'équipe, nom
+function trainCard(t) {
+  const d = UNITS[t], mem = d.members || [t], pics = [...new Set(mem)].slice(0, 3).map(m => `<img src="${icon(UNITS[m].sprite)}" alt="">`).join('');
+  const men = d.kind === 'squad' ? mem.length : d.kind === 'inf' ? 1 : (d.crew || 0), seats = d.carry ? ` · ${d.carry} places` : '';
+  return `<button class="cmd card${d.members ? ' sq' : ''}" data-act="train:${t}" data-cost="${d.cost}" data-tip="${d.name}|${d.desc || ''} Maj+clic : ×5.|${d.cost}"><span class="top"><b>${d.cost}</b>${men ? `<i>${men}${MAN}</i>` : ''}</span><span class="pics">${pics}</span><span class="nm">${d.short || d.name}${seats}</span></button>`;
+}
+const TRAIN_TABS = [['team', 'Équipes'], ['inf', 'Soldats'], ['veh', 'Véhicules'], ['air', 'Aériens']];
+function trainPanel() {
+  const tab = UI.trainTab || 'team', list = TRAIN_LIST.filter(t => !denied(G.view, t) && (tab === 'team' ? UNITS[t].kind === 'squad' : UNITS[t].kind === tab));
+  return `<div class="tabs">${TRAIN_TABS.map(([k, n]) => `<button class="cmd txt sm tab${k === tab ? ' on' : ''}" data-act="tab:${k}">${n}</button>`).join('')}</div><div class="cards">${list.map(trainCard).join('')}</div>`;
+}
 function cmdBtn(act, sprite, d, extra) {
   const src = d.terrain ? drawnIcon(d.terrain) : icon(sprite);
   const cost = d.perCell ? d.cost + '/case' : d.cost, n = d.members ? `<span class="n">×${d.members.length}</span>` : '';
@@ -316,7 +329,7 @@ function rebuildPanel() {
   }
   if (own) {
     const hq = sel.find(u => u.def.hq), eng = sel.some(u => u.def.engineer), mob = sel.some(u => u.kind !== 'struct');
-    if (hq && !mob) c += TRAIN_LIST.filter(t => !denied(G.view, t)).map(t => cmdBtn('train:' + t, UNITS[t].sprite, UNITS[t], ' Maj+clic : ×5.')).join('');
+    if (hq && !mob) c += trainPanel();
     if (mob) c += `<button class="cmd txt${UI.mode === 'amove' ? ' on' : ''}" data-act="amove" data-tip="Attaque-déplacement|Avance vers le point et engage tout ennemi croisé. L’infanterie se met à couvert pour combattre.">Attaquer vers [${L.KeyQ}]</button><button class="cmd txt" data-act="stop" data-tip="Halte|Annule l’ordre en cours.">Halte [X]</button>` +
       `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser [V]</button>`;
     if (mob) {
@@ -375,11 +388,11 @@ function updateHud(dt) {
   R.cv.style.cursor = UI.mode ? 'cell' : 'crosshair';
   if (UI.hudT > 0) return; UI.hudT = 0.2;
   const T = G.teams[G.view];
-  $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + T.income.toFixed(1) + '/s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
+  $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + Math.round(T.pending || 0) + ' dans ' + Math.max(0, Math.ceil(T.convT || 0)) + ' s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
   $('r-pts').innerHTML = G.points.map(p => `<span class="${p.owner >= 0 ? 't' + p.owner : ''}">${p.name}</span>`).join('');
   const t = Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
-  const bc = $('b-cas'); bc.textContent = !T.hasCommand ? 'Appui rapproché' : T.strikeT > 0 ? 'Appui ' + Math.ceil(T.strikeT) + ' s' : 'Appui rapproché [Maj+F]'; bc.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= STRIKES.cas.cost);
-  const bs = $('b-strike'); bs.textContent = !T.hasCommand ? 'Frappe aérienne' : T.strikeT > 0 ? 'Frappe ' + Math.ceil(T.strikeT) + ' s' : 'Frappe aérienne [F]'; bs.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost);
+  const bc = $('b-cas'); bc.textContent = !T.hasCommand ? 'Appui (radar requis)' : T.strikeT > 0 ? 'Appui ' + Math.ceil(T.strikeT) + ' s' : 'Appui rapproché [Maj+F]'; bc.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= STRIKES.cas.cost);
+  const bs = $('b-strike'); bs.textContent = !T.hasCommand ? 'Frappe (radar requis)' : T.strikeT > 0 ? 'Frappe ' + Math.ceil(T.strikeT) + ' s' : 'Frappe aérienne [F]'; bs.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost);
   $('msgs').innerHTML = G.msgs.filter(m => G.time - m.t < 5).map(m => `<div class="${m.cls}">${m.text}</div>`).join('');
   $('mode').textContent = UI.mode === 'place' ? 'Construire : ' + UNITS[UI.placeType].name + ' — clic pour placer, R pour pivoter, Échap pour annuler' : UI.mode === 'trench' ? 'Tranchée — maintenez le clic et tracez (Maj : enchaîner, Échap : annuler)' : UI.mode === 'secure' ? 'Sécuriser la zone — cliquez le centre de la zone' : UI.mode === 'amove' ? 'Attaque-déplacement — cliquez la destination' : UI.mode === 'strike' ? 'Frappe aérienne — cliquez la cible' : G.paused ? 'PAUSE' : '';
   // panneau
