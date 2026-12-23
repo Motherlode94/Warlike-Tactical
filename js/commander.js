@@ -57,9 +57,11 @@ function simStep(dt) {
   for (let i = 0; i < units.length; i++) {
     const u = units[i]; if (u.dead) continue;
     if (u.flash > 0) u.flash -= dt; if (u.sup > 0) u.sup = Math.max(0, u.sup - dt * 0.22);
-    if (u.down) { u.bleed -= dt; if (u.bleed <= 0) killUnit(u); continue; }
+    // stabilisé : le saignement est presque stoppé (il tient plusieurs minutes), mais il faut encore un infirmier ou des brancardiers
+    if (u.down) { if (!u.inTent && !(u.carrier && u.carrier.tent)) { u.bleed -= dt * (u.stab ? 0.15 : 1); if (u.bleed <= 0) killUnit(u); } continue; }
     if (u.kind === 'struct') updateStruct(u, dt); else if (u.kind === 'air') updateAir(u, dt); else updateGround(u, dt);
   }
+  G.boundT = (G.boundT || 0) - dt; if (G.boundT <= 0) { G.boundT = 0.3; updateBounds(); }
   separate(); updateProjs(dt); updateFx(dt); updatePoints(dt); economy(dt);
   for (const T of G.teams) if (T.ai) aiThink(T, dt);
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 18);
@@ -95,7 +97,8 @@ function aiBuild(T, u, hq) {
   for (const p of spots) { let n = 0; for (const s of G.units) if (!s.dead && s.team === team && s.kind === 'struct' && !s.def.hq && !s.def.mine && dist(s.x, s.y, p.x, p.y) < 240) n++; if (n < bn && n < 4) { bn = n; best = p; } }
   if (!best) return;
   T.buildN = (T.buildN || 0) + 1;
-  const type = ['cover', 'turret', 'sandbag', 'cover', 'missile_turret', 'trench', 'mine'][T.buildN % 7];
+  let type = ['cover', 'turret', 'sandbag', 'medtent', 'cover', 'missile_turret', 'trench', 'mine'][T.buildN % 8];
+  if (type === 'medtent' && G.units.some(s => !s.dead && s.team === team && (s.def.tent || s.build === 'medtent') && dist(s.x, s.y, best.x, best.y) < 500)) type = 'cover';
   const base = Math.atan2(front.y - best.y, front.x - best.x);
   for (let k = 0; k < 8; k++) {
     const a = base + rand(-1.3, 1.3), r = rand(70, 135), x = best.x + Math.cos(a) * r, y = best.y + Math.sin(a) * r;
@@ -159,7 +162,7 @@ function aiThink(T, dt) {
   const bk = Math.atan2(hq.y - anchor.y, hq.x - anchor.x);
   for (const u of mine) {
     const d = u.def; if (u.kind === 'struct') continue;
-    if (d.medic) { if (!u.busy && !u.order && dist(u.x, u.y, anchor.x, anchor.y) > 170) orderMove(u, anchor.x + rand(-40, 40), anchor.y + rand(-40, 40)); }
+    if (d.medic) { if (!u.tent && !u.busy && !u.order && dist(u.x, u.y, anchor.x, anchor.y) > 170) orderMove(u, anchor.x + rand(-40, 40), anchor.y + rand(-40, 40)); }
     else if (d.supply) { if (!u.returning && !u.order) { const x = anchor.x + Math.cos(bk) * 110, y = anchor.y + Math.sin(bk) * 110; if (dist(u.x, u.y, x, y) > 230) orderMove(u, x, y); } }
     else if (d.command) { if (!u.order) { const x = anchor.x + Math.cos(bk) * 230, y = anchor.y + Math.sin(bk) * 230; if (dist(u.x, u.y, x, y) > 260) orderMove(u, x, y); } }
     else if (d.engineer) { if (!u.order && !u.working && !u.fixT) aiBuild(T, u, hq); }

@@ -7,6 +7,7 @@ const World = {
   block: new Uint16Array(NCELL),   // id d'obstacle par case (0 = libre)
   vblock: new Uint8Array(NCELL),   // case proche d'un obstacle (pénalité véhicules)
   zone: new Float32Array(NCELL),   // couvert de zone : cratère, tranchée, ruines, épave
+  trench: new Uint8Array(NCELL),   // tranchée : infranchissable pour les véhicules
   resv: new Int32Array(NCELL),     // case de couvert réservée par une unité
   keep: new Uint8Array(NCELL),     // cases à laisser libres (routes, bases)
   obstacles: [null], navDirty: true, ground: null, gctx: null, roads: [], hq: [], pts: [], craters: 0,
@@ -110,7 +111,7 @@ function nearestFree(cx, cy, veh) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const x = cx + dx, y = cy + dy; if (!inb(x, y)) continue; const i = x + y * GW;
-      if (b[i] || (veh && v[i])) continue; const d = dx * dx + dy * dy + Math.random() * 0.5; if (d < bd) { bd = d; best = i; }
+      if (b[i] || (veh && (v[i] || World.trench[i]))) continue; const d = dx * dx + dy * dy + Math.random() * 0.5; if (d < bd) { bd = d; best = i; }
     }
     if (best >= 0) return best;
   }
@@ -122,13 +123,13 @@ function lineFree(ax, ay, bx, by, veh) {
   const hw = veh ? 17 : 6, px = -dy / (d || 1) * hw, py = dx / (d || 1) * hw, b = World.block;
   for (let s = 0; s <= n; s++) {
     const x = ax + dx * s / n, y = ay + dy * s / n;
-    for (let k = -1; k <= 1; k++) { const i = cellIdx(x + px * k, y + py * k); if (i < 0 || b[i]) return false; }
+    for (let k = -1; k <= 1; k++) { const i = cellIdx(x + px * k, y + py * k); if (i < 0 || b[i] || (veh && World.trench[i])) return false; }
   }
   return true;
 }
 function findPath(sx, sy, tx, ty, veh) {
   if (World.navDirty) rebuildNav();
-  const b = World.block, v = World.vblock;
+  const b = World.block, v = World.vblock, tr = World.trench;
   const scx = clamp(Math.floor(sx / CELL), 0, GW - 1), scy = clamp(Math.floor(sy / CELL), 0, GH - 1), start = scx + scy * GW;
   const tcx = clamp(Math.floor(tx / CELL), 0, GW - 1), tcy = clamp(Math.floor(ty / CELL), 0, GH - 1);
   const goal = nearestFree(tcx, tcy, veh); if (goal < 0) return null;
@@ -147,7 +148,7 @@ function findPath(sx, sy, tx, ty, veh) {
     const cx = c % GW, cy = (c - cx) / GW, gc = g[c];
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (!inb(nx, ny)) continue;
-      const ni = nx + ny * GW; if (b[ni] || closed[ni] === cur) continue;
+      const ni = nx + ny * GW; if (b[ni] || closed[ni] === cur || (veh && tr[ni])) continue;
       if (dx && dy && (b[cx + dx + cy * GW] || b[cx + ny * GW])) continue;
       let cost = (dx && dy) ? 1.4142 : 1; if (veh && v[ni]) cost += 7;
       const ng = gc + cost;
@@ -175,7 +176,7 @@ function findPath(sx, sy, tx, ty, veh) {
 // ============================================================
 function genMap(seed) {
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
-  World.block.fill(0); World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
+  World.block.fill(0); World.trench.fill(0); World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
   const M = cx => GW - 1 - cx;
   World.hq = [{ cx: 14, cy: 50 }, { cx: GW - 14, cy: 50 }];
   World.pts = [{ cx: 46, cy: 50, name: 'A' }, { cx: 80, cy: 19, name: 'B' }, { cx: 80, cy: 50, name: 'C' }, { cx: 80, cy: 81, name: 'D' }, { cx: GW - 46, cy: 50, name: 'E' }];

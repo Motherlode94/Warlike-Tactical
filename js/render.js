@@ -38,6 +38,7 @@ function clampCam() {
   c.y = hh * 2 >= WORLD_H + 400 ? WORLD_H / 2 : clamp(c.y, hh - 200, WORLD_H - hh + 260);
 }
 function shown(u) {
+  if (u.inTent) return false;
   if (u.team === G.view || G.reveal) return true;
   if (u.kind === 'struct' && !u.def.hidden && u.type !== 'site') return u.everSeen[G.view];
   return G.time - u.seenAt[G.view] < 0.7;
@@ -96,7 +97,19 @@ function drawSprite(ctx, name, team, x, y, rot, s, alpha) {
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); if (alpha !== undefined) ctx.globalAlpha = alpha;
   ctx.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); ctx.restore();
 }
+function drawTent(ctx, u) {
+  const x = u.x, y = u.y, w = 72, h = 48, red = u.team === 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x - w / 2 + 5, y - h / 2 + 7, w, h);
+  ctx.fillStyle = red ? '#b9a37a' : '#6f7d4a'; rr(ctx, x - w / 2, y - h / 2, w, h, 6); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = red ? '#9f8a62' : '#5b683c'; rr(ctx, x - w / 2 + 3, y, w - 6, h / 2 - 3, 4); ctx.fill();
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - w / 2 + 4, y); ctx.lineTo(x + w / 2 - 4, y); ctx.stroke();
+  ctx.fillStyle = '#f4f1e6'; ctx.beginPath(); ctx.arc(x, y, 13, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#d22b2b'; ctx.fillRect(x - 3, y - 9, 6, 18); ctx.fillRect(x - 9, y - 3, 18, 6);
+  ctx.fillStyle = TEAM_COLORS[u.team]; ctx.fillRect(x - w / 2 + 5, y - h / 2 + 4, 11, 5); ctx.lineWidth = 1; ctx.strokeRect(x - w / 2 + 5, y - h / 2 + 4, 11, 5);
+  if (u.patients.length && u.team === G.view) { ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; const t = u.patients.length + ' en soins'; ctx.strokeText(t, x, y + h / 2 + 10); ctx.fillStyle = '#7dff8a'; ctx.fillText(t, x, y + h / 2 + 10); }
+}
 function drawUnit(ctx, u) {
+  if (u.def.tent) { drawTent(ctx, u); return; }
   const d = u.def, im = Assets.get(d.sprite, u.team); if (!im || !im.width) return;
   let s = d.scale; ctx.save(); ctx.translate(u.x, u.y);
   if (u.kind === 'inf') {
@@ -110,6 +123,12 @@ function drawUnit(ctx, u) {
 }
 function drawBars(ctx, u, sel) {
   const own = u.team === G.view, w = clamp(u.r * 1.8, 16, 54), x = u.x - w / 2, y = u.y - Math.min(u.r, 36) - (u.kind === 'inf' ? 13 : 10);
+  if (u.down && u.stab) {   // stabilisé : ne saigne plus, attend infirmier ou brancardiers
+    ctx.fillStyle = '#eef3e6'; ctx.beginPath(); ctx.arc(u.x, y, 6.5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#3fae55'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#3fae55'; ctx.fillRect(u.x - 1.6, y - 4.5, 3.2, 9); ctx.fillRect(u.x - 4.5, y - 1.6, 9, 3.2);
+    if (u.treat > 0) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - 9, y + 8, 18, 2.5); ctx.fillStyle = '#6dff86'; ctx.fillRect(u.x - 9, y + 8, 18 * clamp(u.treat / 3.5, 0, 1), 2.5); }
+    return;
+  }
   if (u.down) {
     const p = 0.5 + 0.5 * Math.sin(G.time * 6); ctx.fillStyle = `rgba(255,255,255,${0.75 + 0.25 * p})`; ctx.beginPath(); ctx.arc(u.x, y, 6.5, 0, TAU); ctx.fill();
     ctx.fillStyle = '#e02a2a'; ctx.fillRect(u.x - 1.6, y - 4.5, 3.2, 9); ctx.fillRect(u.x - 4.5, y - 1.6, 9, 3.2);
@@ -136,6 +155,7 @@ function drawBars(ctx, u, sel) {
   }
   if (u.def.ammo && u.ammo < (WEAPONS[u.def.weapons[0]].use || 1) && Math.sin(G.time * 7) > -0.3) drawSprite(ctx, 'ammo', 0, u.x, y - 11, 0, 0.13);
   if (u.working) drawSprite(ctx, 'repair', 0, u.x, y - 11, 0, 0.12);
+  if (u.aid || u.carry) drawSprite(ctx, 'medkit', 0, u.x, y - 11, 0, 0.11);
 }
 
 function draw() {
@@ -169,7 +189,10 @@ function draw() {
     if (u.dead || !inView(u.x, u.y, 140) || !shown(u)) continue; vis.push(u);
     (u.kind === 'struct' ? structs : u.kind === 'inf' ? inf : u.kind === 'veh' ? veh : air).push(u);
   }
-  const ring = u => { ctx.strokeStyle = u.team === G.view ? '#7dff8a' : '#ff6a5a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(u.x, u.y, Math.min(u.r, 44) + 4, 0, TAU); ctx.stroke(); };
+  const ring = u => {
+    ctx.strokeStyle = u.team === G.view ? '#7dff8a' : '#ff6a5a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(u.x, u.y, Math.min(u.r, 44) + 4, 0, TAU); ctx.stroke();
+    if (u.ft && u.sq && u.sq.teams === 2 && u.team === G.view) { ctx.fillStyle = u.ft === 1 ? '#ffc247' : '#6fd3ff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(u.ft, u.x, u.y + Math.min(u.r, 44) + 11); }
+  };
   for (const u of structs) {
     if (u.tcells) {   // chantier de tranchée : les cases à creuser
       const k = clamp(u.progress / u.need, 0, 1);

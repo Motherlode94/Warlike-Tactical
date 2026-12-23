@@ -39,7 +39,7 @@ const UNITS = {
   scout:         { name: 'Éclaireur', kind: 'inf', sprite: 'scout', scale: 0.3, face: 0.78, r: 8, hp: 85, speed: 76, vision: 520, cost: 60, pop: 1, time: 6, weapons: ['sniper'], ammo: 50, stealth: true,
                    desc: 'Tireur de précision, grande portée de vue. Repère pour l’artillerie.' },
   medic:         { name: 'Infirmier', kind: 'inf', sprite: 'medic', scale: 0.3, face: 1.2, r: 8, hp: 100, speed: 68, vision: 300, cost: 60, pop: 1, time: 6, weapons: ['pistol'], ammo: 0, medic: true,
-                   desc: 'Va chercher les blessés à terre et les soigne automatiquement.' },
+                   desc: 'Soigne les blessés sur place et les remet debout. Prioritaire sur ceux qui saignent encore.' },
   engineer:      { name: 'Sapeur', kind: 'inf', sprite: 'engineer', scale: 0.3, face: 1.0, r: 8, hp: 100, speed: 60, vision: 300, cost: 60, pop: 1, time: 6, weapons: ['smg'], ammo: 80, engineer: true,
                    desc: 'Construit défenses, tranchées et mines. Répare les véhicules.' },
   // ---------- Véhicules ----------
@@ -80,12 +80,14 @@ const UNITS = {
                    desc: 'Missiles contre drones, hélicoptères.' },
   radar:         { name: 'Radar', kind: 'struct', sprite: 'radar', scale: 0.4, r: 26, fw: 2, fh: 2, hp: 380, armor: 1, vision: 760, cost: 150, time: 14, weapons: [], ammo: 0, detector: true,
                    desc: 'Très grande portée de détection, y compris les mines.' },
+  medtent:       { name: 'Tente médicale', kind: 'struct', tent: true, r: 34, fw: 3, fh: 2, hp: 320, vision: 220, cost: 170, time: 14, weapons: [], ammo: 0, low: true,
+                   desc: 'Poste de secours avec deux brancardiers : ils vont chercher les blessés et les ramènent. Un blessé en ressort rétabli ; l’infanterie proche est soignée.' },
   mine:          { name: 'Mine antichar', kind: 'struct', sprite: 'mine', scale: 0.22, r: 8, fw: 0, fh: 0, hp: 30, vision: 0, cost: 25, time: 3, weapons: [], ammo: 0, mine: { dmg: 420, ap: 6, splash: 40 }, hidden: true,
                    desc: 'Invisible pour l’ennemi. Explose sous les véhicules.' },
   sandbag:       { name: 'Sacs de sable', kind: 'struct', terrain: 'sandbag', fw: 3, fh: 1, hp: 1, cost: 15, time: 3, weapons: [], r: 30,
                    desc: 'Mur bas : couvert pour l’infanterie (R pour pivoter).' },
   trench:        { name: 'Tranchée', kind: 'struct', terrain: 'trench', fw: 1, fh: 1, hp: 1, cost: 6, perCell: true, time: 1.1, weapons: [], r: 16,
-                   desc: 'Tracez-la à la souris, bouton enfoncé : 6 par case. Couvert excellent contre tirs et obus.' },
+                   desc: 'Tracez-la à la souris, bouton enfoncé : 6 par case. Couvert excellent pour l’infanterie, infranchissable pour les véhicules. Un obus lourd peut la combler.' },
   // ---------- Escouades préformées (recrutées d'un bloc au QG) ----------
   squad_rifle:   { name: 'Groupe de combat', kind: 'squad', sprite: 'rifleman', members: ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'medic'],
                    cost: 350, pop: 7, time: 20, weapons: [], desc: 'Escouade complète : 4 fusiliers, mitrailleur, antichar, infirmier. Moins chère qu’à l’unité.' },
@@ -98,7 +100,7 @@ for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNIT
 const TRAIN_LIST = ['squad_rifle', 'squad_support', 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'medic', 'engineer',
                     'buggy', 'apc', 'ifv', 'tank', 'artillery', 'anti_air', 'supply_truck', 'command_truck',
                     'drone', 'fixed_drone', 'helicopter', 'transport_helicopter'];
-const BUILD_LIST = ['sandbag', 'trench', 'mine', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
+const BUILD_LIST = ['sandbag', 'trench', 'mine', 'medtent', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
 
 const FORMATIONS = { line: 'Ligne', column: 'Colonne', wedge: 'Coin', spread: 'Dispersé' };
 const SQUAD_NAMES = 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whisky X-Ray Yankee Zulu'.split(' ');

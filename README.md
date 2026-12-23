@@ -27,9 +27,16 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 - **Sécuriser la zone** — défense tous azimuts : armes lourdes face à l'ennemi, flancs et arrières couverts,
   chacun regagne son poste après l'accrochage. L'IA tient ses points de contrôle de la même façon.
 - **Tranchées tracées** — le sapeur trace à la souris, 6 de ravitaillement par case, creusées segment par segment.
+  Infranchissables pour les véhicules, qui les contournent ; un obus lourd ou une bombe les comble.
 - **Suppression** — les tirs clouent les soldats au sol (plus lents, moins précis). Les grenades délogent
   l'ennemi retranché, qui tente de s'écarter.
-- **Blessés** — un soldat touché tombe et saigne ; les infirmiers (ou l'hélicoptère sanitaire) vont le relever.
+- **Chaîne de secours** — un soldat touché tombe et saigne. Un camarade le rejoint, le tire à couvert et stoppe
+  le saignement ; l'infirmier le remet debout sur place ; les brancardiers de la tente médicale vont chercher
+  les blessés et les ramènent, ils en ressortent rétablis et rejoignent leur escouade. L'hélicoptère sanitaire
+  relève aussi ceux qu'il survole.
+- **Équipes de tir** — toute escouade d'au moins quatre combattants se divise en équipe 1 (appui : mitrailleur,
+  antichar, éclaireur) et équipe 2 (assaut). Tab passe de l'une à l'autre ; B active la progression par bonds :
+  une équipe avance pendant que l'autre couvre.
 - **Ravitaillement** — munitions limitées ; les camions distribuent puis font la navette avec le QG.
 - **Terrain destructible** — les obus rasent bâtiments et murets et creusent des cratères qui servent de couvert.
 - **Génie** — sacs de sable, tranchées, mines, nids de mitrailleuse, postes antichar, sol-air, radar, QG avancé.
@@ -47,6 +54,7 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 | Attaque-déplacement | touche à gauche de Z/W (A en AZERTY, Q en QWERTY) puis clic |
 | Escouade | G : former · Alt+clic : un seul membre · bouton Dissoudre |
 | Formation · sécuriser la zone | C (ou boutons) · V puis clic |
+| Équipes de tir · bonds | Tab · B |
 | Tranchée | sapeur sélectionné, bouton Tranchée, tracer en maintenant le clic (Maj : enchaîner) |
 | Halte · frappe aérienne | X · F |
 | Construction | sélectionner un sapeur, choisir, cliquer · R pivote · Échap annule |
@@ -75,5 +83,5 @@ tools/extract_sprites.py    régénère assets/rts depuis la planche
 ## Pistes pour la suite
 
 Vue isométrique, animations de marche, tourelles indépendantes, transport de troupes (blindé, hélicoptère),
-équipes de tir, chaîne sanitaire (tente, ambulance), routes de ravitaillement coupables, campagne, multijoueur,
+ambulance motorisée, routes de ravitaillement coupables, campagne, multijoueur,
 commandes tactiles.

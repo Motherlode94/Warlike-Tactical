@@ -29,7 +29,7 @@ function selSquads() {
   for (const u of G.sel) { const q = u.sq; if (q && q.team === G.view && !out.includes(q) && q.members.every(m => m.dead || set.has(m))) out.push(q); }
   return out;
 }
-function manualFlags(units) { for (const u of units) { u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; } }
+function manualFlags(units) { for (const u of units) { u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; if (u.sq) u.sq.adv = null; } }
 // Chaque escouade complète garde sa formation ; les unités isolées forment un groupe à part. Les groupes se rangent côte à côte.
 function groupMove(units, x, y, type) {
   units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead); if (!units.length) return;
@@ -42,11 +42,14 @@ function groupMove(units, x, y, type) {
   for (const g of groups) { g.w = formationWidth(g.units, g.f); let lx = 0; for (const u of g.units) lx += u.x * px + u.y * py; g.lat = lx / g.units.length; }
   groups.sort((g, h) => g.lat - h.lat);
   let total = -30; for (const g of groups) total += g.w + 30; let off = -total / 2;
+  manualFlags(units);
   for (const g of groups) {
     const c = off + g.w / 2; off += g.w + 30;
-    formationMove(g.units, x + px * c, y + py * c, g.f, type, { ang: a }); if (g.sq) g.sq.secure = null;
+    if (g.sq && g.sq.bound && g.sq.teams === 2) boundMove(g.sq, x + px * c, y + py * c, type);   // progression par bonds
+    else formationMove(g.units, x + px * c, y + py * c, g.f, type, { ang: a });
+    if (g.sq) g.sq.secure = null;
   }
-  manualFlags(units); marker(type === 'amove' ? 'amove' : 'move', x, y); Sfx.play('click', 0.5);
+  marker(type === 'amove' ? 'amove' : 'move', x, y); Sfx.play('click', 0.5);
 }
 function secureSel(w) {
   const mob = myUnits().filter(u => u.kind !== 'struct' && !u.down); if (!mob.length) return;
@@ -55,6 +58,10 @@ function secureSel(w) {
   for (const q of selSquads()) q.secure = { x: w.x, y: w.y, r };
   marker('amove', w.x, w.y); Sfx.play('click', 0.5); say('Zone à sécuriser désignée');
 }
+// Escouade à deux équipes de tir dont relève toute la sélection
+function selTeamSquad() { const u0 = myUnits()[0], q = u0 && u0.sq; return q && q.teams === 2 && myUnits().every(u => u.sq === q) ? q : null; }
+function selectTeam(q, k) { selectUnits(q.members.filter(m => !m.dead && !m.down && (!k || m.ft === k)), false, true); }
+function toggleBound() { const qs = selSquads().filter(q => q.teams === 2); if (!qs.length) { say('Il faut une escouade d’au moins quatre combattants', 'bad'); return; } const on = !qs[0].bound; for (const q of qs) { q.bound = on; if (!on) q.adv = null; } say(on ? 'Progression par bonds : une équipe avance, l’autre couvre' : 'Progression groupée'); UI.sig = ''; }
 function formSquad() {
   const mob = myUnits().filter(u => (u.kind === 'inf' || u.kind === 'veh') && !u.down); if (mob.length < 2) { say('Sélectionnez au moins deux unités au sol', 'bad'); return; }
   const q = makeSquad(G.view, mob); pruneSquads(); q.formation = UI.formation; say('Escouade ' + q.name + ' formée (' + mob.length + ')', 'good'); UI.sig = '';
@@ -94,7 +101,7 @@ function contextOrder(w) {
   if (sel.every(u => u.kind === 'struct')) { for (const u of sel) if (u.def.hq) u.rally = { x: w.x, y: w.y }; marker('move', w.x, w.y); return; }
   const mob = sel.filter(u => u.kind !== 'struct' && !u.down), t = pickUnit(w.x, w.y, false);
   if (t && t.team !== G.view) {
-    for (const u of mob) { if (u.def.weapons.length || u.def.kamikaze) orderAttack(u, t); else orderMove(u, t.x, t.y); u.manualT = G.time + 6; }
+    for (const u of mob) { if (u.def.weapons.length || u.def.kamikaze) orderAttack(u, t); else orderMove(u, t.x, t.y); u.manualT = G.time + 6; if (u.sq) u.sq.adv = null; }
     marker('attack', t.x, t.y); Sfx.play('click', 0.5); return;
   }
   if (t && t.type === 'site') {
@@ -148,7 +155,7 @@ function initInput() {
     const d = UI.drag; if (e.button !== 0 || !d) return; UI.drag = null; const b = R.box; R.box = null;
     if (d.moved && b) {
       const a = toWorld(b.x0, b.y0), c = toWorld(b.x1, b.y1); let list = [];
-      for (const u of G.units) if (!u.dead && u.team === G.view && !u.def.strike && !u.def.mine && u.type !== 'site' && u.x >= a.x && u.x <= c.x && u.y >= a.y && u.y <= c.y) list.push(u);
+      for (const u of G.units) if (!u.dead && !u.inTent && u.team === G.view && !u.def.strike && !u.def.mine && u.type !== 'site' && u.x >= a.x && u.x <= c.x && u.y >= a.y && u.y <= c.y) list.push(u);
       if (list.some(u => u.kind !== 'struct')) list = list.filter(u => u.kind !== 'struct' && !u.down);
       if (list.length || !e.shiftKey) selectUnits(list, e.shiftKey, e.altKey);
     } else {
@@ -171,7 +178,9 @@ function initInput() {
     if (e.code === 'Escape') { if (!$('help').classList.contains('hidden')) toggleHelp(false); else if (UI.mode) setMode(null); else selectUnits([]); }
     else if (e.code === 'KeyP') togglePause();
     else if (e.code === 'KeyQ') { if (myUnits().some(u => u.kind !== 'struct')) setMode('amove'); }
-    else if (e.code === 'KeyX') { for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; } }
+    else if (e.code === 'KeyX') { for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }
+    else if (e.code === 'KeyB') toggleBound();
+    else if (e.code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
     else if (e.code === 'KeyF') startStrike();
     else if (e.code === 'KeyG') formSquad();
     else if (e.code === 'KeyV') { if (myUnits().some(u => u.kind !== 'struct')) setMode('secure'); }
@@ -224,7 +233,9 @@ function doAct(act, shift) {
   else if (a === 'squad') formSquad();
   else if (a === 'disband') disbandSel();
   else if (a === 'amove') setMode('amove');
-  else if (a === 'stop') { for (const u of myUnits()) orderStop(u); }
+  else if (a === 'stop') { for (const u of myUnits()) { orderStop(u); if (u.sq) u.sq.adv = null; } }
+  else if (a === 'team') { const q = selTeamSquad(); if (q) selectTeam(q, +type); }
+  else if (a === 'bound') toggleBound();
   else if (a === 'strike') startStrike();
 }
 
@@ -242,7 +253,7 @@ function drawnIcon(type) {   // icônes dessinées pour ce qui n'a pas de sprite
   else { g.lineCap = 'round'; for (const p of [[30, '#3a2e20'], [22, '#5b4832'], [13, '#2c2218']]) { g.strokeStyle = p[1]; g.lineWidth = p[0]; g.beginPath(); g.moveTo(20, 60); g.lineTo(46, 40); g.lineTo(76, 44); g.stroke(); } }
   return ICONS[type] = c.toDataURL();
 }
-const BUILD_ICON = { sandbag: 'cover', trench: 'crater', mine: 'mine', cover: 'cover', turret: 'turret', missile_turret: 'missile_turret', radar: 'radar', bunker: 'bunker' };
+const BUILD_ICON = { sandbag: 'cover', trench: 'crater', medtent: 'medkit', mine: 'mine', cover: 'cover', turret: 'turret', missile_turret: 'missile_turret', radar: 'radar', bunker: 'bunker' };
 function rebuildPanel() {
   const sel = G.sel.filter(u => !u.dead), info = $('sel-info'), cmds = $('cmds');
   if (!sel.length) { info.innerHTML = ''; cmds.innerHTML = ''; return; }
@@ -253,8 +264,8 @@ function rebuildPanel() {
       (own && u.def.ammo ? '<div class="bar am"><i id="si-am"></i></div>' : '') + `<div id="si-extra"></div>` + (u.queue ? '<div class="queue" id="si-queue"></div>' : '');
   } else {
     const by = {}; for (const u of sel) by[u.type] = (by[u.type] || 0) + 1;
-    const one = sq.length === 1 && sel.every(u => u.sq === sq[0]);
-    h = (one ? `<h3>Escouade ${sq[0].name}</h3><div class="st" id="sq-state">${sel.length} · ${FORMATIONS[sq[0].formation]}${sq[0].secure ? ' · sécurise la zone' : ''}</div>` : `<h3>${sel.length} unités${sq.length ? ' · ' + sq.map(q => q.name).join(', ') : ''}</h3>`) + `<div class="grp">` + Object.keys(by).map(t => `<button data-type="${t}" data-tip="${UNITS[t].name}|Cliquer pour ne garder que ce type"><img src="${icon(UNITS[t].sprite || 'repair')}" alt="">${by[t]}</button>`).join('') + '</div>';
+    const one = sq.length === 1 && sel.every(u => u.sq === sq[0]), tq = selTeamSquad(), part = tq && !sq.length && sel.every(u => u.ft === sel[0].ft) ? sel[0].ft : 0;
+    h = (one ? `<h3>Escouade ${sq[0].name}</h3><div class="st" id="sq-state">${sel.length} · ${FORMATIONS[sq[0].formation]}${sq[0].secure ? ' · sécurise la zone' : ''}</div>` : part ? `<h3>${tq.name} — équipe ${part}</h3><div class="st">${part === 1 ? 'Appui' : 'Assaut'} · ${sel.length}</div>` : `<h3>${sel.length} unités${sq.length ? ' · ' + sq.map(q => q.name).join(', ') : ''}</h3>`) + `<div class="grp">` + Object.keys(by).map(t => `<button data-type="${t}" data-tip="${UNITS[t].name}|Cliquer pour ne garder que ce type"><img src="${icon(UNITS[t].sprite || 'repair')}" alt="">${by[t]}</button>`).join('') + '</div>';
   }
   if (own) {
     const hq = sel.find(u => u.def.hq), eng = sel.some(u => u.def.engineer), mob = sel.some(u => u.kind !== 'struct');
@@ -265,6 +276,13 @@ function rebuildPanel() {
       const cur = sq.length ? sq[0].formation : UI.formation, grd = sel.filter(u => u.kind === 'inf' || u.kind === 'veh').length;
       c += '<span class="cmdsep"></span>' + Object.keys(FORMATIONS).map(f => `<button class="cmd txt sm${cur === f ? ' on' : ''}" data-act="form:${f}" data-tip="Formation : ${FORMATIONS[f]}|${{ line: 'De front : puissance de feu maximale vers l’avant.', column: 'En file : rapide sur route, vulnérable de face.', wedge: 'En pointe : bon compromis en terrain inconnu.', spread: 'Espacée : limite les pertes sous l’artillerie.' }[f]} Touche C pour changer.">${FORMATIONS[f]}</button>`).join('');
       if (grd >= 2 && !(sq.length === 1 && sel.every(u => u.sq === sq[0]))) c += `<button class="cmd txt" data-act="squad" data-tip="Former une escouade|Les unités sélectionnées deviennent une escouade : un clic les sélectionne toutes, elles se déplacent en formation. Alt+clic pour sélectionner un seul membre.">Former escouade [G]</button>`;
+      const tq = selTeamSquad();
+      if (tq) {
+        const n1 = tq.members.filter(m => !m.dead && m.ft === 1).length, n2 = tq.members.filter(m => !m.dead && m.ft === 2).length, cur = sq.length ? 0 : sel.every(u => u.ft === sel[0].ft) ? sel[0].ft : -1;
+        c += '<span class="cmdsep"></span>' + `<button class="cmd txt sm${cur === 1 ? ' on' : ''}" data-act="team:1" data-tip="Équipe 1 — appui|Mitrailleur, antichar, éclaireur. Fixez l’ennemi avec elle pendant que l’autre contourne. Tab pour passer d’une équipe à l’autre.">Éq. 1 appui (${n1})</button><button class="cmd txt sm${cur === 2 ? ' on' : ''}" data-act="team:2" data-tip="Équipe 2 — assaut|Les fusiliers : l’équipe qui manœuvre et donne l’assaut.">Éq. 2 assaut (${n2})</button>` +
+          (sq.length ? '' : `<button class="cmd txt sm" data-act="team:0" data-tip="Toute l’escouade|Resélectionne l’escouade entière.">Toute</button>`);
+      }
+      if (sq.some(q => q.teams === 2)) c += `<button class="cmd txt sm${sq.some(q => q.bound) ? ' on' : ''}" data-act="bound" data-tip="Progression par bonds|Activé, l’escouade se déplace par bonds alternés : une équipe avance d’une centaine de pas et se met à couvert pendant que l’autre la protège, puis on inverse. Plus lent, bien plus sûr au contact.">Bonds [B]</button>`;
       if (sq.length) c += `<button class="cmd txt" data-act="disband" data-tip="Dissoudre|Les membres redeviennent des unités isolées.">Dissoudre</button>`;
     }
     if (eng) c += '<span class="cmdsep"></span>' + BUILD_LIST.map(t => cmdBtn('build:' + t, BUILD_ICON[t], UNITS[t]).replace('class="cmd"', 'class="cmd' + ((UI.mode === 'place' && UI.placeType === t) || (UI.mode === 'trench' && t === 'trench') ? ' on' : '') + '"')).join('');
@@ -272,7 +290,10 @@ function rebuildPanel() {
   info.innerHTML = h; cmds.innerHTML = c;
 }
 function unitState(u) {
-  if (u.down) return 'Blessé — saignement ' + Math.ceil(u.bleed) + ' s';
+  if (u.down) return u.stab ? (u.carrier ? 'Blessé — transporté vers la tente' : 'Blessé stabilisé — attend infirmier ou brancardiers') : u.carrier ? 'Blessé — un camarade le tire à couvert' : 'Blessé — saignement ' + Math.ceil(u.bleed) + ' s';
+  if (u.aid) return { go: 'Court secourir un camarade', drag: 'Tire un blessé à couvert', treat: 'Premiers soins' }[u.aid.phase];
+  if (u.tent) return u.carry ? 'Brancardier — ramène un blessé' : u.fetch ? 'Brancardier — va chercher un blessé' : 'Brancardier — en attente à la tente';
+  if (u.def.tent) return u.patients.length ? 'Blessés en soins : ' + u.patients.length : 'Aucun blessé en soins';
   if (u.type === 'site') return 'Construction ' + Math.floor(100 * u.progress / u.need) + ' %';
   if (u.kind === 'inf') { if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
   if (u.def.supply) return u.returning ? 'Retour au dépôt' : 'Ravitaille (' + Math.round(u.cargo) + '/' + u.def.cargo + ')';
@@ -303,7 +324,7 @@ function updateHud(dt) {
   $('msgs').innerHTML = G.msgs.filter(m => G.time - m.t < 5).map(m => `<div class="${m.cls}">${m.text}</div>`).join('');
   $('mode').textContent = UI.mode === 'place' ? 'Construire : ' + UNITS[UI.placeType].name + ' — clic pour placer, R pour pivoter, Échap pour annuler' : UI.mode === 'trench' ? 'Tranchée — maintenez le clic et tracez (Maj : enchaîner, Échap : annuler)' : UI.mode === 'secure' ? 'Sécuriser la zone — cliquez le centre de la zone' : UI.mode === 'amove' ? 'Attaque-déplacement — cliquez la destination' : UI.mode === 'strike' ? 'Frappe aérienne — cliquez la cible' : G.paused ? 'PAUSE' : '';
   // panneau
-  const sig = G.sel.map(u => u.id + (u.sq ? 'q' + u.sq.id + u.sq.formation + (u.sq.secure ? 's' : '') : '')).join(',') + '|' + UI.mode + UI.placeType + UI.formation;
+  const sig = G.sel.map(u => u.id + (u.sq ? 'q' + u.sq.id + u.sq.formation + (u.sq.secure ? 's' : '') + (u.sq.bound ? 'b' : '') + u.sq.teams + u.ft : '')).join(',') + '|' + UI.mode + UI.placeType + UI.formation;
   if (sig !== UI.sig) { UI.sig = sig; rebuildPanel(); }
   const sel = G.sel;
   if (sel.length === 1) {
