@@ -271,6 +271,12 @@ WT.scenarios = [
     const z1 = hitZone(foe, tk, null, true), fl = G.teams[0].flanks || 0, caisse = (zones.side || 0) + (zones.rear || 0);
     return { ok: z0 === 'front' && z1 !== 'front' && fl >= 1 && caisse >= 1, detail: `parti de face à 320 px, le char finit côté ${HIT_ZONE[z1].nom} (${fl} manœuvre) ; coups au but : ${caisse} dans le flanc ou l’arrière de la caisse, ${zones.front || 0} dans la plaque avant, ${(zones.tfront || 0) + (zones.tside || 0) + (zones.trear || 0)} dans la tourelle` };
   } },
+  { id: 'convoi_detruit', titre: 'Un camion de convoi détruit : chargement perdu, la partie continue', seed: 505, run() {
+    const T = G.teams[0]; T.ai = false; T.pending = 80; T.convT = 0.1; const s0 = T.supply; WT.run(0.5);
+    const l = G.units.find(u => u.def.convoy && u.team === 0); if (!l) return { ok: false, detail: 'aucun camion parti' };
+    const charge = Math.round(l.haul); killUnit(l); WT.run(3);
+    return { ok: charge >= 80 && l.dead && Math.round(T.supply - s0) === 0, detail: `camion parti avec ${charge} de ravitaillement, détruit en route : ${Math.round(T.supply - s0)} livré, simulation poursuivie sans erreur` };
+  } },
   // ---- WT.UI.01 : lisibilité tactique
   { id: 'apercu_et_orientation', titre: 'L’aperçu ne donne aucun ordre ; l’orientation choisie est respectée', seed: 401, run() {
     const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };

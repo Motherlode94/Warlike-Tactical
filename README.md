@@ -218,7 +218,7 @@ refus d'ordre · cloué au sol · gagne un abri · exécute un ordre · initiati
 
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue vingt-cinq situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue vingt-six situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 

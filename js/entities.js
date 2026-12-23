@@ -336,7 +336,7 @@ function killUnit(u) {
   if (u.pax && u.pax.length) { const px = u.pax.slice(); unloadVehicle(u); for (const c of px) if (!c.dead) damage(c, u.kind === 'air' ? rand(70, 170) : rand(35, 120), null, true); }   // passagers éjectés de l'épave
   if (u.kind === 'inf') shockNear(u);
   if (u.kind === 'veh' && !u.abandoned && u.def.crew) bailCrew(u, 0.35, true);   // une partie de l'équipage s'extrait de l'épave
-  if (u.def.convoy && u.load > 0) { if (u.team === G.view) say('Convoi détruit : ' + Math.round(u.load) + ' de ravitaillement perdu', 'bad'); else if (visibleTo(u, G.view)) say('Convoi ennemi détruit', 'good'); }
+  if (u.def.convoy && u.haul > 0) { if (u.team === G.view) say('Convoi détruit : ' + Math.round(u.haul) + ' de ravitaillement perdu', 'bad'); else if (visibleTo(u, G.view)) say('Convoi ennemi détruit', 'good'); }
   if (u.patients) for (const p of u.patients) p.u.inTent = null;   // la tente tombe : les blessés restent à terre
   if (u.load) for (const c of u.load) { c.inTent = null; c.x = u.x + rand(-14, 14); c.y = u.y + rand(-14, 14); }
   const d = u.def;
