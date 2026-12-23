@@ -629,7 +629,7 @@ function bailCrew(v, p, hurt) {
 }
 function abandonVehicle(v) {
   if (v.pax && v.pax.length) unloadVehicle(v);
-  const crew = bailCrew(v, 1, false); const hq = teamHQ(v.team); if (hq && G.teams[v.team].ai) for (const c of crew) orderMove(c, hq.x + rand(-80, 80), hq.y + rand(-80, 80), 'move');
+  const crew = bailCrew(v, 1, false); const hq = teamHQ(v.team); if (hq && G.teams[v.team].ai) { const a = Math.atan2(hq.y - v.y, hq.x - v.x); for (const c of crew) orderMove(c, v.x + Math.cos(a) * 150 + rand(-30, 30), v.y + Math.sin(a) * 150 + rand(-30, 30), 'move'); }   // l'équipage se replie d'une centaine de mètres et attend
   if (v.sq) leaveSquad(v);
   v.abandoned = true; v.capTeam = -1; v.crewIn = 0; v.order = null; v.path = null; v.want = null; v.target = null; v.moving = false; v.escT = 0;
   G.sel = G.sel.filter(u => u !== v);
@@ -663,6 +663,25 @@ function orderBridge(u) {
   for (let k = 4; k <= 60; k++) for (const s of [1, -1]) { const cx = cx0 + s * k; if (inb(cx, cy) && World.trench[cx + cy * GW] === 2) {
     orderMove(u, (cx - s * 2 + 0.5) * CELL, u.y, 'move'); u.bridgeT = G.time + 60; return 'go'; } }
   return 'none';
+}
+// IA : reprendre les véhicules abandonnés à portée quand le calme est revenu, et jeter le pont entre deux passages
+function aiSupport() {
+  for (const v of G.units) {
+    if (v.dead) continue;
+    if (v.abandoned) {
+      if (G.time < (v.capT || 0) || G.time - (v.lastHitT || -9) < 6) continue;
+      for (const A of G.teams) { if (!A.ai) continue;
+        let foe = false; forNear(v.x, v.y, 300, e => { if (!e.dead && !e.down && e.team !== A.id && !e.abandoned && e.kind !== 'struct' && e.def.weapons.length && dist(e.x, e.y, v.x, v.y) < 300) foe = true; }); if (foe) continue;
+        const c = []; forNear(v.x, v.y, 280, u => { if (u.team === A.id && u.kind === 'inf' && !u.dead && !u.down && !u.inV && !u.inB && !u.def.medic && dist(u.x, u.y, v.x, v.y) < 280) c.push(u); });
+        const need = crewNeed(v) - (v.capTeam === A.id ? v.crewIn : 0); if (c.length < need) continue;
+        c.sort((a, b) => (b.type === 'crewman') - (a.type === 'crewman') || dist(a.x, a.y, v.x, v.y) - dist(b.x, b.y, v.x, v.y));
+        for (const u of c.slice(0, need)) { orderBoard(u, v); u.manualT = G.time + 12; } v.capT = G.time + 14; break; }
+    } else if (v.def.bridger && !v.bridgeUsed && G.teams[v.team].ai && !(v.bridgeT > G.time)) {
+      if (v.brRow === undefined) { let b = 0, bd = 1e9; for (const r of [27, 42, 58, 73]) { const dd = Math.abs(r * CELL - v.y); if (dd < bd) { bd = dd; b = r; } } v.brRow = b; }
+      const ry = v.brRow * CELL + 12;
+      if (Math.abs(v.y - ry) > 30) { if (!v.order) orderMove(v, v.x, ry, 'move'); } else orderBridge(v);
+    }
+  }
 }
 function denied(team, type) { const F = FACTIONS[G.teams[team] ? G.teams[team].fac : team]; if (!F) return false; if (F.deny.includes(type)) return true; const d = UNITS[type]; return !!(d.squadOf && d.squadOf.some(k => F.deny.includes(k))); }
 // Camion atelier et brouilleur : effets de zone, deux fois par seconde

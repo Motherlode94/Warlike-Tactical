@@ -291,6 +291,13 @@ def make_special(sub):
             for yy in range(16, 36 + int(h0 * 0.86) - 6, 13): cv2.line(col, (x0 + 2, yy), (x0 + int(w * 0.18) - 2, yy), STEEL_D, 3)
         for yy in (0.2, 0.5, 0.8): bar(col, m, int(w * 0.40), int(h * yy), int(w * 0.60), int(h * yy), 5, YEL, 2)
     shape(im, d); wr(sub, 'bridgelayer', im)
+    # Le même char une fois le pont posé : plate-forme vide, vérins repliés
+    im = np.zeros((h0 + 36, w0, 4), np.uint8); im[36:, :] = src
+    def d2(col, m):
+        box(col, m, int(w * 0.24), 48 + int(h0 * 0.18), int(w * 0.76), 36 + int(h0 * 0.80), OLD)
+        for sx in (0.30, 0.66): bar(col, m, int(w * sx), 36 + int(h0 * 0.24), int(w * sx), 36 + int(h0 * 0.74), 6, STEEL_D, 2)
+        bar(col, m, int(w * 0.34), 36 + int(h0 * 0.30), int(w * 0.66), 36 + int(h0 * 0.30), 5, YEL, 2)
+    shape(im, d2); wr(sub, 'bridgelayer_empty', im)
     # MRAP : caisse haute sur roues, pare-brise, tourelleau
     im = tint(base(sub, 'apc'), sat=0.8, val=0.9); h, w = im.shape[:2]
     def d(col, m):

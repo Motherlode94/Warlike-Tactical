@@ -67,6 +67,7 @@ function simStep(dt) {
     if (u.kind === 'struct') updateStruct(u, dt); else if (u.kind === 'air') updateAir(u, dt); else updateGround(u, dt);
   }
   G.boundT = (G.boundT || 0) - dt; if (G.boundT <= 0) { G.boundT = 0.3; updateBounds(); }
+  G.aiSupT = (G.aiSupT || 0) - dt; if (G.aiSupT <= 0) { G.aiSupT = 2; aiSupport(); }
   G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); }
   separate(); updateProjs(dt); updateFx(dt); updatePoints(dt); economy(dt);
   for (const T of G.teams) if (T.ai) aiThink(T, dt);
@@ -92,7 +93,7 @@ function aiPick(T, cnt) {
   if (m > 1.5) { add('buggy', 1, 2); add('apc', 1.6, 3); add('drone', 1.2, 3); add('fixed_drone', 0.8, 1); }
   if (m > 2) { add('deminer', 0.5, 1); add('sniper', 0.7, 2); add('commando', 0.9, 3); add('mrap', 1.2, 2); add('mortar', 1, 2); add('manpads', enemyAir ? 2 : 0, 2); }
   if (m > 3) { add('ambulance', 0.9, 1); add('droneop', 0.8, 2); add('loiter', 0.8, 2); }
-  if (m > 5) { add('atgm_team', 1, 2); add('repair_truck', 0.7, 1); add('ew_truck', enemyDrones ? 2 : 0.3, 1); add('jammer', enemyDrones ? 2 : 0.2, 2); add('shahed', 0.9, 2); add('atgm_buggy', 1, 2); add('sam_apc', enemyAir ? 1.5 : 0, 2); }
+  if (m > 5) { add('bridgelayer', G.units.some(u => !u.dead && u.team === team && u.def.bridger) ? 0 : 0.5, 1); add('atgm_team', 1, 2); add('repair_truck', 0.7, 1); add('ew_truck', enemyDrones ? 2 : 0.3, 1); add('jammer', enemyDrones ? 2 : 0.2, 2); add('shahed', 0.9, 2); add('atgm_buggy', 1, 2); add('sam_apc', enemyAir ? 1.5 : 0, 2); }
   if (m > 8) { add('mlrs', 0.8, 1); add('tos', 0.8, 1); add('ucav', 0.6, 1); add('assault_helicopter', 0.5, 1); }
   if (m > 4) { add('ifv', 2.2); add('tank', 1.6); add('artillery', 1, 2); add('command_truck', 1.2, 1); add('anti_air', enemyAir ? 3 : 0.4, enemyAir ? 3 : 1); add('supply_truck', 0.5, 2); }
   if (m > 8) { add('tank', 2); add('helicopter', 1.3, 2); add('transport_helicopter', 0.4, 1); }
