@@ -83,6 +83,10 @@ function aiPick(T, cnt) {
   if (c('engineer') < 1) add('engineer', 3); else add('engineer', 0.4, 2);
   add('rifleman', 4); add('squad_rifle', m > 2 ? 1.6 : 0); add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
   if (m > 1.5) { add('buggy', 1, 2); add('apc', 1.6, 3); add('drone', 1.2, 3); add('fixed_drone', 0.8, 1); }
+  if (m > 2) { add('mortar', 1, 2); add('manpads', enemyAir ? 2 : 0, 2); }
+  if (m > 3) { add('ambulance', 0.9, 1); add('droneop', 0.8, 2); add('loiter', 0.8, 2); }
+  if (m > 5) { add('atgm_buggy', 1, 2); add('sam_apc', enemyAir ? 1.5 : 0, 2); }
+  if (m > 8) { add('mlrs', 0.8, 1); add('ucav', 0.6, 1); }
   if (m > 4) { add('ifv', 2.2); add('tank', 1.6); add('artillery', 1, 2); add('command_truck', 1.2, 1); add('anti_air', enemyAir ? 3 : 0.4, enemyAir ? 3 : 1); add('supply_truck', 0.5, 2); }
   if (m > 8) { add('tank', 2); add('helicopter', 1.3, 2); add('transport_helicopter', 0.4, 1); }
   let tot = 0; for (const w of W) tot += w[1]; let r = Math.random() * tot;
@@ -125,7 +129,8 @@ function aiThink(T, dt) {
   // --- escouades ---
   const free = mine.filter(u => u.kind !== 'struct' && u.def.weapons.length && !u.def.medic && !u.def.engineer && (!u.squad || u.squad.dead));
   if (G.time > T.firstWave && (free.length >= T.squadSize || (!T.squads.length && free.length >= 4))) {
-    const s = { units: free.slice(), dead: false, objT: 0, obj: null }; for (const u of free) u.squad = s; T.squads.push(s); T.squadSize = Math.min(9, T.squadSize + 1);
+    const s = { units: free.slice(), dead: false, objT: 0, obj: null }; for (const u of free) u.squad = s; T.squads.push(s);
+    const grd = free.filter(u => u.kind === 'inf' || u.kind === 'veh'); if (grd.length >= 2) s.q = makeSquad(team, grd);   // vraie escouade : formation, équipes de tir, bonds au contact T.squadSize = Math.min(9, T.squadSize + 1);
   }
   T.squads = T.squads.filter(s => { s.units = s.units.filter(u => !u.dead); if (!s.units.length) { s.dead = true; return false; } return true; });
   const defend = G.time - T.hqHitT < 12, lose = G.points.filter(p => p.owner !== team), owned = G.points.length - lose.length;
@@ -145,9 +150,14 @@ function aiThink(T, dt) {
     s.objT -= 1.2;
     if (s.objT <= 0) {
       s.objT = 6;
-      const go = [];
+      const go = [], q = s.q && s.q.members.length ? s.q : null, point = obj.key !== 'hq' && obj.key !== 'def';
+      if (q) {   // l'escouade reçoit un seul ordre ; marche, bonds et déploiement final sont gérés par elle
+        const lv = q.members.filter(u => !u.dead && !u.down); let qx = 0, qy = 0; for (const u of lv) { qx += u.x; qy += u.y; }
+        const far = lv.length && dist(qx / lv.length, qy / lv.length, obj.x, obj.y) > 170;
+        if (lv.length && ((q.adv && q.adv.key !== obj.key) || (!q.adv && (q.aiKey !== obj.key || far)))) { squadAdvance(q, obj.x - (point ? 0 : dir * 50), obj.y, 'amove', point ? { r: 108, key: obj.key } : null); q.adv.key = obj.key; q.aiKey = obj.key; }
+      }
       s.units.forEach((u, i) => {
-        if (u.down || u.retreat || u.def.kamikaze || u.def.orbit) return;
+        if (u.down || u.retreat || u.def.kamikaze || u.def.orbit || (q && u.sq === q)) return;
         const o = u.order; if (o && o.key === obj.key) return;
         if (dist(u.x, u.y, obj.x, obj.y) < 125 && !o) return;
         if (obj.key !== 'hq' && obj.key !== 'def') { go.push(u); return; }
@@ -172,7 +182,7 @@ function aiThink(T, dt) {
         for (const e of G.units) { if (e.dead || e.team === team || !visibleTo(e, team) || e.def.hq || e.def.mine || e.kind === 'inf' || e.def.strike || e.type === 'site') continue; const v = (e.def.cost || 0) - dist(u.x, u.y, e.x, e.y) * 0.05; if (v > bv) { bv = v; best = e; } }
         if (best) orderAttack(u, best); else if (dist(u.x, u.y, anchor.x, anchor.y) > 200) orderMove(u, anchor.x, anchor.y);
       }
-    } else if (d.orbit) { const ob = lead && lead.obj ? lead.obj : anchor; if (!u.order || dist(u.order.x, u.order.y, ob.x, ob.y) > 150) u.order = { type: 'move', x: ob.x, y: ob.y }; }
+    } else if (d.orbit) { const ob = lead && lead.obj ? lead.obj : anchor; if (!u.rearm && (!u.order || u.order.x === undefined || dist(u.order.x, u.order.y, ob.x, ob.y) > 150)) u.order = { type: 'move', x: ob.x, y: ob.y }; }
   }
   // --- frappe aérienne ---
   if (T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost + 100) {

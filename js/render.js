@@ -147,6 +147,7 @@ function drawBars(ctx, u, sel) {
   if (!own) return;
   if (sel && u.def.ammo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#f2d98a'; ctx.fillRect(x, y + 4.5, w * u.ammo / u.def.ammo, 2); }
   if (sel && u.def.cargo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#6fc4ff'; ctx.fillRect(x, y + 4.5, w * u.cargo / u.def.cargo, 2); }
+  if (u.def.seats) for (let k = 0; k < u.def.seats; k++) { ctx.fillStyle = k < u.load.length ? '#ff5a4a' : 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - 10 + k * 7.5, y + 5, 5.5, 4); ctx.strokeStyle = '#f4f1e6'; ctx.lineWidth = 0.8; ctx.strokeRect(u.x - 10 + k * 7.5, y + 5, 5.5, 4); }
   if (u.def.battery) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#9df'; ctx.fillRect(x, y + 4.5, w * u.battery / u.def.battery, 2); }
   if (u.kind === 'inf') {
     const ix = u.x + w / 2 + 5;
@@ -235,7 +236,7 @@ function draw() {
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 4 + h * 3, 3 + h * 2, 0, 0, TAU); ctx.fill();
     const lift = p.kind === 'grenade' ? 26 : 90, a = Math.atan2(p.ty - p.sy - lift * Math.cos((p.t / p.T) * Math.PI) * 0, p.tx - p.sx);
     if (p.kind === 'grenade') drawSprite(ctx, 'grenade', 0, p.x, p.y - h * lift, p.t * 9, 0.09 + h * 0.05);
-    else drawSprite(ctx, 'shell', 0, p.x, p.y - h * lift, a + Math.PI / 2 + (0.5 - p.t / p.T) * -1.2 * Math.sign(Math.cos(a)), (p.kind === 'bomb' ? 0.2 : 0.14) * (1 + h * 0.8));
+    else drawSprite(ctx, p.spr || 'shell', 0, p.x, p.y - h * lift, a + Math.PI / 2 + (0.5 - p.t / p.T) * -1.2 * Math.sign(Math.cos(a)), (p.kind === 'bomb' ? 0.2 : 0.14) * (1 + h * 0.8));
   }
   // brouillard de guerre
   if (!G.reveal) {
@@ -266,7 +267,7 @@ function draw() {
   // zones sécurisées des unités sélectionnées
   if (G.sel.length) {
     const seen = new Set();
-    for (const u of G.sel) { const s = u.secure; if (!s || u.team !== G.view) continue; const k = Math.round(s.x) + '|' + Math.round(s.y); if (seen.has(k)) continue; seen.add(k);
+    for (const u of G.sel) { const s = u.secure || (u.sq && u.sq.secure); if (!s || u.team !== G.view) continue; const k = Math.round(s.x) + '|' + Math.round(s.y); if (seen.has(k)) continue; seen.add(k);
       ctx.fillStyle = 'rgba(255,194,71,0.06)'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,194,71,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(255,194,71,0.9)'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('ZONE SÉCURISÉE', s.x, s.y - s.r - 9); }

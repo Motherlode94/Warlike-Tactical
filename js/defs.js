@@ -24,6 +24,12 @@ const WEAPONS = {
   sam:        { range: 580, proj: 'missile', dmg: 210, ap: 2, splash: 20, cd: 4, use: 0, airOnly: true, snd: 'rocket' },
   atgm:       { range: 470, proj: 'missile', dmg: 320, ap: 6, splash: 24, cd: 6.5, use: 0, vsHard: true, snd: 'rocket' },
   helirocket: { range: 380, proj: 'rocket', dmg: 130, ap: 3, splash: 34, cd: 1.7, use: 6, snd: 'rocket', groundOnly: true },
+  mortar:     { range: 520, minRange: 110, proj: 'arty', dmg: 125, ap: 1, splash: 50, cd: 4.6, use: 5, indirect: true, scatter: 36, still: true, snd: 'cannon' },
+  stinger:    { range: 480, proj: 'missile', dmg: 190, ap: 2, splash: 18, cd: 5, use: 10, airOnly: true, snd: 'rocket' },
+  rocketpod:  { range: 1080, minRange: 320, proj: 'arty', projSpr: 'rocket', dmg: 150, ap: 2, splash: 62, cd: 0.32, burst: 8, burstCd: 26, use: 6, face: true, indirect: true, scatter: 125, snd: 'rocket' },
+  atgm_v:     { range: 500, proj: 'missile', dmg: 330, ap: 6, splash: 24, cd: 7, use: 10, vsHard: true, snd: 'rocket' },
+  sam_v:      { range: 640, proj: 'missile', dmg: 230, ap: 2, splash: 22, cd: 3.2, use: 10, airOnly: true, snd: 'rocket' },
+  hellfire:   { range: 430, proj: 'missile', dmg: 290, ap: 6, splash: 26, cd: 8, use: 1, vsHard: true, snd: 'rocket' },
   heligun:    { range: 340, dmg: 14, cd: 0.1,  burst: 10, burstCd: 1.2, acc: 0.5, sup: 0.18, ap: 1, use: 1, snd: 'auto', aa: 0.4, heavy: true },
 };
 
@@ -42,6 +48,12 @@ const UNITS = {
                    desc: 'Soigne les blessés sur place et les remet debout. Prioritaire sur ceux qui saignent encore.' },
   engineer:      { name: 'Sapeur', kind: 'inf', sprite: 'engineer', scale: 0.3, face: 1.0, r: 8, hp: 100, speed: 60, vision: 300, cost: 60, pop: 1, time: 6, weapons: ['smg'], ammo: 80, engineer: true,
                    desc: 'Construit défenses, tranchées et mines. Répare les véhicules.' },
+  mortar:        { name: 'Mortier', kind: 'inf', sprite: 'mortar', scale: 0.3, face: 0.66, r: 8, hp: 100, speed: 50, vision: 320, cost: 110, pop: 1, time: 9, weapons: ['mortar'], ammo: 60,
+                   desc: 'Tir courbe par-dessus les obstacles sur toute cible repérée. Doit être immobile.' },
+  manpads:       { name: 'Sol-air portable', kind: 'inf', sprite: 'manpads', scale: 0.3, face: 0.7, r: 8, hp: 100, speed: 55, vision: 420, cost: 100, pop: 1, time: 8, weapons: ['stinger', 'carbine'], ammo: 70,
+                   desc: 'Missile épaulé contre hélicoptères et drones.' },
+  droneop:       { name: 'Opérateur drone', kind: 'inf', sprite: 'droneop', scale: 0.3, face: 0.78, r: 8, hp: 90, speed: 60, vision: 420, cost: 140, pop: 1, time: 10, weapons: ['pistol'], ammo: 0, launcher: { cd: 38, range: 780 },
+                   desc: 'Lance seul un drone FPV sur tout véhicule ou poste repéré à portée, toutes les 38 s. À garder à l’abri.' },
   // ---------- Véhicules ----------
   buggy:         { name: 'Buggy', kind: 'veh', sprite: 'buggy', scale: 0.3, r: 19, hp: 220, armor: 1, speed: 150, turn: 3.2, vision: 420, cost: 110, pop: 2, time: 8, weapons: ['hmg'], ammo: 400,
                    desc: 'Reconnaissance rapide, mitrailleuse lourde.' },
@@ -57,6 +69,14 @@ const UNITS = {
                    desc: 'Bitube anti-aérien : drones et hélicoptères. Efficace aussi au sol.' },
   supply_truck:  { name: 'Camion de ravitaillement', kind: 'veh', sprite: 'supply_truck', scale: 0.3, rear: true, r: 21, hp: 260, armor: 0, speed: 100, turn: 2.2, vision: 280, cost: 120, pop: 2, time: 9, weapons: [], ammo: 0, cargo: 900, supply: true,
                    desc: 'Réapprovisionne en munitions autour de lui, puis fait la navette avec le QG.' },
+  atgm_buggy:    { name: 'Buggy antichar', kind: 'veh', sprite: 'atgm_buggy', scale: 0.3, r: 19, hp: 220, armor: 1, speed: 140, turn: 3.0, vision: 460, cost: 190, pop: 2, time: 11, weapons: ['atgm_v'], ammo: 80,
+                   desc: 'Chasseur de chars rapide : missiles guidés à longue portée, blindage nul.' },
+  sam_apc:       { name: 'Blindé sol-air', kind: 'veh', sprite: 'sam_apc', scale: 0.3, r: 21, hp: 420, armor: 2, speed: 90, turn: 2.1, vision: 600, cost: 260, pop: 3, time: 14, weapons: ['sam_v'], ammo: 120,
+                   desc: 'Batterie de missiles mobile : couvre les colonnes contre l’aviation et les drones.' },
+  mlrs:          { name: 'Lance-roquettes multiple', kind: 'veh', sprite: 'mlrs', scale: 0.3, rear: true, r: 22, hp: 300, armor: 1, speed: 78, turn: 1.8, vision: 300, cost: 460, pop: 4, time: 22, weapons: ['rocketpod'], ammo: 240,
+                   desc: 'Salve de huit roquettes à très longue portée sur une zone repérée. Imprécis, dévastateur, long à recharger.' },
+  ambulance:     { name: 'Ambulance', kind: 'veh', sprite: 'ambulance', scale: 0.3, rear: true, r: 21, hp: 240, armor: 0, speed: 125, turn: 2.4, vision: 280, cost: 150, pop: 2, time: 10, weapons: [], ammo: 0, ambulance: true, seats: 3,
+                   desc: 'Va chercher seule les blessés (trois à la fois) et les ramène à la tente médicale, ou à défaut au QG. Non armée.' },
   command_truck: { name: 'Camion radar', kind: 'veh', sprite: 'command_truck', scale: 0.3, rear: true, r: 22, hp: 320, armor: 1, speed: 80, turn: 2.0, vision: 700, cost: 220, pop: 3, time: 14, weapons: [], ammo: 0, detector: true, command: true,
                    desc: 'Radar mobile. Détecte les mines et permet de demander une frappe aérienne.' },
   // ---------- Aérien ----------
@@ -64,6 +84,10 @@ const UNITS = {
                    desc: 'Drone kamikaze : clic droit sur une cible pour plonger dessus.' },
   fixed_drone:   { name: 'Drone de reconnaissance', kind: 'air', sprite: 'fixed_drone', scale: 0.24, r: 12, hp: 40, speed: 125, vision: 600, cost: 90, pop: 1, time: 8, weapons: [], ammo: 0, orbit: 110,
                    desc: 'Tourne au-dessus d’une zone et révèle l’ennemi.' },
+  loiter:        { name: 'Munition rôdeuse', kind: 'air', sprite: 'loiter', scale: 0.19, r: 10, hp: 30, speed: 165, vision: 460, cost: 130, pop: 1, time: 9, weapons: [], ammo: 0, kamikaze: { dmg: 430, ap: 7, splash: 46 }, battery: 150, orbit: 95, loiter: true,
+                   desc: 'Tourne au-dessus d’une zone et plonge d’elle-même sur le premier véhicule ou poste repéré. Charge plus lourde que le FPV.' },
+  ucav:          { name: 'Drone armé', kind: 'air', sprite: 'ucav', scale: 0.25, r: 16, hp: 110, speed: 140, vision: 540, cost: 360, pop: 3, time: 18, weapons: ['hellfire'], ammo: 4, orbit: 150,
+                   desc: 'Orbite et tire quatre missiles antichars guidés, puis rentre se réarmer au QG.' },
   helicopter:    { name: 'Hélicoptère d’attaque', kind: 'air', sprite: 'helicopter', scale: 0.34, r: 22, hp: 420, armor: 1, speed: 150, vision: 480, cost: 520, pop: 5, time: 24, weapons: ['helirocket', 'heligun'], ammo: 500,
                    desc: 'Roquettes et canon. Craint la DCA et les missiles sol-air.' },
   transport_helicopter: { name: 'Hélicoptère sanitaire', kind: 'air', sprite: 'transport_helicopter', scale: 0.36, r: 26, hp: 480, armor: 1, speed: 130, vision: 420, cost: 320, pop: 4, time: 18, weapons: [], ammo: 0, cargo: 700, supply: true, medevac: true,
@@ -97,9 +121,9 @@ const UNITS = {
 };
 for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNITS[k].armor = 0; }
 
-const TRAIN_LIST = ['squad_rifle', 'squad_support', 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'medic', 'engineer',
-                    'buggy', 'apc', 'ifv', 'tank', 'artillery', 'anti_air', 'supply_truck', 'command_truck',
-                    'drone', 'fixed_drone', 'helicopter', 'transport_helicopter'];
+const TRAIN_LIST = ['squad_rifle', 'squad_support', 'rifleman', 'machinegunner', 'antiarmor', 'scout', 'mortar', 'manpads', 'droneop', 'medic', 'engineer',
+                    'buggy', 'atgm_buggy', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'anti_air', 'sam_apc', 'supply_truck', 'ambulance', 'command_truck',
+                    'drone', 'loiter', 'fixed_drone', 'ucav', 'helicopter', 'transport_helicopter'];
 const BUILD_LIST = ['sandbag', 'trench', 'mine', 'medtent', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
 
 const FORMATIONS = { line: 'Ligne', column: 'Colonne', wedge: 'Coin', spread: 'Dispersé' };
@@ -108,6 +132,6 @@ const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPer
 const COVER_VAL = { sandbag: 0.72, wall: 0.66, rock: 0.6, crate: 0.55, tree: 0.42, hedge: 0.4, struct: 0.6, building: 0.3 };
 const SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
   'transport_helicopter fighter helicopter drone fixed_drone shell missile w_lmg rocket grenade mine medkit ammo repair w_rifle w_smg w_launcher ' +
-  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small').split(' ');
+  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop mlrs atgm_buggy sam_apc ucav loiter').split(' ');
 const TEAM_SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
-  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover').split(' ');
+  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop mlrs atgm_buggy sam_apc ucav loiter').split(' ');

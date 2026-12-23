@@ -35,7 +35,8 @@ function spawnUnit(type, team, x, y, o) {
     grenT: rand(4, 9), battery: d.battery || 0, manualT: -9, engT: -9, queue: null, rot: 0, flash: 0 };
   if (o) Object.assign(u, o);
   if (d.hq) { u.queue = []; u.rally = null; }
-  if (d.tent) u.patients = [];
+  if (d.tent || d.hq) u.patients = [];
+  if (d.ambulance) u.load = [];
   G.units.push(u); G.byId.set(u.id, u);
   if (d.kind === 'struct' && d.fw) {
     const f = footprint(d, x, y, u.rot); u.x = f.x; u.y = f.y;
@@ -177,7 +178,7 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   if (Math.random() < (w.heavy ? 0.9 : 0.5)) addFx('muzzle', mx, my, { rot: a, life: 0.06, s: w.heavy ? 0.3 : 0.2 });
 }
 function spawnProj(w, u, t, mx, my, d) {
-  const p = { kind: w.proj, x: mx, y: my, sx: mx, sy: my, tx: t.x, ty: t.y, target: t, team: u.team, owner: u, dmg: w.dmg, ap: w.ap || 0, splash: w.splash || 0, t: 0, trail: 0, air: t.kind === 'air' };
+  const p = { spr: w.projSpr, kind: w.proj, x: mx, y: my, sx: mx, sy: my, tx: t.x, ty: t.y, target: t, team: u.team, owner: u, dmg: w.dmg, ap: w.ap || 0, splash: w.splash || 0, t: 0, trail: 0, air: t.kind === 'air' };
   if (w.proj === 'shell') { const sc = 5 + d * 0.025; p.tx += rand(-sc, sc); p.ty += rand(-sc, sc); p.speed = 1100; }
   else if (w.proj === 'arty') { const sc = w.scatter * (0.35 + d / w.range); const o = rand(0, TAU), m = Math.sqrt(Math.random()) * sc; p.tx += Math.cos(o) * m; p.ty += Math.sin(o) * m; p.T = 1.5 + d / 420; p.target = null; }
   else if (w.proj === 'rocket') { p.speed = 430; p.homing = t.kind !== 'inf'; if (!p.homing) { p.tx += rand(-10, 10); p.ty += rand(-10, 10); } }
@@ -260,6 +261,7 @@ function killUnit(u) {
   if (u.dead) return; u.dead = true; releaseCover(u); G.teams[u.team].lost++;
   if (u.aid) endAid(u); if (u.carry) { u.carry.carrier = null; u.carry = null; }
   if (u.patients) for (const p of u.patients) p.u.inTent = null;   // la tente tombe : les blessés restent à terre
+  if (u.load) for (const c of u.load) { c.inTent = null; c.x = u.x + rand(-14, 14); c.y = u.y + rand(-14, 14); }
   const d = u.def;
   if (u.obsId) { const ob = World.obstacles[u.obsId]; if (ob) { const cells = ob.cells; removeObs(ob, false); for (const i of cells) World.zone[i] = Math.max(World.zone[i], 0.35); } }
   if (u.kind === 'inf') { const g = World.gctx; if (g) { g.fillStyle = 'rgba(90,20,16,0.4)'; g.beginPath(); g.ellipse(u.x, u.y, 8, 5, rand(0, 3), 0, TAU); g.fill(); paintWreck(d.sprite, u.team, u.x, u.y, rand(0, TAU), d.scale * 0.92, 0.6); } }
@@ -424,7 +426,8 @@ function updateGround(u, dt) {
   let scan = false;
   if (u.scanT <= 0) { u.scanT = 0.28 + Math.random() * 0.14; acquire(u); if (inf) coverThink(u); scan = true; }
   if (inf && !d.medic) aidThink(u, dt, scan);
-  if (d.medic) medicThink(u, dt); else if (d.engineer) engineerThink(u, dt); else if (d.supply) supplyThink(u, dt);
+  if (d.launcher) launcherThink(u, dt);
+  if (d.medic) medicThink(u, dt); else if (d.engineer) engineerThink(u, dt); else if (d.supply) supplyThink(u, dt); else if (d.ambulance) ambThink(u, dt);
   // zone sécurisée : une fois le calme revenu, chacun regagne son poste
   if (u.secure && !u.order && !u.path && !u.want && !u.busy && !u.target && G.time > (u.secT || 0)) {
     u.secT = G.time + 3; const s = u.secure;
@@ -477,10 +480,21 @@ function updateAir(u, dt) {
   if (d.kamikaze) {
     if (o && o.type === 'attack') {
       const t = o.target;
-      if (!t || t.dead) u.order = null;
+      if (!t || t.dead) u.order = o.keep && o.keep.x !== undefined ? { type: 'move', x: o.keep.x, y: o.keep.y } : null;   // cible perdue : la munition rôdeuse reprend sa ronde
       else { tx = t.x; ty = t.y; if (dist(u.x, u.y, t.x, t.y) < Math.min(t.r, 30) * 0.7 + 9) { const k = d.kamikaze; damage(t, k.dmg * armorMult(k.ap, t.def.armor), u, true); explode(u.x, u.y, k.dmg * 0.5, k.ap, k.splash, u.team, u, t, t.kind === 'air'); killUnit(u); return; } }
+    } else if (d.loiter) {   // rôde en cercle et choisit seule sa cible
+      const c = o || u.home || u; u.orb = (u.orb || 0) + dt * sp / d.orbit; tx = c.x + Math.cos(u.orb) * d.orbit; ty = c.y + Math.sin(u.orb) * d.orbit;
+      u.roleT -= dt;
+      if (u.roleT <= 0) { u.roleT = 0.5; const t = bestHardTarget(u, 560); if (t) { orderAttack(u, t); u.order.keep = c; } }
     } else if (o) { tx = o.x; ty = o.y; }
-  } else if (d.orbit) { const c = o || u.home || u; u.orb = (u.orb || 0) + dt * sp / d.orbit; tx = c.x + Math.cos(u.orb) * d.orbit; ty = c.y + Math.sin(u.orb) * d.orbit; }
+  } else if (d.orbit) {
+    if (d.ammo) {   // drone armé : à court de missiles, il rentre se réarmer puis revient sur zone
+      const need = WEAPONS[d.weapons[0]].use;
+      if (u.ammo < need && !u.rearm) { const dp = teamHQ(u.team, u); if (dp) { u.rearm = o ? { x: o.x, y: o.y } : { x: u.x, y: u.y }; u.order = { type: 'move', x: dp.x, y: dp.y }; } }
+      else if (u.rearm && u.ammo >= d.ammo) { u.order = { type: 'move', x: u.rearm.x, y: u.rearm.y }; u.rearm = null; }
+    }
+    if (u.order && u.order.type === 'attack' && (!u.order.target || u.order.target.dead)) u.order = { type: 'move', x: u.x, y: u.y };
+    const c = u.order ? (u.order.target || u.order) : (u.home || u); u.orb = (u.orb || 0) + dt * sp / d.orbit; tx = c.x + Math.cos(u.orb) * d.orbit; ty = c.y + Math.sin(u.orb) * d.orbit; }
   else if (o) {
     if (o.type === 'attack') { const t = o.target; if (!t || t.dead || t.down) u.order = null; else if (dist(u.x, u.y, t.x, t.y) > (rangeVs(u, t) || 200) * 0.8) { tx = t.x; ty = t.y; } }
     else if (o.type === 'amove' && u.target && dist(u.x, u.y, u.target.x, u.target.y) <= rangeVs(u, u.target) * 0.85) { /* tient sa position et tire */ }
@@ -491,7 +505,7 @@ function updateAir(u, dt) {
   const k = Math.min(1, dt * (d.kamikaze ? 5 : 2.4)); u.vx += (dvx - u.vx) * k; u.vy += (dvy - u.vy) * k;
   u.x = clamp(u.x + u.vx * dt, 5, WORLD_W - 5); u.y = clamp(u.y + u.vy * dt, 5, WORLD_H - 5);
   const v = Math.hypot(u.vx, u.vy); u.moving = v > 14;
-  if (u.target && d.weapons.length) u.ang = turnToward(u.ang, Math.atan2(u.target.y - u.y, u.target.x - u.x), 3.5 * dt);
+  if (u.target && d.weapons.length && !d.orbit) u.ang = turnToward(u.ang, Math.atan2(u.target.y - u.y, u.target.x - u.x), 3.5 * dt);
   else if (v > 14) u.ang = turnToward(u.ang, Math.atan2(u.vy, u.vx), 5 * dt);
   if (d.weapons.length) combat(u, dt);
 }
@@ -562,22 +576,13 @@ function updateStruct(u, dt) {
   if (d.tent) {
     u.roleT -= dt; if (u.roleT > 0) return; u.roleT = 0.5;
     forNear(u.x, u.y, 140, e => { if (e.team === u.team && e.kind === 'inf' && !e.down && !e.dead && e.hp < e.maxHp && dist(u.x, u.y, e.x, e.y) < 140) e.hp = Math.min(e.maxHp, e.hp + 5); });
-    for (const p of u.patients) {
-      p.t += 0.5; const c = p.u; if (c.dead) { p.done = true; continue; }
-      if (p.t >= 9) {   // rétabli : il ressort de la tente
-        p.done = true; revive(c); c.hp = c.maxHp;
-        const f = nearestFree(Math.floor(u.x / CELL) + Math.round(rand(-2, 2)), Math.floor(u.y / CELL) + 2, false); if (f >= 0) { c.x = cellX(f); c.y = cellY(f); }
-        if (c.team === G.view) say(c.def.name + ' rétabli', 'good');
-        const mates = c.sq ? c.sq.members.filter(m => m !== c && !m.dead && !m.down) : [];   // il rejoint son escouade
-        if (mates.length) { let mx = 0, my = 0; for (const m of mates) { mx += m.x; my += m.y; } orderMove(c, mx / mates.length + rand(-20, 20), my / mates.length + rand(-20, 20), 'amove'); }
-      }
-    }
-    if (u.patients.some(p => p.done)) u.patients = u.patients.filter(p => !p.done);
+    treatPatients(u, 9);
     return;
   }
   if (d.depot) {
     u.roleT -= dt;
-    if (u.roleT <= 0) { u.roleT = 0.5; forNear(u.x, u.y, 180, e => { if (e.team === u.team && !e.dead && e.def.ammo && e.ammo < e.def.ammo && dist(u.x, u.y, e.x, e.y) < 180) { e.ammo = Math.min(e.def.ammo, e.ammo + e.def.ammo * 0.15); e.resupT = G.time; } }); }
+    if (u.roleT <= 0) { u.roleT = 0.5; if (u.patients.length) treatPatients(u, 16);   // à défaut de tente, le QG sert d'infirmerie, plus lente
+ forNear(u.x, u.y, 180, e => { if (e.team === u.team && !e.dead && e.def.ammo && e.ammo < e.def.ammo && dist(u.x, u.y, e.x, e.y) < 180) { e.ammo = Math.min(e.def.ammo, e.ammo + e.def.ammo * 0.15); e.resupT = G.time; } }); }
     const q = u.queue[0];
     if (q) {
       q.t += dt; const ud = UNITS[q.type];
@@ -740,28 +745,50 @@ function assignTeams(q) {
   f.sort((a, b) => heavy(b) - heavy(a) || a.id - b.id);
   const n1 = Math.ceil(f.length / 2); f.forEach((u, i) => { u.ft = i < n1 ? 1 : 2; }); q.teams = 2;
 }
-function boundMove(q, x, y, type) { q.adv = { x, y, type, mover: 2, t: 0, legs: 0 }; q.secure = null; }
-// Une équipe bondit d'une centaine de pas pendant que l'autre, à couvert, la protège ; puis on inverse.
+// Ordre d'escouade. fin = { r, key } pour terminer par une sécurisation de zone.
+function squadAdvance(q, x, y, type, fin) { q.adv = { x, y, type, fin: fin || null, key: fin && fin.key, mode: null, mover: 2, t: 0, legs: 0, calm: 0 }; q.secure = null; G.boundT = 0; }
+function squadContact(q, live, c) {
+  for (const u of live) if (u.target || G.time - u.lastHitT < 6 || G.time - u.fireT < 6) return true;
+  let seen = false;
+  forNear(c.x, c.y, 440, e => { if (!seen && e.team !== q.team && !e.dead && !e.down && e.kind !== 'air' && e.type !== 'site' && !e.def.mine && visibleTo(e, q.team) && dist(c.x, c.y, e.x, e.y) < 440) seen = true; });
+  return seen;
+}
+// Automatique : tant que c'est calme, l'escouade marche en formation. Au contact (ennemi en vue ou tirs reçus), elle passe
+// d'elle-même en bonds alternés : une équipe avance d'une centaine de pas et se met à couvert pendant que l'autre la protège.
 function updateBounds() {
   const cen = arr => { let x = 0, y = 0; for (const u of arr) { x += u.x; y += u.y; } return { x: x / arr.length, y: y / arr.length }; };
   for (const q of G.squads) {
     const a = q.adv; if (!a) continue; a.t += 0.3;
-    const live = q.members.filter(u => !u.dead && !u.down && u.kind !== 'air'), t1 = live.filter(u => u.ft === 1), t2 = live.filter(u => u.ft === 2), sup = live.filter(u => !u.ft);
-    if (!t1.length || !t2.length) { if (live.length) formationMove(live, a.x, a.y, q.formation, a.type); q.adv = null; continue; }
+    const live = q.members.filter(u => !u.dead && !u.down && !u.retreat && u.kind !== 'air'); if (!live.length) { q.adv = null; continue; }
+    const t1 = live.filter(u => u.ft === 1), t2 = live.filter(u => u.ft === 2), sup = live.filter(u => !u.ft);
+    const tag = arr => { for (const u of arr) if (u.order) { u.order.adv = a; if (a.key) u.order.key = a.key; } };
+    const finish = () => { q.adv = null; if (a.fin) { secureArea(live, a.x, a.y, a.fin.r, q.team, a.key); q.secure = { x: a.x, y: a.y, r: a.fin.r }; } };
+    const two = t1.length > 0 && t2.length > 0, contact = two && squadContact(q, live, cen(live));
+    if (contact) a.calm = 0; else a.calm += 0.3;
+    if (!(two && (contact || (a.mode === 'bound' && a.calm < 5)))) {
+      // ---- marche en formation
+      if (a.mode !== 'march') { a.mode = 'march'; a.t = 0; formationMove(live, a.x, a.y, q.formation, a.type); tag(live); }
+      else if (a.t > 0.8 && !live.some(u => u.order && u.order.adv === a)) finish();
+      continue;
+    }
+    // ---- bonds alternés
+    if (a.mode !== 'bound') { a.mode = 'bound'; a.legs = 0; a.mover = 2; }
     if (a.legs) {
       const mv = a.mover === 1 ? t1 : t2, cv = a.mover === 1 ? t2 : t1;
-      if (a.t < 0.9 || (a.t < 11 && mv.some(u => u.order && u.order.leg === a.legs))) continue;
+      if (a.t < 0.9 || (a.t < 11 && mv.some(u => u.order && u.order.adv === a && u.order.leg === a.legs))) continue;
       const c1 = cen(mv), c2 = cen(cv);
-      if (dist(c1.x, c1.y, a.x, a.y) < 80 && dist(c2.x, c2.y, a.x, a.y) < 120) { q.adv = null; continue; }
+      if (dist(c1.x, c1.y, a.x, a.y) < 80 && dist(c2.x, c2.y, a.x, a.y) < 120) { finish(); continue; }
       a.mover = a.mover === 1 ? 2 : 1;
     }
     const M = a.mover === 1 ? t1 : t2, C = a.mover === 1 ? t2 : t1, cc = cen(C), dC = dist(cc.x, cc.y, a.x, a.y);
     const ang = dC > 30 ? Math.atan2(a.y - cc.y, a.x - cc.x) : Math.atan2(a.y - cen(M).y, a.x - cen(M).x), step = Math.min(135, dC), side = (a.mover === 1 ? -1 : 1) * 36;
     const px = cc.x + Math.cos(ang) * step - Math.sin(ang) * side, py = cc.y + Math.sin(ang) * step + Math.cos(ang) * side;
+    // l'équipe qui couvre s'arrête et prend un couvert face à la menace
+    for (const u of C) if (u.order && u.order.adv === a) { const k = u.order.key; orderStop(u); if (u.kind === 'inf') { u.coverT = G.time + 3; seekCover(u, u.x, u.y, 85, threatPoint(u)); } if (k) u.aiKey = k; }
     a.legs++; a.t = 0;
-    formationMove(M, px, py, 'line', a.type, { ang });
+    formationMove(M, px, py, 'line', a.type, { ang }); tag(M);
     for (const u of M) if (u.order) { u.order.leg = a.legs; u.order.form = false; }   // fin de bond : chacun prend un couvert
-    if (sup.length) formationMove(sup, cc.x - Math.cos(ang) * 28, cc.y - Math.sin(ang) * 28, 'line', 'move', { ang });
+    if (sup.length) { formationMove(sup, cc.x - Math.cos(ang) * 28, cc.y - Math.sin(ang) * 28, 'line', 'move', { ang }); for (const u of sup) if (u.order) u.order.leg = -1; }
   }
 }
 
@@ -831,4 +858,73 @@ function bearerThink(u, dt) {
     if (dist(u.x, u.y, f.x, f.y) > 17) { u.healRep -= dt; if (u.healRep <= 0 && !u.want) { u.healRep = 1.5; u.want = { x: f.x, y: f.y }; } }
     else { u.path = null; u.want = null; if (f.carrier && f.carrier.aid) endAid(f.carrier); f.carrier = u; f.stab = true; f.aidId = 0; u.carry = f; u.fetch = null; u.healRep = 0; }
   }
+}
+
+// Blessés admis dans une tente (ou au QG) : rétablis après `need` secondes, ils rejoignent leur escouade. Appelé toutes les 0,5 s.
+function treatPatients(u, need) {
+  for (const p of u.patients) {
+    p.t += 0.5; const c = p.u; if (c.dead) { p.done = true; continue; }
+    if (p.t >= need) {
+      p.done = true; revive(c); c.hp = c.maxHp;
+      const f = nearestFree(Math.floor(u.x / CELL) + Math.round(rand(-2, 2)), Math.floor(u.y / CELL) + (u.def.fh > 2 ? 3 : 2), false); if (f >= 0) { c.x = cellX(f); c.y = cellY(f); }
+      if (c.team === G.view) say(c.def.name + ' rétabli', 'good');
+      const mates = c.sq ? c.sq.members.filter(m => m !== c && !m.dead && !m.down) : [];
+      if (mates.length) { let mx = 0, my = 0; for (const m of mates) { mx += m.x; my += m.y; } orderMove(c, mx / mates.length + rand(-20, 20), my / mates.length + rand(-20, 20), 'amove'); }
+    }
+  }
+  if (u.patients.some(p => p.done)) u.patients = u.patients.filter(p => !p.done);
+}
+function nearestAid(u) {   // tente médicale la plus proche, sinon le QG
+  let best = null, bd = 1e12;
+  for (const e of G.units) { if (e.dead || e.team !== u.team || !(e.def.tent || e.def.hq)) continue; const d = dist2(u.x, u.y, e.x, e.y) + (e.def.hq ? 9e5 : 0); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+// Ambulance : ramasse jusqu'à trois blessés puis les dépose au poste de secours.
+function ambThink(u, dt) {
+  const home = nearestAid(u); if (!home) return;
+  const seats = u.def.seats, hd = dist(u.x, u.y, home.x, home.y);
+  if (u.load.length && hd < Math.min(home.r, 60) + 62) {
+    for (const c of u.load) { c.inTent = home; c.x = home.x; c.y = home.y; home.patients.push({ u: c, t: 0 }); }
+    u.load = []; u.homing = false; if (u.order && u.order.amb) { u.order = null; u.path = null; u.want = null; }
+  }
+  let f = u.fetch;
+  if (f && (f.dead || !f.down || f.inTent || (f.carrier && f.carrier.tent))) { f = u.fetch = null; }
+  if (f) {
+    u.fetchT += dt;
+    if (dist(u.x, u.y, f.x, f.y) < u.r + 40) {   // à portée : on charge
+      u.path = null; u.want = null; u.order = null; u.loadT = (u.loadT || 0) + dt;
+      if (u.loadT >= 1.6) { if (f.carrier && f.carrier.aid) endAid(f.carrier); f.carrier = null; f.aidId = 0; f.stab = true; f.inTent = u; u.load.push(f); u.fetch = null; u.loadT = 0; Sfx.at('click', u.x, u.y); }
+    } else if (u.fetchT > 28) { f.ambSkip = G.time + 25; u.fetch = null; }   // inaccessible : on laisse les brancardiers s'en charger
+    else if (!u.order && !u.path && !u.want) { orderMove(u, f.x, f.y); u.order.amb = true; u.fetch = f; }
+    return;
+  }
+  u.roleT -= dt; if (u.roleT > 0 || G.time < u.manualT) return; u.roleT = 0.5;
+  let best = null, bs = 1e9;
+  if (u.load.length < seats) for (const e of G.units) {
+    if (e.team !== u.team || !e.down || e.dead || e.inTent || (e.carrier && e.carrier.tent) || G.time < (e.ambSkip || 0)) continue;
+    if (e.bearerId && e.bearerId !== u.id) { const o = G.byId.get(e.bearerId); if (o && !o.dead && !o.down && o.fetch === e) continue; }
+    const s = dist(u.x, u.y, e.x, e.y) + (e.stab ? 300 : 0); if (s < bs && s < 1500) { bs = s; best = e; }
+  }
+  if (best) { orderMove(u, best.x, best.y); u.order.amb = true; u.fetch = best; best.bearerId = u.id; u.fetchT = 0; u.loadT = 0; u.homing = false; }
+  else if ((u.load.length || hd > 280) && !u.homing) { u.homing = true; orderMove(u, home.x + rand(-30, 30), home.y + (home.def.fh || 2) * CELL / 2 + 46); u.order.amb = true; }
+  else if (u.homing && !u.order && !u.path && !u.want && (u.load.length || hd > 280)) u.homing = false;
+}
+
+// Cible « dure » la plus rentable en vue de l'équipe : véhicule, poste d'arme, hélicoptère posé... (pour drones et munitions rôdeuses)
+function bestHardTarget(u, range) {
+  let best = null, bv = 40;
+  for (const e of G.units) {
+    if (e.dead || e.team === u.team || e.kind === 'inf' || e.kind === 'air' || e.def.mine || e.def.strike || e.type === 'site' || !visibleTo(e, u.team)) continue;
+    const d = dist(u.x, u.y, e.x, e.y); if (d > range) continue;
+    const v = (e.def.hq ? 90 : e.def.cost || 0) - d * 0.08; if (v > bv) { bv = v; best = e; }
+  }
+  return best;
+}
+// Opérateur drone : lance un FPV sur la meilleure cible dure à portée
+function launcherThink(u, dt) {
+  u.lcd = (u.lcd === undefined ? 6 : u.lcd) - dt;
+  if (u.lcd > 0 || u.moving || u.prone || u.busy) return;
+  u.lcd = 1.5; const t = bestHardTarget(u, u.def.launcher.range); if (!t) return;
+  const dr = spawnUnit('drone', u.team, u.x, u.y, { vx: 0, vy: 0 }); orderAttack(dr, t); dr.auto = true;
+  u.lcd = u.def.launcher.cd; Sfx.at('click', u.x, u.y); addFx('text', u.x, u.y - 14, { life: 1, text: 'drone !', color: '#9df' });
 }

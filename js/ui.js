@@ -45,23 +45,22 @@ function groupMove(units, x, y, type) {
   manualFlags(units);
   for (const g of groups) {
     const c = off + g.w / 2; off += g.w + 30;
-    if (g.sq && g.sq.bound && g.sq.teams === 2) boundMove(g.sq, x + px * c, y + py * c, type);   // progression par bonds
+    if (g.sq) squadAdvance(g.sq, x + px * c, y + py * c, type);   // l'escouade gère seule marche en formation et bonds au contact
     else formationMove(g.units, x + px * c, y + py * c, g.f, type, { ang: a });
-    if (g.sq) g.sq.secure = null;
   }
   marker(type === 'amove' ? 'amove' : 'move', x, y); Sfx.play('click', 0.5);
 }
 function secureSel(w) {
   const mob = myUnits().filter(u => u.kind !== 'struct' && !u.down); if (!mob.length) return;
   const r = clamp(90 + mob.length * 9, 110, 210);
-  secureArea(mob, w.x, w.y, r, G.view); manualFlags(mob);
-  for (const q of selSquads()) q.secure = { x: w.x, y: w.y, r };
+  manualFlags(mob); const qs = selSquads(), inq = new Set(); for (const q of qs) for (const m of q.members) inq.add(m);
+  const loose = mob.filter(u => !inq.has(u)); if (loose.length) secureArea(loose, w.x, w.y, r, G.view);
+  for (const q of qs) { squadAdvance(q, w.x, w.y, 'amove', { r }); q.secure = { x: w.x, y: w.y, r }; }   // approche (par bonds si contact), puis déploiement
   marker('amove', w.x, w.y); Sfx.play('click', 0.5); say('Zone à sécuriser désignée');
 }
 // Escouade à deux équipes de tir dont relève toute la sélection
 function selTeamSquad() { const u0 = myUnits()[0], q = u0 && u0.sq; return q && q.teams === 2 && myUnits().every(u => u.sq === q) ? q : null; }
 function selectTeam(q, k) { selectUnits(q.members.filter(m => !m.dead && !m.down && (!k || m.ft === k)), false, true); }
-function toggleBound() { const qs = selSquads().filter(q => q.teams === 2); if (!qs.length) { say('Il faut une escouade d’au moins quatre combattants', 'bad'); return; } const on = !qs[0].bound; for (const q of qs) { q.bound = on; if (!on) q.adv = null; } say(on ? 'Progression par bonds : une équipe avance, l’autre couvre' : 'Progression groupée'); UI.sig = ''; }
 function formSquad() {
   const mob = myUnits().filter(u => (u.kind === 'inf' || u.kind === 'veh') && !u.down); if (mob.length < 2) { say('Sélectionnez au moins deux unités au sol', 'bad'); return; }
   const q = makeSquad(G.view, mob); pruneSquads(); q.formation = UI.formation; say('Escouade ' + q.name + ' formée (' + mob.length + ')', 'good'); UI.sig = '';
@@ -70,7 +69,8 @@ function disbandSel() { for (const q of selSquads()) { for (const m of q.members
 function setFormation(f) {
   UI.formation = f; UI.sig = '';
   for (const q of selSquads()) {
-    q.formation = f; const us = q.members.filter(m => !m.dead && !m.down); if (!us.length) continue;
+    q.formation = f; if (q.adv) { q.adv.mode = null; continue; }   // en route : la marche reprend dans la nouvelle formation
+    const us = q.members.filter(m => !m.dead && !m.down); if (!us.length) continue;
     const o = us.map(u => u.order).find(o => o && (o.type === 'move' || o.type === 'amove'));
     let cx = 0, cy = 0; for (const u of us) { cx += u.x; cy += u.y; } cx /= us.length; cy /= us.length;
     const fr = G.teams[G.view].front;
@@ -179,7 +179,6 @@ function initInput() {
     else if (e.code === 'KeyP') togglePause();
     else if (e.code === 'KeyQ') { if (myUnits().some(u => u.kind !== 'struct')) setMode('amove'); }
     else if (e.code === 'KeyX') { for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }
-    else if (e.code === 'KeyB') toggleBound();
     else if (e.code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
     else if (e.code === 'KeyF') startStrike();
     else if (e.code === 'KeyG') formSquad();
@@ -235,7 +234,6 @@ function doAct(act, shift) {
   else if (a === 'amove') setMode('amove');
   else if (a === 'stop') { for (const u of myUnits()) { orderStop(u); if (u.sq) u.sq.adv = null; } }
   else if (a === 'team') { const q = selTeamSquad(); if (q) selectTeam(q, +type); }
-  else if (a === 'bound') toggleBound();
   else if (a === 'strike') startStrike();
 }
 
@@ -282,7 +280,6 @@ function rebuildPanel() {
         c += '<span class="cmdsep"></span>' + `<button class="cmd txt sm${cur === 1 ? ' on' : ''}" data-act="team:1" data-tip="Équipe 1 — appui|Mitrailleur, antichar, éclaireur. Fixez l’ennemi avec elle pendant que l’autre contourne. Tab pour passer d’une équipe à l’autre.">Éq. 1 appui (${n1})</button><button class="cmd txt sm${cur === 2 ? ' on' : ''}" data-act="team:2" data-tip="Équipe 2 — assaut|Les fusiliers : l’équipe qui manœuvre et donne l’assaut.">Éq. 2 assaut (${n2})</button>` +
           (sq.length ? '' : `<button class="cmd txt sm" data-act="team:0" data-tip="Toute l’escouade|Resélectionne l’escouade entière.">Toute</button>`);
       }
-      if (sq.some(q => q.teams === 2)) c += `<button class="cmd txt sm${sq.some(q => q.bound) ? ' on' : ''}" data-act="bound" data-tip="Progression par bonds|Activé, l’escouade se déplace par bonds alternés : une équipe avance d’une centaine de pas et se met à couvert pendant que l’autre la protège, puis on inverse. Plus lent, bien plus sûr au contact.">Bonds [B]</button>`;
       if (sq.length) c += `<button class="cmd txt" data-act="disband" data-tip="Dissoudre|Les membres redeviennent des unités isolées.">Dissoudre</button>`;
     }
     if (eng) c += '<span class="cmdsep"></span>' + BUILD_LIST.map(t => cmdBtn('build:' + t, BUILD_ICON[t], UNITS[t]).replace('class="cmd"', 'class="cmd' + ((UI.mode === 'place' && UI.placeType === t) || (UI.mode === 'trench' && t === 'trench') ? ' on' : '') + '"')).join('');
@@ -296,8 +293,10 @@ function unitState(u) {
   if (u.def.tent) return u.patients.length ? 'Blessés en soins : ' + u.patients.length : 'Aucun blessé en soins';
   if (u.type === 'site') return 'Construction ' + Math.floor(100 * u.progress / u.need) + ' %';
   if (u.kind === 'inf') { if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
+  if (u.def.ambulance) return (u.fetch ? 'Va chercher un blessé' : u.load.length ? 'Ramène les blessés au poste de secours' : 'En attente') + ' (' + u.load.length + '/' + u.def.seats + ')';
   if (u.def.supply) return u.returning ? 'Retour au dépôt' : 'Ravitaille (' + Math.round(u.cargo) + '/' + u.def.cargo + ')';
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
+  if (u.def.hq && u.patients.length && !u.queue.length) return 'Infirmerie : ' + u.patients.length + ' blessé(s) en soins';
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : 'Clic droit : point de ralliement';
   return u.target ? 'Engage l’ennemi' : u.moving ? 'En mouvement' : 'En attente';
 }
@@ -324,7 +323,7 @@ function updateHud(dt) {
   $('msgs').innerHTML = G.msgs.filter(m => G.time - m.t < 5).map(m => `<div class="${m.cls}">${m.text}</div>`).join('');
   $('mode').textContent = UI.mode === 'place' ? 'Construire : ' + UNITS[UI.placeType].name + ' — clic pour placer, R pour pivoter, Échap pour annuler' : UI.mode === 'trench' ? 'Tranchée — maintenez le clic et tracez (Maj : enchaîner, Échap : annuler)' : UI.mode === 'secure' ? 'Sécuriser la zone — cliquez le centre de la zone' : UI.mode === 'amove' ? 'Attaque-déplacement — cliquez la destination' : UI.mode === 'strike' ? 'Frappe aérienne — cliquez la cible' : G.paused ? 'PAUSE' : '';
   // panneau
-  const sig = G.sel.map(u => u.id + (u.sq ? 'q' + u.sq.id + u.sq.formation + (u.sq.secure ? 's' : '') + (u.sq.bound ? 'b' : '') + u.sq.teams + u.ft : '')).join(',') + '|' + UI.mode + UI.placeType + UI.formation;
+  const sig = G.sel.map(u => u.id + (u.sq ? 'q' + u.sq.id + u.sq.formation + (u.sq.secure ? 's' : '') + u.sq.teams + u.ft : '')).join(',') + '|' + UI.mode + UI.placeType + UI.formation;
   if (sig !== UI.sig) { UI.sig = sig; rebuildPanel(); }
   const sel = G.sel;
   if (sel.length === 1) {

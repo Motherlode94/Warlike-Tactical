@@ -32,16 +32,20 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
   l'ennemi retranché, qui tente de s'écarter.
 - **Chaîne de secours** — un soldat touché tombe et saigne. Un camarade le rejoint, le tire à couvert et stoppe
   le saignement ; l'infirmier le remet debout sur place ; les brancardiers de la tente médicale vont chercher
-  les blessés et les ramènent, ils en ressortent rétablis et rejoignent leur escouade. L'hélicoptère sanitaire
+  les blessés et les ramènent, ils en ressortent rétablis et rejoignent leur escouade. L'ambulance fait de même,
+  plus vite et trois blessés à la fois ; sans tente, elle les dépose au QG, qui sert d'infirmerie. L'hélicoptère sanitaire
   relève aussi ceux qu'il survole.
 - **Équipes de tir** — toute escouade d'au moins quatre combattants se divise en équipe 1 (appui : mitrailleur,
-  antichar, éclaireur) et équipe 2 (assaut). Tab passe de l'une à l'autre ; B active la progression par bonds :
-  une équipe avance pendant que l'autre couvre.
+  antichar, éclaireur) et équipe 2 (assaut). Tab passe de l'une à l'autre. La progression par bonds est
+  automatique : calme, l'escouade marche en formation ; au contact, une équipe avance pendant que l'autre
+  couvre, puis elles alternent. L'IA manœuvre de la même façon.
 - **Ravitaillement** — munitions limitées ; les camions distribuent puis font la navette avec le QG.
 - **Terrain destructible** — les obus rasent bâtiments et murets et creusent des cratères qui servent de couvert.
 - **Génie** — sacs de sable, tranchées, mines, nids de mitrailleuse, postes antichar, sol-air, radar, QG avancé.
-- **Armes combinées** — 6 infanteries, 8 véhicules, drones FPV kamikazes, drone de reconnaissance,
-  hélicoptères, artillerie à tir indirect (sur cible repérée), frappe aérienne.
+- **Armes combinées** — infanterie (fusilier, mitrailleur, antichar, éclaireur, mortier, sol-air portable,
+  opérateur drone, infirmier, sapeur), véhicules (buggy, buggy antichar, blindé léger, VCI, char, DCA,
+  blindé sol-air, camions, ambulance), artillerie (obusier automoteur, lance-roquettes multiple), aérien
+  (drone FPV, munition rôdeuse, drone de reconnaissance, drone armé, hélicoptères), frappe aérienne.
 - **Économie** — cinq points de contrôle (A–E) financent l'armée ; on gagne en détruisant le QG adverse.
 - **IA adverse** — produit, forme des escouades, capture, fortifie, envoie des drones et des frappes.
 
@@ -54,7 +58,7 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 | Attaque-déplacement | touche à gauche de Z/W (A en AZERTY, Q en QWERTY) puis clic |
 | Escouade | G : former · Alt+clic : un seul membre · bouton Dissoudre |
 | Formation · sécuriser la zone | C (ou boutons) · V puis clic |
-| Équipes de tir · bonds | Tab · B |
+| Équipes de tir | Tab (les bonds au contact sont automatiques) |
 | Tranchée | sapeur sélectionné, bouton Tranchée, tracer en maintenant le clic (Maj : enchaîner) |
 | Halte · frappe aérienne | X · F |
 | Construction | sélectionner un sapeur, choisir, cliquer · R pivote · Échap annule |
@@ -77,11 +81,13 @@ js/main.js            boucle principale
 assets/atlas_original.png   planche d'origine
 assets/rts/*.png            sprites découpés (équipe bleue)
 assets/rts/red/*.png        variantes recolorées (équipe rouge)
+                            (ambulance, mortar, manpads, droneop, mlrs, atgm_buggy, sam_apc, ucav, loiter :
+                            modèles composés à partir de la planche par tools/extract_sprites.py)
 tools/extract_sprites.py    régénère assets/rts depuis la planche
 ```
 
 ## Pistes pour la suite
 
 Vue isométrique, animations de marche, tourelles indépendantes, transport de troupes (blindé, hélicoptère),
-ambulance motorisée, routes de ravitaillement coupables, campagne, multijoueur,
+routes de ravitaillement coupables, campagne, multijoueur,
 commandes tactiles.
