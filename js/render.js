@@ -38,7 +38,7 @@ function initRender() {
   resize(); window.addEventListener('resize', resize);
 }
 function resize() {
-  R.dpr = Math.min((typeof UI !== 'undefined' && UI.isTouch && Math.min(window.innerWidth, window.innerHeight) < 600) ? 1.5 : 2, window.devicePixelRatio || 1); R.w = window.innerWidth; R.h = window.innerHeight;   // téléphone : moins de pixels à peindre
+  R.dpr = R.dprCap ? Math.min(R.dprCap, window.devicePixelRatio || 1) : Math.min((typeof UI !== 'undefined' && UI.isTouch && Math.min(window.innerWidth, window.innerHeight) < 600) ? 1.5 : 2, window.devicePixelRatio || 1); R.w = window.innerWidth; R.h = window.innerHeight;   // téléphone : moins de pixels à peindre
   R.cv.width = Math.round(R.w * R.dpr); R.cv.height = Math.round(R.h * R.dpr);
 }
 const toWorld = (sx, sy) => ({ x: (sx - R.w / 2) / G.cam.z + G.cam.x, y: (sy - R.h / 2) / G.cam.z + G.cam.y });

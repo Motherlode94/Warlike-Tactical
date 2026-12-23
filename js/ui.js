@@ -569,6 +569,7 @@ function updateObs() {
 }
 function updateHud(dt) {
   updateObs();
+  if (typeof PERF !== 'undefined' && PERF.fps < 22 && PERF.q <= 0.5 && !R.dprCap && (R.lowT = (R.lowT || 0) + dt) > 3) { R.dprCap = 1; resize(); }   // toujours lent une fois les effets réduits : on peint moins de pixels
   if (UI.isTouch && (UI.railT = (UI.railT || 0) - dt) <= 0) { UI.railT = 0.3; updateRail(); }
   if (UI.isTouch) { const k = (UI.mode === 'place' ? 'p' : UI.mode === 'strike' ? 's' : '') + (UI.boxSel ? 'b' : '') + (UI.mode ? 'm' : ''); if (k !== UI.tbK) { UI.tbK = k; const tb = $('tbar'); tb.classList.toggle('aim', UI.mode === 'place' || UI.mode === 'strike'); tb.classList.toggle('plc', UI.mode === 'place'); tb.querySelector('[data-t=box]').classList.toggle('on', !!UI.boxSel); tb.querySelector('[data-t=ok]').textContent = UI.mode === 'strike' ? 'Tirer' : 'Poser'; } }
   if (!UI.rd) {   // aperçu au survol d'une formation : places autour du centre actuel, face à la direction moyenne du groupe
@@ -594,7 +595,7 @@ function updateHud(dt) {
   $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + Math.round(T.pending || 0) + ' dans ' + Math.max(0, Math.ceil(T.convT || 0)) + ' s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
   $('r-pts').innerHTML = G.points.map(p => `<span class="${p.owner >= 0 ? 't' + p.owner : ''}">${p.name}</span>`).join('');
   const t = G.limit ? Math.max(0, Math.ceil(G.limit - G.time)) : Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
-  const sm = UI.isTouch || window.innerWidth < 900;
+  const sm = UI.isTouch || window.innerWidth < 1300;
   const bc = $('b-cas'); bc.textContent = !T.hasCommand ? (sm ? 'Appui ✕' : 'Appui (radar requis)') : T.strikeT > 0 ? 'Appui ' + Math.ceil(T.strikeT) + ' s' : (sm ? 'Appui' : 'Appui rapproché [Maj+F]'); bc.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= STRIKES.cas.cost);
   const bs = $('b-strike'); bs.textContent = !T.hasCommand ? (sm ? 'Frappe ✕' : 'Frappe (radar requis)') : T.strikeT > 0 ? 'Frappe ' + Math.ceil(T.strikeT) + ' s' : (sm ? 'Frappe' : 'Frappe aérienne [F]'); bs.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost);
   $('msgs').innerHTML = G.msgs.filter(m => G.time - m.t < 5).map(m => `<div class="${m.cls}">${m.text}</div>`).join('');

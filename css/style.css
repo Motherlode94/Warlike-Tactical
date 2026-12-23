@@ -81,7 +81,7 @@ kbd { background: #2a3326; border: 1px solid var(--line); border-bottom-width: 2
 .big:hover { filter: brightness(1.1); } .big:disabled { background: #3a4234; color: var(--mute); cursor: default; }
 #loading { height: 4px; background: #000; margin-bottom: 16px; } #loadbar { height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; } td { padding: 6px 8px 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); vertical-align: top; } td:first-child { white-space: nowrap; color: var(--accent); }
-@media (max-width: 1180px) { .res .lbl { display: none; } .res { padding: 0 10px 0 4px; } }
+@media (max-width: 1400px) { .res .lbl { display: none; } .res { padding: 0 10px 0 4px; } }
 @media (max-width: 900px) { #sel-info { width: 170px; } .cmd { width: 44px; height: 44px; } #minimap { width: 176px; height: 110px; } }
 
 .facnote { color: var(--mute); font-size: 13px; line-height: 1.45; margin: -8px 0 16px; min-height: 38px; }
