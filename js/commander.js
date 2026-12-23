@@ -75,6 +75,7 @@ function simStep(dt) {
     if (u.kind === 'struct') updateStruct(u, dt); else if (u.kind === 'air') updateAir(u, dt); else updateGround(u, dt);
   }
   G.boundT = (G.boundT || 0) - dt; if (G.boundT <= 0) { G.boundT = 0.3; updateBounds(); }
+  G.dodgeT = (G.dodgeT || 0) - dt; if (G.dodgeT <= 0) { G.dodgeT = 0.25; dodgeIncoming(); }
   G.aiSupT = (G.aiSupT || 0) - dt; if (G.aiSupT <= 0) { G.aiSupT = 2; aiSupport(); }
   G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); }
   separate(); updateProjs(dt); updateFx(dt); updatePoints(dt); economy(dt);

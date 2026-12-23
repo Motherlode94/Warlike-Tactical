@@ -91,14 +91,16 @@ function cellCover(i, thx, thy) {
 // Meilleure case de couvert autour de (cx,cy) face à la menace
 function findCover(u, cx, cy, rad, thx, thy) {
   const c0x = Math.floor(cx / CELL), c0y = Math.floor(cy / CELL), R = Math.ceil(rad / CELL);
-  let best = -1, bs = -1e9;
+  let best = -1, bs = -1e9; const near = [], sp = (u.def && u.def.spread) || 31;
+  forNear(cx, cy, rad + 50, e => { if (e !== u && e.team === u.team && e.kind === 'inf' && !e.dead && !e.down && !e.inB && !e.inV) near.push(e.coverGo && e.coverCell >= 0 ? { x: cellX(e.coverCell), y: cellY(e.coverCell) } : e); });
   for (let yy = c0y - R; yy <= c0y + R; yy++) for (let xx = c0x - R; xx <= c0x + R; xx++) {
     if (!inb(xx, yy)) continue; const i = xx + yy * GW; if (World.block[i] || World.trench[i] === 2) continue;
     const rs = World.resv[i]; if (rs && rs !== u.id) { const o = G.byId.get(rs); if (o && !o.dead && !o.down && o.coverCell === i) continue; }
     const px = cellX(i), py = cellY(i), dd = dist(px, py, cx, cy); if (dd > rad) continue;
     if (dist(px, py, thx, thy) < 70) continue;
     const val = cellCover(i, thx, thy); if (val < 0.3) continue;
-    const s = val * 130 - dd * 0.5 - dist(px, py, u.x, u.y) * 0.15 + Math.random() * 3;
+    let crowd = 0; for (const n of near) { const dn = dist(px, py, n.x, n.y); if (dn < sp) crowd += (sp - dn) / sp; }   // on ne s'entasse pas derrière le même muret
+    const s = val * 130 - dd * 0.5 - dist(px, py, u.x, u.y) * 0.15 - crowd * 55 + Math.random() * 3;
     if (s > bs) { bs = s; best = i; }
   }
   return best;

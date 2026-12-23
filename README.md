@@ -59,6 +59,15 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
   tomber les drones FPV, munitions rôdeuses et drones longue portée, empêche les drones armés de tirer), hélicoptère d'assaut (12 places).
 - **Deux frappes aériennes** : bombardement (F, 260) contre ouvrages et infanterie, appui rapproché (Maj+F, 180) contre
   une colonne de blindés. Délai commun.
+- **Soldats autonomes, des deux camps** : sans ordre, l'infanterie s'écarte de ses voisins (espacement selon le rôle),
+  gagne d'elle-même un poste de tir à portée de l'ennemi qu'elle voit sans s'éloigner de plus de 180 px, et court hors
+  de la zone d'impact d'un obus ou d'une bombe en vol. La recherche de couvert pénalise l'entassement.
+- **Moral** : un soldat cloué à découvert s'abrite et reprend l'ordre quand le feu faiblit. Après des pertes proches, il
+  refuse d'avancer vers le tireur ; redonner l'ordre dans les 12 s l'impose (ordre impératif, 25 s).
+- **Blindés contre antichars** : la tourelle suit sa cible pendant que la caisse roule, les véhicules visent d'abord
+  les porteurs d'arme antichar, et un départ de roquette ou de missile dévoile son tireur.
+- **Barre d'ordres** : groupes Ordres / Formation / Équipes de tir, pastille d'état de l'escouade, vignettes par soldat
+  (vie, suppression, munitions, liseré de couvert), arc de couvert sous les soldats sélectionnés.
 - **Recrutement par équipes** : le QG propose quatre onglets (Équipes, Soldats, Véhicules, Aériens) ; chaque carte
   affiche le coût et l'effectif. Onze équipes constituées, du groupe de combat de neuf aux forces spéciales.
 - **Convois** : le ravitaillement ne tombe plus du ciel. Il s'accumule à l'arrière et arrive au QG par camion toutes les

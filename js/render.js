@@ -234,6 +234,8 @@ function drawBars(ctx, u, sel) {
   if (u.abandoned) { ctx.fillStyle = INK; ctx.fillRect(u.x - 1.5, y - 22, 3, 18); ctx.fillStyle = '#f4f1e6'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(u.x + 1.5, y - 22); ctx.lineTo(u.x + 17, y - 17); ctx.lineTo(u.x + 1.5, y - 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // drapeau blanc : véhicule abandonné
   if (own && u.kind === 'veh' && !u.abandoned && !u.bailRoll && f < 0.42 && Math.sin(G.time * 9) > -0.2) {   // bientôt sous 30 % : l'équipage risque d'évacuer
     ctx.fillStyle = '#ff9a2e'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(u.x, y - 19); ctx.lineTo(u.x + 8, y - 5); ctx.lineTo(u.x - 8, y - 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.fillRect(u.x - 1, y - 14, 2, 5); ctx.fillRect(u.x - 1, y - 8, 2, 2); }
+  if (own && sel && u.kind === 'inf' && !u.inB && u.inCover >= 0.3) {   // arc de couvert : de quel côté le soldat est protégé
+    const th = threatPoint(u), a = Math.atan2(th.y - u.y, th.x - u.x); ctx.strokeStyle = u.inCover >= 0.55 ? 'rgba(95,224,90,0.9)' : 'rgba(240,194,58,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(u.x, u.y, 13, a - 0.85, a + 0.85); ctx.stroke(); }
   if (!own) return;
   if (sel && u.def.ammo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#f2d98a'; ctx.fillRect(x, y + 4.5, w * u.ammo / u.def.ammo, 2); }
   if (sel && u.def.cargo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#6fc4ff'; ctx.fillRect(x, y + 4.5, w * u.cargo / u.def.cargo, 2); }

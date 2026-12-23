@@ -96,3 +96,23 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; } td { padding:
 .cmd.card .pics { position: absolute; left: 4px; right: 4px; top: 17px; height: 33px; display: flex; justify-content: flex-end; gap: 0; pointer-events: none; }
 .cmd.card .pics img { width: auto; height: 100%; padding: 0; margin-left: -4px; }
 .cmd.card .nm { position: absolute; left: 6px; right: 4px; bottom: 2px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #cfd6c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
+
+/* Barre d'ordres : groupes titrés, bouton destructif discret, pastille d'état, vignettes */
+.cgrp { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; padding: 13px 8px 0 0; margin-right: 4px; position: relative; border-right: 1px solid var(--line); }
+.cgrp:last-of-type { border-right: 0; }
+.cgrp .cl { position: absolute; left: 0; top: 0; font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute); }
+.cmd.ghost { background: transparent; border-style: dashed; color: var(--mute); align-self: flex-end; } .cmd.ghost:hover { border-color: var(--bad); color: var(--bad); background: transparent; }
+.fi { display: inline-block; width: 16px; height: 12px; margin-right: 5px; vertical-align: -1px; background-repeat: no-repeat; opacity: 0.85;
+  background-image: radial-gradient(circle, currentColor 1.6px, transparent 2px); background-size: 5px 5px; }
+.fi-line { background-size: 4px 12px; background-repeat: repeat-x; background-position: 0 50%; }
+.fi-column { width: 6px; background-size: 6px 4px; background-repeat: repeat-y; }
+.fi-wedge { background-image: radial-gradient(circle at 50% 15%, currentColor 1.6px, transparent 2px), radial-gradient(circle at 20% 55%, currentColor 1.6px, transparent 2px), radial-gradient(circle at 80% 55%, currentColor 1.6px, transparent 2px), radial-gradient(circle at 0% 95%, currentColor 1.6px, transparent 2px), radial-gradient(circle at 100% 95%, currentColor 1.6px, transparent 2px); background-size: 100% 100%; }
+.fi-spread { background-size: 8px 6px; background-repeat: repeat; }
+.pill { display: inline-block; vertical-align: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 9px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.1em; background: #2a3326; color: var(--mute); border: 1px solid var(--line); }
+.pill.ok { color: #7fe08a; border-color: #3d7a48; } .pill.warn { color: #f0c23a; border-color: #8a6f1f; } .pill.bad { color: #ff7a66; border-color: #8a3328; }
+.pill:empty { display: none; }
+.minis { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.mu { position: relative; width: 30px; height: 36px; background: #1b2118; border: 1px solid var(--line); border-radius: 2px; }
+.mu img { width: 100%; height: 26px; object-fit: contain; }
+.mu b, .mu u, .mu em { position: absolute; left: 0; height: 2.5px; display: block; } .mu b { bottom: 6px; } .mu u { bottom: 3px; background: #ff8b3d; } .mu em { bottom: 0; background: #f2d98a; }
+.mu.c2 { border-color: #3fae55; box-shadow: inset 0 0 0 1px #3fae55; } .mu.c1 { border-color: #c9a53a; } .mu.c0 { border-color: #d9483a; box-shadow: inset 0 0 0 1px #d9483a; } .mu.dn { opacity: 0.45; border-color: #fff; }

@@ -169,6 +169,10 @@ const UNITS = {
 for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'squad') { d.pop = d.members.reduce((n, m) => n + UNITS[m].pop, 0); d.time = Math.round(d.members.reduce((n, m) => n + UNITS[m].time, 0) * 0.45); d.weapons = []; } }
 for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNITS[k].armor = 0; }
 // Équipage des véhicules : il évacue un engin trop touché et peut le reprendre ; sans équipage, un véhicule ne fait rien
+for (const k in UNITS) { const d = UNITS[k]; if (d.kind !== 'inf') continue;
+  d.at = d.weapons.some(n => WEAPONS[n].vsHard);   // porteur d'une arme antichar : la première menace pour un blindé
+  d.spread = d.spread || (['mortar', 'droneop', 'atgm_team', 'sniper'].includes(k) ? 52 : ['machinegunner', 'antiarmor', 'manpads'].includes(k) ? 40 : 31); }
+for (const k of ['tank', 'ifv', 'apc', 'mrap', 'buggy']) UNITS[k].turret = true;   // la tourelle suit sa cible pendant que la caisse roule
 for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'veh') d.crew = d.crew || (d.armor >= 3 ? 3 : 2); }
 
 const TEAM_LIST = ['squad_rifle', 'team_mg', 'team_at', 'team_recon', 'team_eng', 'team_manpads', 'team_mortar', 'team_sniper', 'team_atgm', 'squad_support', 'team_sf'];
