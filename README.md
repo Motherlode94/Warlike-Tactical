@@ -194,6 +194,14 @@ refus d'ordre · cloué au sol · gagne un abri · exécute un ordre · initiati
   surclassée à 1,7 contre 1, rompt derrière un fumigène et se replie d'environ 230 px hors de vue. Elle ne décroche pas si elle
   tient un bâtiment, a un blindé avec elle ou est sous ordre impératif.
 
+## Dégâts localisés des véhicules (WT.VEH.01)
+
+- Le côté touché compte pour les engins blindés : ×0,75 de face, ×1 de flanc, ×1,45 par l'arrière, ×1,2 par le dessus (artillerie, aviation).
+- Un coup d'au moins 7 % de la résistance peut casser un organe, selon le côté : train de roulement (immobilisé, il tire encore),
+  moteur (demi-vitesse), armement principal (muet). Pastilles orange C, M, A au-dessus de l'engin.
+- Un sapeur ou un camion atelier remet un organe en état en six secondes de travail.
+- La tourelle des chars, VCI et blindés légers suit sa cible indépendamment de la caisse.
+
 ## Lisibilité tactique (WT.UI.01)
 
 - **Aperçu de placement** : clic droit maintenu, une silhouette par unité montre où chacun ira ; l'anneau est vert, jaune ou rouge
@@ -205,7 +213,7 @@ refus d'ordre · cloué au sol · gagne un abri · exécute un ordre · initiati
 
 ## Non-régression (WT.CERT.01)
 
-`tests/scenarios.js` rejoue vingt et une situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
+`tests/scenarios.js` rejoue vingt-deux situations à graines fixes (certification, cohérence des engagements, machine à états) : refus d'ordre et ordre impératif, autonomie des deux camps,
 embuscade, riposte d'un char en mouvement, révélation du tireur antichar, pose et franchissement d'un pont, couvert
 directionnel, indicateurs de l'interface. Chaque scénario est joué deux fois et doit donner exactement le même état.
 

@@ -389,6 +389,7 @@ function unitState(u) {
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
   if (u.def.hq && u.patients.length && !u.queue.length) return 'Infirmerie : ' + u.patients.length + ' blessé(s) en soins';
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : 'Clic droit : point de ralliement';
+  if (u.kind === 'veh' && !u.abandoned && (u.immob || u.engine || u.gunOut)) { const p = []; if (u.immob) p.push('immobilisé'); if (u.engine) p.push('moteur touché'); if (u.gunOut) p.push('armement hors service'); if (stNow(u) !== 'withdraw') return 'Avarie : ' + p.join(', ') + ' — à réparer'; }
   if (u.abandoned) return 'Abandonné — clic droit avec ' + crewNeed(u) + ' fantassins pour le reprendre';
   if (u.def.bridger) return u.bridgeUsed ? 'Pont posé' : 'Pont replié — à poser au bord de la rivière';
   if (u.kind === 'veh' && !u.abandoned && stNow(u) === 'withdraw') return 'Se replie — ' + (u.def.weapons.length ? 'trop endommagé' : 'pris sous le feu');

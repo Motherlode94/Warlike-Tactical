@@ -243,6 +243,9 @@ function drawBars(ctx, u, sel) {
     ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y - 1, w + 2, 5);
     ctx.fillStyle = f > 0.6 ? '#5fe05a' : f > 0.3 ? '#f0c23a' : '#f04a3a'; ctx.fillRect(x, y, w * clamp(f, 0, 1), 3);
   }
+  if (u.kind === 'veh' && !u.abandoned && (u.immob || u.engine || u.gunOut)) {   // avaries : pastilles orange C (chenille), M (moteur), A (armement)
+    const L = (u.immob ? 'C' : '') + (u.engine ? 'M' : '') + (u.gunOut ? 'A' : ''); ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let k = 0; k < L.length; k++) { const px = u.x - (L.length - 1) * 6.5 + k * 13, py = y - 15; ctx.fillStyle = INK; ctx.fillRect(px - 6, py - 6, 12, 12); ctx.fillStyle = '#ff9a2e'; ctx.fillRect(px - 5, py - 5, 10, 10); ctx.fillStyle = INK; ctx.fillText(L[k], px, py + 0.5); } ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }
   if (u.abandoned) { ctx.fillStyle = INK; ctx.fillRect(u.x - 1.5, y - 22, 3, 18); ctx.fillStyle = '#f4f1e6'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(u.x + 1.5, y - 22); ctx.lineTo(u.x + 17, y - 17); ctx.lineTo(u.x + 1.5, y - 12); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // drapeau blanc : véhicule abandonné
   if (own && u.kind === 'veh' && !u.abandoned && !u.bailRoll && f < 0.42 && Math.sin(G.time * 9) > -0.2) {   // bientôt sous 30 % : l'équipage risque d'évacuer
     ctx.fillStyle = '#ff9a2e'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(u.x, y - 19); ctx.lineTo(u.x + 8, y - 5); ctx.lineTo(u.x - 8, y - 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.fillRect(u.x - 1, y - 14, 2, 5); ctx.fillRect(u.x - 1, y - 8, 2, 2); }

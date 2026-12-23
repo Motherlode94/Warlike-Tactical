@@ -154,6 +154,7 @@ function combat(u, dt) {
     if (cd[i] > 0 || !wOK(w, t) || d > w.range || (w.minRange && d < w.minRange)) continue;
     if (w.still && u.moving) continue;
     if (u.inV && w.proj) continue;   // pas de roquette ni d'obus tirés de l'intérieur
+    if (u.gunOut && i === 0) continue;   // armement principal hors service
     if (w.face && Math.abs(angDiff(u.def.turret ? u.tur : u.ang, a)) > 0.14) continue;
     if (u.def.ammo && u.ammo < w.use) continue;
     if (!w.indirect && t.kind !== 'air' && u.kind !== 'air') {
@@ -271,8 +272,33 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
   }
   if (G.shake !== undefined) { const L = Sfx.listener; if (L && dist(x, y, L.x, L.y) < L.r) G.shake = Math.min(8, G.shake + splash / 18); }
 }
+// ---- Dégâts localisés des véhicules (WT.VEH.01)
+// Le côté touché compte : l'avant encaisse, l'arrière est fragile, le dessus aussi. Un coup sérieux peut casser un organe :
+// chenille ou roue (immobilisé), moteur (demi-vitesse), armement principal (muet). Un sapeur ou un camion atelier les remet en état.
+const HIT_ZONE = { front: { k: 0.75, nom: 'avant' }, side: { k: 1, nom: 'flanc' }, rear: { k: 1.45, nom: 'arrière' }, top: { k: 1.2, nom: 'dessus' } };
+function hitZone(t, src) {
+  if (!src) return 'side'; if (src.kind === 'air' || (src.def.weapons || []).some(n => WEAPONS[n].indirect)) return 'top';
+  const rel = Math.abs(angDiff(Math.atan2(src.y - t.y, src.x - t.x), t.ang)); return rel < 0.95 ? 'front' : rel > 2.2 ? 'rear' : 'side';
+}
+function sysHit(t, zone, amt) {
+  if (amt < t.maxHp * 0.07 || t.def.convoy) return; const r = Math.random(), T = G.teams[t.team];
+  let what = null;
+  if (zone === 'side') { if (r < 0.28) what = 'immob'; else if (r < 0.36) what = 'engine'; }
+  else if (zone === 'rear') { if (r < 0.34) what = 'engine'; else if (r < 0.46) what = 'immob'; }
+  else if (zone === 'front') { if (r < 0.13 && t.def.weapons.length) what = 'gunOut'; else if (r < 0.2) what = 'immob'; }
+  else { if (r < 0.16) what = 'engine'; else if (r < 0.26 && t.def.weapons.length) what = 'gunOut'; }
+  if (!what || t[what]) return; t[what] = true; t.sysFix = 0; T.sysHits = (T.sysHits || 0) + 1;
+  if (what === 'immob') { t.path = null; t.want = null; }
+  if (t.team === G.view && !G.observer) say(t.def.name + ' : ' + { immob: 'train de roulement touché, immobilisé', engine: 'moteur touché, demi-vitesse', gunOut: 'armement principal hors service' }[what], 'bad');
+}
+function sysRepair(t, dt) {   // appelé par ceux qui réparent : six secondes de travail par organe
+  if (!(t.immob || t.engine || t.gunOut)) return; t.sysFix = (t.sysFix || 0) + dt; if (t.sysFix < 6) return; t.sysFix = 0;
+  const what = t.immob ? 'immob' : t.gunOut ? 'gunOut' : 'engine'; t[what] = false;
+  if (t.team === G.view && !G.observer) say(t.def.name + ' : ' + { immob: 'train de roulement réparé', engine: 'moteur réparé', gunOut: 'armement remis en service' }[what], 'good');
+}
 function damage(t, amt, src, explosive) {
   if (t.dead || amt <= 0 || t.inTent || t.inV) return;
+  if (t.kind === 'veh' && t.def.armor >= 1 && !t.abandoned) { const z = hitZone(t, src); amt *= HIT_ZONE[z].k; t.lastZone = z; sysHit(t, z, amt); }
   if (t.down) { if (explosive && amt > 75) killUnit(t); return; }   // un blessé à terre n'est achevé que par une explosion toute proche
   t.hp -= amt; t.lastHitT = G.time;
   if (t.kind === 'veh' && !t.abandoned && !t.bailRoll && t.hp > 0 && t.hp < t.maxHp * 0.3) { t.bailRoll = true; if (Math.random() < 0.55) abandonVehicle(t); }   // trop touché : l'équipage évacue
@@ -352,6 +378,7 @@ function moveGround(u, dt) {
   const last = u.pi === path.length - 1, veh = u.kind === 'veh', tol = last ? (veh ? 9 : 4) : (veh ? 16 : 8);
   if (L <= tol) { u.pi++; if (u.pi >= path.length) pathDone(u); return; }
   let sp = u.def.speed;
+  if (u.immob) sp = 0; else if (u.engine) sp *= 0.5;
   if (u.escT > G.time) { sp = Math.min(sp, u.escSpd * 0.9); if (u.escLagT > G.time) sp *= 0.5; }   // le blindé règle son allure sur les soldats qui le suivent
   if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; if (G.time < (u.sprintT || 0)) sp *= 1.7; if (u.order && u.order.spd && !u.coverGo) sp = Math.min(sp, u.order.spd); if (u.prone) sp *= 0.4; else if (u.sup > 0.3) sp *= 0.8; }
   const want = Math.atan2(dy, dx);
@@ -599,10 +626,10 @@ function engineerThink(u, dt) {
   }
   const f = u.fixT;
   if (f) {
-    if (f.dead || f.hp >= f.maxHp) { u.fixT = null; return; }
+    if (f.dead || (f.hp >= f.maxHp && !(f.immob || f.engine || f.gunOut))) { u.fixT = null; return; }
     const d = dist(u.x, u.y, f.x, f.y), reach = Math.min(f.r, 50) + 22;
     if (d > reach) { if (!u.path && !u.want) { u.repT = (u.repT || 0) - dt; if (u.repT <= 0) { u.repT = 1.2; u.want = { x: f.x, y: f.y }; } } }
-    else { u.path = null; f.hp = Math.min(f.maxHp, f.hp + 28 * dt); u.working = true; u.ang = Math.atan2(f.y - u.y, f.x - u.x); }
+    else { u.path = null; f.hp = Math.min(f.maxHp, f.hp + 28 * dt); if (f.kind === 'veh') sysRepair(f, dt); u.working = true; u.ang = Math.atan2(f.y - u.y, f.x - u.x); }
   }
 }
 function supplyThink(u, dt) {
@@ -625,6 +652,7 @@ function supplyThink(u, dt) {
 function updateGround(u, dt) {
   const d = u.def, inf = u.kind === 'inf';
   if (u.abandoned) { u.moving = false; u.target = null; u.path = null; u.want = null; return; }
+  if (u.immob) { u.path = null; u.want = null; u.moving = false; if (u.order && (u.order.type === 'move' || u.order.type === 'amove')) u.order = null; }   // immobilisé : il ne roule plus, mais il tire
   if (d.bridger && u.bridgeT > G.time && !u.bridgeUsed && layBridge(u) === 'ok') { u.bridgeT = 0; orderStop(u); if (u.team === G.view) say('Pont posé', 'good'); }
   if (inf) { if (u.sup > 0.6 || (G.time < (u.proneT || 0) && !u.moving)) u.prone = true; else if (u.sup < 0.3) u.prone = false; }
   u.scanT -= dt;
@@ -866,8 +894,8 @@ function supportAuras(dt) {
   for (const s of G.units) {
     if (s.dead || s.inV) continue; const d = s.def;
     if (d.repair && !s.moving) {
-      for (const e of G.units) { if (e.dead || e.team !== s.team || e === s || (e.kind !== 'veh' && e.kind !== 'struct') || e.type === 'site' || e.hp >= e.maxHp || e.moving) continue;
-        if (dist(s.x, s.y, e.x, e.y) < d.aura + Math.min(e.r, 40) && G.time - (e.lastHitT || -9) > 3) { e.hp = Math.min(e.maxHp, e.hp + d.repair * dt * (e.kind === 'struct' ? 2 : 1)); if (Math.random() < 0.35 && fxOn(e.x, e.y)) sparks(e.x + rand(-10, 10), e.y + rand(-10, 10), 3, 40, 130); } }
+      for (const e of G.units) { if (e.dead || e.team !== s.team || e === s || (e.kind !== 'veh' && e.kind !== 'struct') || e.type === 'site' || (e.hp >= e.maxHp && !(e.immob || e.engine || e.gunOut)) || e.moving) continue;
+        if (dist(s.x, s.y, e.x, e.y) < d.aura + Math.min(e.r, 40) && G.time - (e.lastHitT || -9) > 3) { e.hp = Math.min(e.maxHp, e.hp + d.repair * dt * (e.kind === 'struct' ? 2 : 1)); if (e.kind === 'veh') sysRepair(e, dt); if (Math.random() < 0.35 && fxOn(e.x, e.y)) sparks(e.x + rand(-10, 10), e.y + rand(-10, 10), 3, 40, 130); } }
     }
     if (d.clear && !s.down) {   // déminage : la mine ennemie la plus proche, deux secondes de travail
       let best = null, bd = d.clear; for (const e of G.units) { if (e.dead || !e.def.mine || e.team === s.team) continue; const dd = dist(s.x, s.y, e.x, e.y); if (dd < bd) { bd = dd; best = e; } }

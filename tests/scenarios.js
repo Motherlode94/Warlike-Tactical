@@ -228,6 +228,21 @@ WT.scenarios = [
     let tirs = 0; const stop = WT.spy(u => { if (u === apc) tirs++; }); WT.run(14); stop(); const d = Math.round(dist(apc.x, apc.y, foe.x, foe.y)), ecart = Math.round(dist(apc.x, apc.y, L.x, L.y));
     return { ok: tirs > 0 && d < 310 && ecart < 250, detail: `cible à 345 px (portée de la mitrailleuse 300) : le blindé avance de ${ecart} px, finit à ${d} px et tire ${tirs} fois, sans ordre` };
   } },
+  // ---- WT.VEH.01 : dégâts localisés
+  { id: 'degats_localises', titre: 'Le côté touché compte, et un organe cassé se répare', seed: 501, run() {
+    const hq = teamHQ(0), bx = hq.x + 400, by = hq.y + 260, r = {}, real = Math.random;
+    for (const [nom, dx, dy] of [['avant', 200, 0], ['flanc', 0, 200], ['arriere', -200, 0]]) {   // le char regarde vers l'est ; même coup, trois directions
+      const tk = WT.spawn('tank', 0, bx, by, true); tk.ang = 0; const src = WT.spawn('tank', 1, bx + dx, by + dy, true); Math.random = () => 0.99;   // pas d'avarie pour comparer les seuls dégâts
+      const h0 = tk.hp; damage(tk, 200, src, false); r[nom] = Math.round(h0 - tk.hp); r['z' + nom] = tk.lastZone; Math.random = real; tk.dead = true; src.dead = true; WT.run(0.1);
+    }
+    // avarie imposée : chenille coupée par un coup de flanc
+    const tk = WT.spawn('tank', 0, bx, by, true); tk.ang = 0; const src = WT.spawn('tank', 1, bx, by + 200, true); src.cd = src.cd.map(() => 9999); Math.random = () => 0.1; damage(tk, 200, src, false); Math.random = mulberry32(501);
+    r.immob = tk.immob === true; src.dead = true; orderMove(tk, bx - 300, by, 'move'); WT.run(6); r.bouge = Math.round(dist(tk.x, tk.y, bx, by));
+    const at = WT.spawn('repair_truck', 0, bx - 60, by + 50); let tRep = -1; for (let i = 0; i < 30 * 20 && tRep < 0; i++) { simStep(1 / 30); if (!tk.immob) tRep = i / 30; }
+    orderMove(tk, bx - 300, by, 'move'); WT.run(8); r.repart = Math.round(dist(tk.x, tk.y, bx, by));
+    return { ok: r.zavant === 'front' && r.zflanc === 'side' && r.zarriere === 'rear' && r.avant < r.flanc && r.flanc < r.arriere && r.immob && r.bouge < 12 && tRep > 0 && r.repart > 120,
+      detail: `même coup de 200 : ${r.avant} de face, ${r.flanc} de flanc, ${r.arriere} par l’arrière ; chenille coupée : le char bouge de ${r.bouge} px en 6 s ; camion atelier : réparé en ${tRep.toFixed(1)} s, puis le char parcourt ${r.repart} px` };
+  } },
   // ---- WT.UI.01 : lisibilité tactique
   { id: 'apercu_et_orientation', titre: 'L’aperçu ne donne aucun ordre ; l’orientation choisie est respectée', seed: 401, run() {
     const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
