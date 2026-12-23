@@ -1,0 +1,577 @@
+'use strict';
+// ============================================================
+//  Entités : unités, combat, couverts, blessés, projectiles
+// ============================================================
+const G = { units: [], byId: new Map(), projs: [], fx: [], tracers: [], points: [], teams: [], time: 0, nextId: 1, over: null,
+  sel: [], hash: new Map(), pathBudget: 0, msgs: [], reveal: false, paused: false, view: 0 };
+const HCELL = 96;
+
+function rebuildHash() {
+  const h = G.hash; h.clear();
+  for (const u of G.units) { if (u.dead) continue; const k = Math.floor(u.x / HCELL) + Math.floor(u.y / HCELL) * 1000; let a = h.get(k); if (!a) { a = []; h.set(k, a); } a.push(u); }
+}
+function forNear(x, y, r, fn) {
+  const x0 = Math.max(0, Math.floor((x - r) / HCELL)), x1 = Math.floor((x + r) / HCELL), y0 = Math.max(0, Math.floor((y - r) / HCELL)), y1 = Math.floor((y + r) / HCELL);
+  for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { const a = G.hash.get(xx + yy * 1000); if (a) for (let i = 0; i < a.length; i++) fn(a[i]); }
+}
+const visibleTo = (e, team) => G.time - e.seenAt[team] < 0.7;
+function armorMult(ap, armor) { ap = ap || 0; return ap >= armor ? 1 : Math.pow(0.28, armor - ap); }
+function say(text, cls) { G.msgs.push({ text, cls: cls || '', t: G.time }); if (G.msgs.length > 6) G.msgs.shift(); }
+
+// ---------- Création ----------
+function footprint(def, x, y, rot) {
+  let fw = def.fw || 0, fh = def.fh || 0; if (rot) { const t = fw; fw = fh; fh = t; }
+  const cx0 = Math.round(x / CELL - fw / 2), cy0 = Math.round(y / CELL - fh / 2), cells = [];
+  for (let yy = 0; yy < fh; yy++) for (let xx = 0; xx < fw; xx++) cells.push({ cx: cx0 + xx, cy: cy0 + yy });
+  return { cells, x: (cx0 + fw / 2) * CELL, y: (cy0 + fh / 2) * CELL, fw, fh };
+}
+function spawnUnit(type, team, x, y, o) {
+  const d = UNITS[type];
+  const u = { id: G.nextId++, type, def: d, team, kind: d.kind, x, y, ang: G.teams[team].dir < 0 ? Math.PI : 0, r: d.r, hp: d.hp, maxHp: d.hp,
+    ammo: d.ammo || 0, cargo: d.cargo || 0, grenades: d.grenades || 0, vx: 0, vy: 0, path: null, pi: 0, want: null, order: null, moving: false,
+    target: null, cd: d.weapons.map(() => rand(0, 0.5)), bl: d.weapons.map(w => WEAPONS[w].burst || 1), sup: 0, prone: false,
+    scanT: Math.random() * 0.4, roleT: Math.random() * 0.5, seenAt: [-9, -9], everSeen: [false, false], lastHitT: -9, fireT: -9, hitFrom: null,
+    coverCell: -1, coverT: 0, coverGo: false, inCover: 0, down: false, dead: false, stuck: 0, stuckN: 0, anim: Math.random() * 10,
+    grenT: rand(4, 9), battery: d.battery || 0, manualT: -9, engT: -9, queue: null, rot: 0, flash: 0 };
+  if (o) Object.assign(u, o);
+  if (d.hq) { u.queue = []; u.rally = null; }
+  G.units.push(u); G.byId.set(u.id, u);
+  if (d.kind === 'struct' && d.fw) {
+    const f = footprint(d, x, y, u.rot); u.x = f.x; u.y = f.y;
+    const cells = f.cells.filter(c => inb(c.cx, c.cy)).map(c => c.cx + c.cy * GW);
+    const ob = addObs('struct', cells, { low: !!d.low, hp: Infinity, cover: 0.6, unit: u }); u.obsId = ob.id;
+    evictFrom(cells);
+  }
+  return u;
+}
+function evictFrom(cells) {
+  const set = new Set(cells);
+  for (const u of G.units) {
+    if (u.dead || u.kind === 'struct' || u.kind === 'air') continue;
+    const i = cellIdx(u.x, u.y); if (!set.has(i)) continue;
+    const f = nearestFree(Math.floor(u.x / CELL), Math.floor(u.y / CELL), false); if (f >= 0) { u.x = cellX(f); u.y = cellY(f); u.path = null; }
+  }
+}
+function teamHQ(team, near) {
+  let best = null, bd = 1e12;
+  for (const u of G.units) { if (u.dead || u.team !== team || !u.def.hq) continue; const d = near ? dist2(u.x, u.y, near.x, near.y) : -u.maxHp + u.id; if (d < bd) { bd = d; best = u; } }
+  return best;
+}
+
+// ---------- Ordres ----------
+function releaseCover(u) { if (u.coverCell >= 0) { if (World.resv[u.coverCell] === u.id) World.resv[u.coverCell] = 0; u.coverCell = -1; } u.coverGo = false; }
+function orderMove(u, x, y, type) {
+  if (u.kind === 'struct') return; releaseCover(u);
+  u.order = { type: type || 'move', x: clamp(x, 10, WORLD_W - 10), y: clamp(y, 10, WORLD_H - 10) };
+  u.engaged = false; u.stuckN = 0; u.healT = null; u.busy = false;
+  if (u.kind !== 'air') { u.want = { x: u.order.x, y: u.order.y }; u.path = null; }
+}
+function orderAttack(u, t) {
+  if (u.kind === 'struct') return; releaseCover(u);
+  u.order = { type: 'attack', target: t }; u.repT = 0; u.stuckN = 0; u.healT = null; u.busy = false; u.path = null; u.want = null;
+}
+function orderBuild(u, site) { releaseCover(u); u.order = { type: 'build', site }; u.path = null; u.want = null; u.stuckN = 0; }
+function orderStop(u) { u.order = null; u.path = null; u.want = null; u.coverGo = false; }
+function threatPoint(u) {
+  if (u.target && !u.target.dead) return u.target;
+  if (u.hitFrom && !u.hitFrom.dead && G.time - u.lastHitT < 8) return u.hitFrom;
+  return G.teams[u.team].front;
+}
+function seekCover(u, cx, cy, rad, th) {
+  const i = findCover(u, cx, cy, rad, th.x, th.y);
+  if (i < 0) return false;
+  if (i === u.coverCell && dist(u.x, u.y, cellX(i), cellY(i)) < 8) return true;
+  releaseCover(u); u.coverCell = i; World.resv[i] = u.id;
+  u.want = { x: cellX(i), y: cellY(i) }; u.path = null; u.coverGo = true;
+  return true;
+}
+
+// ---------- Acquisition de cible ----------
+function wOK(w, e) {
+  if (e.kind === 'air') return !!(w.aa || w.airOnly);
+  if (w.airOnly) return false;
+  if (w.vsHard && e.kind === 'inf') return false;
+  if (w.softOnly && e.kind !== 'inf') return false;
+  return armorMult(w.ap, e.def.armor) >= 0.06;
+}
+function rangeVs(u, t) { let r = 0; for (const n of u.def.weapons) { const w = WEAPONS[n]; if (wOK(w, t)) { r = w.range; break; } } return r; }
+function acquire(u) {
+  const ws = u.def.weapons; if (!ws.length) { u.target = null; return; }
+  const w0 = WEAPONS[ws[0]]; let maxR = 0; for (const n of ws) maxR = Math.max(maxR, WEAPONS[n].range);
+  const indirect = !!w0.indirect, R = indirect ? maxR : Math.max(maxR, Math.min(u.def.vision || 0, maxR + 90));
+  const cur = u.target, team = u.team; let best = null, bs = -1e9;
+  forNear(u.x, u.y, R, e => {
+    if (e.team === team || e.dead || e.down || e.def.strike || e.type === 'site') return;
+    if (G.time - e.seenAt[team] > 0.7) return;
+    const d = dist(u.x, u.y, e.x, e.y); if (d > R) return;
+    let ok = false, pw = false; for (let i = 0; i < ws.length; i++) if (wOK(WEAPONS[ws[i]], e)) { ok = true; if (i === 0) pw = true; }
+    if (!ok) return;
+    let s;
+    if (indirect) { if (d < w0.minRange || e.kind === 'air') return; s = -d * 0.15 + (e.kind === 'struct' ? 70 : e.kind === 'veh' ? 40 : 0) + (e.moving ? -90 : 30) + (e === cur ? 50 : 0); }
+    else { s = -d + (pw ? 120 : 0) + (e.kind === 'struct' ? -140 : 0) + (e === cur ? 40 : 0) + (e.target === u ? 30 : 0) + (e.def.kamikaze ? 220 : 0) + (d <= maxR ? 100 : 0) + (e.def.mine ? -60 : 0); }
+    if (s > bs) { bs = s; best = e; }
+  });
+  const f = u.order && u.order.type === 'attack' ? u.order.target : null;
+  if (f && !f.dead && !f.down && (visibleTo(f, team) || indirect)) best = f;
+  u.target = best;
+}
+
+// ---------- Combat ----------
+function combat(u, dt) {
+  const ws = u.def.weapons, cd = u.cd; for (let i = 0; i < cd.length; i++) cd[i] -= dt;
+  const t = u.target; if (!t) return;
+  if (t.dead || t.down) { u.target = null; return; }
+  const d = dist(u.x, u.y, t.x, t.y), a = Math.atan2(t.y - u.y, t.x - u.x);
+  const w0 = WEAPONS[ws[0]];
+  if (u.kind === 'inf') { if (d <= w0.range * 1.1 || !u.moving) u.ang = turnToward(u.ang, a, 10 * dt); }
+  else if (u.kind === 'veh') { if (!u.moving && d <= rangeVs(u, t) * 1.05) u.ang = turnToward(u.ang, a, u.def.turn * dt); }
+  else if (u.kind === 'struct') u.ang = a;
+  let losDone = false, blocked = false, cover = 0, hx = 0, hy = 0;
+  for (let i = 0; i < ws.length; i++) {
+    const w = WEAPONS[ws[i]];
+    if (cd[i] > 0 || !wOK(w, t) || d > w.range || (w.minRange && d < w.minRange)) continue;
+    if (w.still && u.moving) continue;
+    if (w.face && Math.abs(angDiff(u.ang, a)) > 0.14) continue;
+    if (u.def.ammo && u.ammo < w.use) continue;
+    if (!w.indirect && t.kind !== 'air' && u.kind !== 'air') {
+      if (!losDone) { const r = ray(u.x, u.y, t.x, t.y, u.obsId, t.obsId); blocked = r.blocked; cover = r.cover; hx = r.hx; hy = r.hy; losDone = true; }
+      if (blocked) { u.noLos = G.time; continue; }
+    }
+    fireWeapon(u, i, w, t, d, a, cover, hx, hy);
+  }
+  // grenades : on déloge l'ennemi retranché
+  if (u.grenades > 0 && t.kind === 'inf' && d > 55 && d < 175 && G.time > u.grenT && !u.moving && (t.inCover > 0.3 || Math.random() < 0.15)) {
+    u.grenades--; u.grenT = G.time + rand(7, 11);
+    const tx = t.x + rand(-14, 14), ty = t.y + rand(-14, 14);
+    G.projs.push({ kind: 'grenade', x: u.x, y: u.y, sx: u.x, sy: u.y, tx, ty, team: u.team, owner: u, dmg: 120, ap: 0, splash: 48, t: 0, T: 0.55 + d / 260 });
+    forNear(tx, ty, 70, e => {   // les soldats visés tentent de s'écarter
+      if (e.kind !== 'inf' || e.dead || e.down || e.team === u.team || e.prone || Math.random() > 0.55 || dist(e.x, e.y, tx, ty) > 60) return;
+      const aa = Math.atan2(e.y - ty, e.x - tx) + rand(-0.5, 0.5), nx = e.x + Math.cos(aa) * 58, ny = e.y + Math.sin(aa) * 58, ci = cellIdx(nx, ny);
+      if (ci >= 0 && !World.block[ci]) { releaseCover(e); e.want = { x: nx, y: ny }; e.path = null; e.coverGo = true; e.coverT = G.time + 2.5; }
+    });
+  }
+}
+function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
+  const mx = u.x + Math.cos(a) * (Math.min(u.r, 30) + 5), my = u.y + Math.sin(a) * (Math.min(u.r, 30) + 5);
+  if (u.def.ammo) u.ammo = Math.max(0, u.ammo - w.use);
+  Sfx.at(w.snd, u.x, u.y); u.flash = 0.07; u.shotT = G.time;
+  if (w.burst) { u.bl[i]--; if (u.bl[i] <= 0) { u.bl[i] = w.burst; u.cd[i] = w.burstCd * rand(0.85, 1.2); } else u.cd[i] = w.cd; }
+  else u.cd[i] = w.cd * rand(0.9, 1.15);
+  if (w.proj) { spawnProj(w, u, t, mx, my, d); addFx('muzzle', mx, my, { rot: a, life: 0.1, s: 0.42 }); return; }
+  let ch = w.acc * (1 - 0.55 * u.sup) * (1 - 0.3 * d / w.range);
+  if (u.kind === 'inf' && u.moving) ch *= 0.5;
+  if (t.kind === 'inf') {
+    const zi = cellIdx(t.x, t.y), z = zi >= 0 && d > 60 ? World.zone[zi] : 0; if (z > cover) cover = z;
+    ch *= (1 - cover); if (t.prone) ch *= 0.75;
+  } else if (t.kind === 'air') ch *= w.aa * (t.def.kamikaze ? 0.5 : 1);
+  else ch = Math.min(0.95, ch * 1.35);
+  const hit = Math.random() < ch; let ex = t.x, ey = t.y;
+  if (t.kind === 'inf') { t.sup = Math.min(1, t.sup + w.sup * (hit ? 1.3 : 1)); t.fireT = G.time; if (!t.hitFrom || t.hitFrom.dead || G.time - t.lastHitT > 3) { t.hitFrom = u; } }
+  if (hit) damage(t, w.dmg * armorMult(w.ap, t.def.armor), u, false);
+  else if (cover > 0.3 && hx && Math.random() < cover) { ex = hx; ey = hy; if (Math.random() < 0.5) addFx('spark', ex, ey, { life: 0.12, s: 0.16, rot: rand(0, TAU) }); }
+  else { const o = rand(0, TAU), m = rand(8, 24), k = rand(1.0, 1.22); ex = u.x + (t.x + Math.cos(o) * m - u.x) * k; ey = u.y + (t.y + Math.sin(o) * m - u.y) * k; }
+  if (G.tracers.length < 400) G.tracers.push({ x1: mx, y1: my, x2: ex, y2: ey, life: 0.075, heavy: !!w.heavy, team: u.team });
+  if (Math.random() < (w.heavy ? 0.9 : 0.5)) addFx('muzzle', mx, my, { rot: a, life: 0.06, s: w.heavy ? 0.3 : 0.2 });
+}
+function spawnProj(w, u, t, mx, my, d) {
+  const p = { kind: w.proj, x: mx, y: my, sx: mx, sy: my, tx: t.x, ty: t.y, target: t, team: u.team, owner: u, dmg: w.dmg, ap: w.ap || 0, splash: w.splash || 0, t: 0, trail: 0, air: t.kind === 'air' };
+  if (w.proj === 'shell') { const sc = 5 + d * 0.025; p.tx += rand(-sc, sc); p.ty += rand(-sc, sc); p.speed = 1100; }
+  else if (w.proj === 'arty') { const sc = w.scatter * (0.35 + d / w.range); const o = rand(0, TAU), m = Math.sqrt(Math.random()) * sc; p.tx += Math.cos(o) * m; p.ty += Math.sin(o) * m; p.T = 1.5 + d / 420; p.target = null; }
+  else if (w.proj === 'rocket') { p.speed = 430; p.homing = t.kind !== 'inf'; if (!p.homing) { p.tx += rand(-10, 10); p.ty += rand(-10, 10); } }
+  else if (w.proj === 'missile') { p.speed = 560; p.homing = true; }
+  G.projs.push(p);
+}
+function updateProjs(dt) {
+  for (const p of G.projs) {
+    if (p.T) {   // trajectoire en cloche : obus d'artillerie, grenade, bombe
+      p.t += dt; const f = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * f; p.y = p.sy + (p.ty - p.sy) * f; p.h = Math.sin(f * Math.PI);
+      if (f >= 1) { p.done = true; explode(p.tx, p.ty, p.dmg, p.ap, p.splash, p.team, p.owner, null, false); }
+      continue;
+    }
+    if (p.homing && p.target && !p.target.dead) { p.tx = p.target.x; p.ty = p.target.y; }
+    const dx = p.tx - p.x, dy = p.ty - p.y, L = Math.hypot(dx, dy), step = p.speed * dt; p.ang = Math.atan2(dy, dx);
+    if (p.kind !== 'shell') { p.trail -= dt; if (p.trail <= 0) { p.trail = 0.035; addFx('smoke_small', p.x, p.y, { life: 0.45, s: 0.1, s1: 0.2, a: 0.6, rot: rand(0, TAU) }); } }
+    if (L <= step) {
+      p.done = true; const t = p.target;
+      if (t && !t.dead && dist(t.x, t.y, p.tx, p.ty) <= t.r + 10 && (t.kind !== 'inf' || Math.random() < 0.5)) damage(t, p.dmg * armorMult(p.ap, t.def.armor), p.owner, true);
+      explode(p.tx, p.ty, p.dmg * 0.55, p.ap, p.splash, p.team, p.owner, t, p.air);
+    } else { p.x += dx / L * step; p.y += dy / L * step; }
+  }
+  if (G.projs.some(p => p.done)) G.projs = G.projs.filter(p => !p.done);
+}
+function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
+  if (splash > 0) {
+    forNear(x, y, splash + 40, e => {
+      if (e.dead || e === skip || (e.kind === 'air') !== !!air) return;
+      const d = dist(x, y, e.x, e.y) - Math.min(e.r, 30) * 0.6; if (d > splash) return;
+      let f = 1 - 0.7 * clamp(d / splash, 0, 1);
+      if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (z > 0.3) f *= (1 - z * 0.85); else if (e.prone) f *= 0.7; e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }
+      if (e.team === team) f *= 0.5;
+      damage(e, dmg * f * armorMult(Math.max(0, ap - 1), e.def.armor), owner, true);
+    });
+    if (!air) {   // terrain destructible
+      const rr = splash * 0.6 + 10, seen = new Set();
+      for (let yy = y - rr; yy <= y + rr; yy += CELL / 2) for (let xx = x - rr; xx <= x + rr; xx += CELL / 2) {
+        const i = cellIdx(xx, yy); if (i < 0) continue; const id = World.block[i]; if (!id || seen.has(id)) continue; seen.add(id);
+        const o = World.obstacles[id]; if (!o || o.hp === Infinity) continue;
+        o.hp -= dmg * (o.type === 'building' ? 0.55 : 1) * (1 - 0.5 * clamp(dist(xx, yy, x, y) / rr, 0, 1));
+        if (o.hp <= 0) { removeObs(o, true); addFx('smoke', o.x, o.y, { life: 1.4, s: 0.25, s1: 0.6, a: 0.7 }); }
+      }
+    }
+  }
+  const big = splash >= 40;
+  addFx(big ? 'explosion' : 'blast', x, y, { life: big ? 0.5 : 0.3, s: (splash + 22) / 170, s1: (splash + 22) / 95, rot: rand(0, TAU) });
+  addFx('smoke', x, y, { life: big ? 1.8 : 0.9, s: 0.15, s1: (splash + 25) / 150, a: 0.6, rot: rand(0, TAU), delay: 0.1 });
+  Sfx.at(splash >= 60 ? 'bigboom' : 'boom', x, y);
+  if (!air) {
+    paintScorch(x, y, splash * 0.7 + 12);
+    if (splash >= 40 && World.craters < 220 && Math.random() < 0.75) { const i = cellIdx(x, y); if (i >= 0 && !World.block[i]) { World.craters++; addZone(x, y, 20, 0.5); paintCrater(x, y, 20); } }
+  }
+  if (G.shake !== undefined) { const L = Sfx.listener; if (L && dist(x, y, L.x, L.y) < L.r) G.shake = Math.min(8, G.shake + splash / 18); }
+}
+function damage(t, amt, src, explosive) {
+  if (t.dead || amt <= 0) return;
+  if (t.down) { if (explosive && amt > 30) killUnit(t); return; }
+  t.hp -= amt; t.lastHitT = G.time;
+  if (src && !src.dead && src.team !== t.team) { t.hitFrom = src; }
+  if (t.def.hq) G.teams[t.team].hqHitT = G.time;
+  G.teams[t.team].hitT = G.time; G.teams[t.team].hitAt = t;
+  if (t.hp <= 0) {
+    if (src && src.team !== t.team) G.teams[src.team].kills++;
+    if (t.kind === 'inf' && !(explosive && amt > 150) && Math.random() < 0.62) goDown(t); else killUnit(t);
+  }
+}
+function goDown(t) {
+  t.down = true; t.hp = 0; t.bleed = 55; t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
+  releaseCover(t); t.downAng = rand(0, TAU);
+}
+function revive(t) { t.down = false; t.hp = t.maxHp * 0.4; t.sup = 0.3; t.medicId = 0; addFx('text', t.x, t.y - 10, { life: 1, text: '+', color: '#7dff8a' }); G.teams[t.team].saved++; }
+function killUnit(u) {
+  if (u.dead) return; u.dead = true; releaseCover(u); G.teams[u.team].lost++;
+  const d = u.def;
+  if (u.obsId) { const ob = World.obstacles[u.obsId]; if (ob) { const cells = ob.cells; removeObs(ob, false); for (const i of cells) World.zone[i] = Math.max(World.zone[i], 0.35); } }
+  if (u.kind === 'inf') { const g = World.gctx; if (g) { g.fillStyle = 'rgba(90,20,16,0.4)'; g.beginPath(); g.ellipse(u.x, u.y, 8, 5, rand(0, 3), 0, TAU); g.fill(); paintWreck(d.sprite, u.team, u.x, u.y, rand(0, TAU), d.scale * 0.92, 0.6); } }
+  else if (u.kind === 'veh') { explode(u.x, u.y, 60, 0, 34, -1, null, u, false); paintWreck(d.sprite, u.team, u.x, u.y, u.ang, d.scale); addZone(u.x, u.y, 20, 0.45); addFx('smoke', u.x, u.y, { life: 5, s: 0.3, s1: 0.7, a: 0.55 }); }
+  else if (u.kind === 'air') { if (!d.strike) { addFx('explosion', u.x, u.y, { life: 0.45, s: 0.15, s1: d.kamikaze ? 0.3 : 0.6 }); Sfx.at('boom', u.x, u.y); if (!d.kamikaze && !d.orbit) { paintWreck(d.sprite, u.team, u.x + rand(-30, 30), u.y + rand(-30, 30), rand(0, TAU), d.scale); } } }
+  else if (u.type !== 'site' && !d.mine) { explode(u.x, u.y, 40, 0, 46, -1, null, u, false); addFx('smoke', u.x, u.y, { life: 4, s: 0.3, s1: 0.9, a: 0.6 }); if (d.fw) { const g = World.gctx; g.fillStyle = 'rgba(45,40,34,0.7)'; g.fillRect(u.x - d.fw * CELL / 2, u.y - d.fh * CELL / 2, d.fw * CELL, d.fh * CELL); } }
+  if (u.team === G.view && !d.mine && u.type !== 'site' && !d.kamikaze) { if (d.hq) say('QG détruit !', 'bad'); else if (u.kind !== 'inf') say(d.name + ' perdu', 'bad'); }
+}
+
+// ---------- Effets ----------
+function addFx(name, x, y, o) { if (G.fx.length > 500) return; G.fx.push(Object.assign({ name, x, y, life: 0.4, t: 0, s: 0.3, a: 1, rot: 0, delay: 0 }, o)); }
+function updateFx(dt) {
+  for (const f of G.fx) { if (f.delay > 0) f.delay -= dt; else f.t += dt; }
+  for (const t of G.tracers) t.life -= dt;
+  let k = 0; for (let i = 0; i < G.fx.length; i++) if (G.fx[i].t < G.fx[i].life) G.fx[k++] = G.fx[i]; G.fx.length = k;
+  k = 0; for (let i = 0; i < G.tracers.length; i++) if (G.tracers[i].life > 0) G.tracers[k++] = G.tracers[i]; G.tracers.length = k;
+}
+
+// ---------- Déplacement au sol ----------
+function blockedAt(x, y, u) { const i = cellIdx(x, y); if (i < 0) return true; const id = World.block[i]; return id !== 0 && id !== u.obsId; }
+function pathDone(u) {
+  u.path = null; u.stuck = 0;
+  const o = u.order, inf = u.kind === 'inf';
+  if (u.coverGo) { u.coverGo = false; return; }
+  if (!o) return;
+  if (o.type === 'move' || (o.type === 'amove' && dist(u.x, u.y, o.x, o.y) < 60)) {
+    u.order = null;
+    if (inf && !u.def.medic) { u.coverT = G.time + 2; seekCover(u, u.x, u.y, 72, threatPoint(u)); }
+  }
+}
+function moveGround(u, dt) {
+  u.moving = false; const path = u.path; if (!path) return;
+  const p = path[u.pi]; let dx = p.x - u.x, dy = p.y - u.y; const L = Math.hypot(dx, dy);
+  const last = u.pi === path.length - 1, veh = u.kind === 'veh', tol = last ? (veh ? 9 : 4) : (veh ? 16 : 8);
+  if (L <= tol) { u.pi++; if (u.pi >= path.length) pathDone(u); return; }
+  let sp = u.def.speed;
+  if (!veh) { if (u.prone) sp *= 0.4; else if (u.sup > 0.3) sp *= 0.8; }
+  const want = Math.atan2(dy, dx);
+  if (veh) {
+    u.ang = turnToward(u.ang, want, u.def.turn * dt); const df = Math.abs(angDiff(u.ang, want));
+    if (df > 0.75) sp = 0; else sp *= 1 - df * 0.6; dx = Math.cos(u.ang); dy = Math.sin(u.ang);
+  } else { u.ang = turnToward(u.ang, want, 12 * dt); dx /= L; dy /= L; }
+  const step = Math.min(sp * dt, L);
+  let nx = u.x + dx * step, ny = u.y + dy * step;
+  if (blockedAt(nx, ny, u)) { if (!blockedAt(nx, u.y, u)) ny = u.y; else if (!blockedAt(u.x, ny, u)) nx = u.x; else { nx = u.x; ny = u.y; } }
+  const moved = Math.hypot(nx - u.x, ny - u.y); u.x = nx; u.y = ny; u.moving = true;
+  if (sp > 0 && moved < sp * dt * 0.3) {
+    u.stuck += dt;
+    if (last && L < u.r * 3.5 && u.stuck > 0.5) { pathDone(u); return; }
+    if (u.stuck > 1.1) { u.stuck = 0; u.stuckN++; const e = path[path.length - 1]; if (u.stuckN > 4) pathDone(u); else u.want = { x: e.x, y: e.y }; }
+  } else u.stuck = Math.max(0, u.stuck - dt * 0.5);
+}
+function separate() {
+  for (const u of G.units) {
+    if (u.dead || u.down || u.kind === 'struct' || u.kind === 'air') continue;
+    forNear(u.x, u.y, u.r + 32, n => {
+      if (n.id <= u.id || n.dead || n.down || n.kind === 'struct' || n.kind === 'air') return;
+      let dx = n.x - u.x, dy = n.y - u.y, d = Math.hypot(dx, dy); const min = (u.r + n.r) * 0.92; if (d >= min) return;
+      if (d < 0.01) { dx = rand(-1, 1); dy = rand(-1, 1); d = Math.hypot(dx, dy) || 1; }
+      const ov = (min - d) * 0.5, mu = (u.kind === 'veh' ? 14 : 1) * (u.moving ? 1 : 3), mn = (n.kind === 'veh' ? 14 : 1) * (n.moving ? 1 : 3);
+      const su = mn / (mu + mn), sn = mu / (mu + mn); dx /= d; dy /= d;
+      const ux = u.x - dx * ov * su, uy = u.y - dy * ov * su, vx = n.x + dx * ov * sn, vy = n.y + dy * ov * sn;
+      if (!blockedAt(ux, uy, u)) { u.x = ux; u.y = uy; } if (!blockedAt(vx, vy, n)) { n.x = vx; n.y = vy; }
+    });
+  }
+}
+
+// ---------- Comportements autonomes ----------
+function coverThink(u) {
+  const th = threatPoint(u), i = cellIdx(u.x, u.y);
+  u.inCover = i >= 0 ? cellCover(i, th.x, th.y) : 0;
+  if (u.coverGo || u.want || u.path || u.busy || G.time < u.coverT) return;
+  const o = u.order, free = !o || (o.type === 'amove' && u.engaged);
+  if (!free) return;
+  const underFire = G.time - u.lastHitT < 2 || G.time - u.fireT < 2;
+  if (u.inCover < 0.3 && (u.target || underFire)) { u.coverT = G.time + 3.5; seekCover(u, u.x, u.y, 105, th); }
+}
+function medicThink(u, dt) {
+  u.roleT -= dt;
+  if (u.roleT <= 0) {
+    u.roleT = 0.5;
+    if (!u.healT && G.time > u.manualT) {
+      let best = null, bs = 1e9;
+      forNear(u.x, u.y, 460, e => {
+        if (e.team !== u.team || e.dead || e === u || e.kind !== 'inf') return;
+        const d = dist(u.x, u.y, e.x, e.y);
+        if (e.down) { if (d > 460) return; const m = e.medicId && G.byId.get(e.medicId); if (m && !m.dead && !m.down && m !== u && m.healT === e) return; if (d - 300 < bs) { bs = d - 300; best = e; } }
+        else if (e.hp < e.maxHp * 0.65 && d < 200 && d < bs) { bs = d; best = e; }
+      });
+      if (best) { u.healT = best; if (best.down) best.medicId = u.id; u.healRep = 0; }
+    }
+  }
+  const t = u.healT; if (!t) { u.busy = false; return; }
+  if (t.dead || (!t.down && t.hp >= t.maxHp * 0.98)) { u.healT = null; u.busy = false; return; }
+  u.busy = true; const d = dist(u.x, u.y, t.x, t.y);
+  if (d > 20) { u.healRep -= dt; if (u.healRep <= 0 && !u.want) { u.healRep = t.down ? 2.5 : 0.9; releaseCover(u); u.want = { x: t.x, y: t.y }; } }
+  else { u.path = null; u.want = null; u.ang = Math.atan2(t.y - u.y, t.x - u.x); if (t.down) { t.treat += dt; if (t.treat >= 3.5) { revive(t); u.healT = null; } } else t.hp = Math.min(t.maxHp, t.hp + 14 * dt); }
+}
+function engineerThink(u, dt) {
+  u.working = false;
+  const o = u.order;
+  if (o && o.type === 'build') {
+    const s = o.site;
+    if (!s || s.dead || s.type !== 'site') { u.order = null; return; }
+    const reach = (s.reach || 30) + 14, d = dist(u.x, u.y, s.x, s.y);
+    if (d > reach) { if (!u.path && !u.want) { u.repT = (u.repT || 0) - dt; if (u.repT <= 0) { u.repT = 1.5; u.want = { x: s.x, y: s.y }; } } }
+    else { u.path = null; u.want = null; s.progress += dt; u.ang = Math.atan2(s.y - u.y, s.x - u.x); u.working = true; }
+    return;
+  }
+  if (o) { u.fixT = null; return; }
+  u.roleT -= dt;
+  if (u.roleT <= 0 && G.time > u.manualT) {
+    u.roleT = 0.8; let site = null, sd = 340, fix = null, fd = 220;
+    forNear(u.x, u.y, 340, e => {
+      if (e.team !== u.team || e.dead) return; const d = dist(u.x, u.y, e.x, e.y);
+      if (e.type === 'site') { if (d < sd) { sd = d; site = e; } }
+      else if ((e.kind === 'veh' || e.kind === 'struct') && e.hp < e.maxHp * 0.95 && d < fd) { fd = d; fix = e; }
+    });
+    if (site) { orderBuild(u, site); return; }
+    u.fixT = fix;
+  }
+  const f = u.fixT;
+  if (f) {
+    if (f.dead || f.hp >= f.maxHp) { u.fixT = null; return; }
+    const d = dist(u.x, u.y, f.x, f.y), reach = Math.min(f.r, 50) + 22;
+    if (d > reach) { if (!u.path && !u.want) { u.repT = (u.repT || 0) - dt; if (u.repT <= 0) { u.repT = 1.2; u.want = { x: f.x, y: f.y }; } } }
+    else { u.path = null; f.hp = Math.min(f.maxHp, f.hp + 28 * dt); u.working = true; u.ang = Math.atan2(f.y - u.y, f.x - u.x); }
+  }
+}
+function supplyThink(u, dt) {
+  u.roleT -= dt; if (u.roleT > 0) return; u.roleT = 0.5;
+  const cap = u.def.cargo;
+  if (u.cargo > 0) forNear(u.x, u.y, 135, e => {
+    if (e.team !== u.team || e.dead || e.down || !e.def.ammo || e.ammo >= e.def.ammo || dist(u.x, u.y, e.x, e.y) > 135 || u.cargo <= 0) return;
+    const give = Math.min(e.def.ammo - e.ammo, Math.max(10, e.def.ammo * 0.12), u.cargo); e.ammo += give; u.cargo -= give; e.resupT = G.time;
+  });
+  const depot = teamHQ(u.team, u); if (!depot) return;
+  const dd = dist(u.x, u.y, depot.x, depot.y);
+  if (dd < 190 && u.cargo < cap) {
+    u.cargo = Math.min(cap, u.cargo + cap * 0.2);
+    if (u.cargo >= cap && u.returning) { u.returning = false; if (u.post) { const p = u.post; u.post = null; orderMove(u, p.x, p.y); } }
+  }
+  if (u.cargo <= 0 && !u.returning && G.time > u.manualT) { u.post = { x: u.x, y: u.y }; u.returning = true; orderMove(u, depot.x, depot.y + 100); }
+}
+
+// ---------- Mise à jour d'une unité au sol ----------
+function updateGround(u, dt) {
+  const d = u.def, inf = u.kind === 'inf';
+  if (inf) { if (u.sup > 0.6) u.prone = true; else if (u.sup < 0.3) u.prone = false; }
+  u.scanT -= dt;
+  if (u.scanT <= 0) { u.scanT = 0.28 + Math.random() * 0.14; acquire(u); if (inf) coverThink(u); }
+  if (d.medic) medicThink(u, dt); else if (d.engineer) engineerThink(u, dt); else if (d.supply) supplyThink(u, dt);
+  // l'IA renvoie d'elle-même les unités à sec se ravitailler
+  if (d.ammo && u.ammo <= 0 && G.teams[u.team].ai && !u.retreat) { const dp = teamHQ(u.team, u); if (dp) { u.retreat = true; orderMove(u, dp.x + rand(-80, 80), dp.y + 110); } }
+  if (u.retreat && u.ammo > d.ammo * 0.5) u.retreat = false;
+
+  const o = u.order, tgt = u.target; let hold = false;
+  if (o && !u.busy) {
+    if (o.type === 'amove') {
+      const rng = tgt ? rangeVs(u, tgt) : 0, dd = tgt ? dist(u.x, u.y, tgt.x, tgt.y) : 0;
+      if (tgt && rng > 0 && dd <= rng * 0.95 && (u.ammo > 0 || !d.ammo)) {
+        u.engT = G.time;
+        if (!u.engaged) { u.engaged = true; if (inf) { u.path = null; u.want = null; u.coverT = G.time + 3; seekCover(u, u.x, u.y, 95, tgt); } }
+        hold = !u.coverGo;
+      } else if (u.engaged && !u.coverGo && G.time - u.engT > 1.3) { u.engaged = false; releaseCover(u); u.want = { x: o.x, y: o.y }; u.path = null; }
+      else if (u.engaged) hold = !u.coverGo;
+      else if (!u.path && !u.want) { if (dist(u.x, u.y, o.x, o.y) < 60) u.order = null; else u.want = { x: o.x, y: o.y }; }
+    } else if (o.type === 'attack') {
+      const t = o.target;
+      if (!t || t.dead || t.down || (t.kind !== 'struct' && G.time - t.seenAt[u.team] > 4)) { u.order = null; u.path = null; u.want = null; }
+      else {
+        const rng = rangeVs(u, t) || 60, dd = dist(u.x, u.y, t.x, t.y);
+        const clear = dd <= rng * 0.92 && (G.time - (u.noLos || -9) > 0.6);
+        if (clear) { u.path = null; u.want = null; hold = true; }
+        else { u.repT -= dt; if (u.repT <= 0 && !u.want) { u.repT = 1.1; u.want = { x: t.x, y: t.y }; } }
+      }
+    }
+  }
+  if (u.want && G.pathBudget > 0) {
+    G.pathBudget--; const w = u.want; u.want = null;
+    u.path = findPath(u.x, u.y, w.x, w.y, u.kind === 'veh'); u.pi = 0;
+    if (!u.path) { if (u.coverGo) releaseCover(u); else if (u.order && u.order.type === 'move') u.order = null; }
+  }
+  if (!hold) moveGround(u, dt); else u.moving = false;
+  if (d.weapons.length) combat(u, dt);
+}
+
+// ---------- Aérien ----------
+function updateAir(u, dt) {
+  const d = u.def; u.anim += dt;
+  if (d.strike) { strikeUpdate(u, dt); return; }
+  if (d.battery) { u.battery -= dt; if (u.battery <= 0) { killUnit(u); return; } }
+  if (d.weapons.length) { u.scanT -= dt; if (u.scanT <= 0) { u.scanT = 0.3; acquire(u); } }
+  if (d.supply) supplyThink(u, dt);
+  if (d.medevac) { u.medT = (u.medT || 0) - dt; if (u.medT <= 0) { u.medT = 0.5; forNear(u.x, u.y, 90, e => { if (e.team === u.team && e.down && !e.dead && dist(u.x, u.y, e.x, e.y) < 90) { e.treat += 0.6; if (e.treat >= 3.5) revive(e); } }); } }
+  let tx = u.x, ty = u.y; const sp = d.speed, o = u.order;
+  if (d.kamikaze) {
+    if (o && o.type === 'attack') {
+      const t = o.target;
+      if (!t || t.dead) u.order = null;
+      else { tx = t.x; ty = t.y; if (dist(u.x, u.y, t.x, t.y) < Math.min(t.r, 30) * 0.7 + 9) { const k = d.kamikaze; damage(t, k.dmg * armorMult(k.ap, t.def.armor), u, true); explode(u.x, u.y, k.dmg * 0.5, k.ap, k.splash, u.team, u, t, t.kind === 'air'); killUnit(u); return; } }
+    } else if (o) { tx = o.x; ty = o.y; }
+  } else if (d.orbit) { const c = o || u.home || u; u.orb = (u.orb || 0) + dt * sp / d.orbit; tx = c.x + Math.cos(u.orb) * d.orbit; ty = c.y + Math.sin(u.orb) * d.orbit; }
+  else if (o) {
+    if (o.type === 'attack') { const t = o.target; if (!t || t.dead || t.down) u.order = null; else if (dist(u.x, u.y, t.x, t.y) > (rangeVs(u, t) || 200) * 0.8) { tx = t.x; ty = t.y; } }
+    else if (o.type === 'amove' && u.target && dist(u.x, u.y, u.target.x, u.target.y) <= rangeVs(u, u.target) * 0.85) { /* tient sa position et tire */ }
+    else { tx = o.x; ty = o.y; }
+  }
+  const dx = tx - u.x, dy = ty - u.y, L = Math.hypot(dx, dy); let dvx = 0, dvy = 0;
+  if (L > 5) { const s = (d.orbit || d.kamikaze) ? sp : Math.min(sp, L * 2.2); dvx = dx / L * s; dvy = dy / L * s; }
+  const k = Math.min(1, dt * (d.kamikaze ? 5 : 2.4)); u.vx += (dvx - u.vx) * k; u.vy += (dvy - u.vy) * k;
+  u.x = clamp(u.x + u.vx * dt, 5, WORLD_W - 5); u.y = clamp(u.y + u.vy * dt, 5, WORLD_H - 5);
+  const v = Math.hypot(u.vx, u.vy); u.moving = v > 14;
+  if (u.target && d.weapons.length) u.ang = turnToward(u.ang, Math.atan2(u.target.y - u.y, u.target.x - u.x), 3.5 * dt);
+  else if (v > 14) u.ang = turnToward(u.ang, Math.atan2(u.vy, u.vx), 5 * dt);
+  if (d.weapons.length) combat(u, dt);
+}
+function callStrike(team, x, y) {
+  const T = G.teams[team]; if (T.strikeT > 0 || T.supply < ECO.strikeCost) return false;
+  T.supply -= ECO.strikeCost; T.strikeT = ECO.strikeCd;
+  const sx = T.dir > 0 ? -260 : WORLD_W + 260, sy = clamp(y + rand(-260, 260), 100, WORLD_H - 100), a = Math.atan2(y - sy, x - sx);
+  const f = spawnUnit('fighter', team, sx, sy, { ang: a, strikeAt: { x, y }, bombs: 6, bombT: 0 });
+  f.seenAt = [1e9, 1e9];
+  if (team === G.view) say('Frappe aérienne en route', 'good'); else if (visibleAt(x, y)) say('Avion ennemi en approche !', 'bad');
+  return true;
+}
+function visibleAt() { return true; }
+function strikeUpdate(u, dt) {
+  const sp = u.def.speed; u.x += Math.cos(u.ang) * sp * dt; u.y += Math.sin(u.ang) * sp * dt; u.seenAt[0] = u.seenAt[1] = G.time;
+  const s = u.strikeAt, ahead = (s.x - u.x) * Math.cos(u.ang) + (s.y - u.y) * Math.sin(u.ang);
+  if (u.bombs > 0 && ahead < 190) {
+    u.bombT -= dt;
+    if (u.bombT <= 0) {
+      u.bombT = 0.085; const k = 6 - u.bombs; u.bombs--;
+      const tx = s.x + Math.cos(u.ang) * (k - 2.5) * 46 + rand(-16, 16), ty = s.y + Math.sin(u.ang) * (k - 2.5) * 46 + rand(-16, 16);
+      G.projs.push({ kind: 'bomb', x: u.x, y: u.y, sx: u.x, sy: u.y, tx, ty, team: u.team, owner: null, dmg: 340, ap: 4, splash: 82, t: 0, T: 0.55 });
+    }
+  }
+  if (u.x < -400 || u.x > WORLD_W + 400 || u.y < -400 || u.y > WORLD_H + 400) { u.dead = true; }
+}
+
+// ---------- Bâtiments, chantiers, production ----------
+function canPlace(type, x, y, rot, team) {
+  const d = UNITS[type], f = footprint(d, x, y, rot);
+  if (x < 40 || y < 40 || x > WORLD_W - 40 || y > WORLD_H - 40) return null;
+  for (const c of f.cells) { if (!inb(c.cx, c.cy)) return null; const i = c.cx + c.cy * GW; if (World.block[i]) return null; if (d.terrain === 'trench' && World.zone[i] >= 0.7) return null; }
+  for (const u of G.units) { if (u.dead) continue; if (u.type === 'site' && dist(u.x, u.y, f.x || x, f.y || y) < 30) return null; if (d.fw && u.kind === 'struct' && u.type !== 'site' && !u.def.fw && dist(u.x, u.y, f.x, f.y) < 20) return null; }
+  return d.fw ? f : { cells: [], x, y, fw: 0, fh: 0 };
+}
+function placeSite(type, team, x, y, rot) {
+  const d = UNITS[type], T = G.teams[team], f = canPlace(type, x, y, rot, team);
+  if (!f || T.supply < d.cost) return null;
+  T.supply -= d.cost;
+  const s = spawnUnit('site', team, f.x, f.y, { build: type, progress: 0, need: d.time, rot: rot ? 1 : 0, reach: Math.max(f.fw, f.fh) * CELL / 2 + 16, r: Math.max(16, Math.max(f.fw, f.fh) * CELL / 2), fcells: f.cells, seenAt: [-9, -9] });
+  s.hp = s.maxHp = 150; return s;
+}
+function completeSite(s) {
+  const d = UNITS[s.build]; s.dead = true; s.silent = true;
+  const cells = (s.fcells || []).filter(c => inb(c.cx, c.cy)).map(c => c.cx + c.cy * GW);
+  if (d.terrain === 'sandbag') { for (const i of cells) if (!World.block[i]) addObs('sandbag', [i]); evictFrom(cells); }
+  else if (d.terrain === 'trench') { for (const i of cells) World.zone[i] = Math.max(World.zone[i], 0.72); paintTrench(cells); }
+  else { const u = spawnUnit(s.build, s.team, s.x, s.y, { rot: s.rot }); if (d.hq) say(s.team === G.view ? 'Nouveau QG opérationnel' : 'L’ennemi a établi un nouveau QG', s.team === G.view ? 'good' : 'bad'); u.everSeen[s.team] = true; }
+  Sfx.at('click', s.x, s.y);
+}
+function queueUnit(b, type) {
+  const d = UNITS[type], T = G.teams[b.team];
+  if (!b.queue || b.queue.length >= 8 || T.supply < d.cost) return false;
+  let qp = 0; for (const u of G.units) if (!u.dead && u.team === b.team && u.queue) for (const q of u.queue) qp += UNITS[q.type].pop;
+  if (T.pop + qp + d.pop > T.popCap) return false;
+  T.supply -= d.cost; b.queue.push({ type, t: 0 }); return true;
+}
+function updateStruct(u, dt) {
+  const d = u.def;
+  if (u.type === 'site') { if (u.progress >= u.need) completeSite(u); return; }
+  if (d.mine) {
+    u.roleT -= dt; if (u.roleT > 0) return; u.roleT = 0.12; let hit = null;
+    forNear(u.x, u.y, 40, e => { if (!hit && e.team !== u.team && !e.dead && e.kind === 'veh' && dist(u.x, u.y, e.x, e.y) < e.r + 4) hit = e; });
+    if (hit) { const m = d.mine; damage(hit, m.dmg * armorMult(m.ap, hit.def.armor), u, true); explode(u.x, u.y, m.dmg * 0.4, m.ap, m.splash, u.team, u, hit, false); killUnit(u); }
+    return;
+  }
+  if (d.depot) {
+    u.roleT -= dt;
+    if (u.roleT <= 0) { u.roleT = 0.5; forNear(u.x, u.y, 180, e => { if (e.team === u.team && !e.dead && e.def.ammo && e.ammo < e.def.ammo && dist(u.x, u.y, e.x, e.y) < 180) { e.ammo = Math.min(e.def.ammo, e.ammo + e.def.ammo * 0.15); e.resupT = G.time; } }); }
+    const q = u.queue[0];
+    if (q) {
+      q.t += dt; const ud = UNITS[q.type];
+      if (q.t >= ud.time) {
+        u.queue.shift(); const dir = G.teams[u.team].dir; let nu;
+        if (ud.kind === 'air') nu = spawnUnit(q.type, u.team, u.x, u.y, { home: { x: u.x + dir * 150, y: u.y } });
+        else { const f = nearestFree(Math.floor((u.x + dir * rand(60, 130)) / CELL), Math.floor((u.y + rand(60, 100) * (Math.random() < 0.5 ? -1 : 1)) / CELL), ud.kind === 'veh'); nu = spawnUnit(q.type, u.team, f >= 0 ? cellX(f) : u.x, f >= 0 ? cellY(f) : u.y + 70, {}); }
+        const r = u.rally || { x: u.x + dir * 230 + rand(-60, 60), y: u.y + rand(-110, 110) };
+        orderMove(nu, r.x + rand(-30, 30), r.y + rand(-30, 30)); if (ud.orbit) nu.order = { type: 'move', x: r.x, y: r.y };
+        G.teams[u.team].made++; if (G.onSpawn) G.onSpawn(nu);
+      }
+    }
+  }
+  if (d.weapons.length) { u.scanT -= dt; if (u.scanT <= 0) { u.scanT = 0.3; acquire(u); } combat(u, dt); }
+}
+
+// ---------- Vision ----------
+function updateVision() {
+  for (const u of G.units) {
+    if (u.dead || u.down || !u.def.vision) continue;
+    const V = u.def.vision, team = u.team, eng = u.def.engineer, det = u.def.detector, air = u.kind === 'air';
+    forNear(u.x, u.y, V, e => {
+      if (e.team === team || e.dead) return;
+      const d = dist(u.x, u.y, e.x, e.y); let r = V;
+      if (e.def.hidden) { if (!(det || (eng && d < 100) || d < 26)) return; }
+      else if (e.kind === 'inf' && !air && !det) { if (e.def.stealth && !e.moving) r *= 0.55; else if (e.prone || (e.inCover > 0.5 && !e.moving && G.time - (e.shotT || -9) > 2)) r *= 0.8; }
+      if (d <= r + Math.min(e.r, 40)) { e.seenAt[team] = G.time; e.everSeen[team] = true; }
+    });
+  }
+}
+// ---------- Points de contrôle ----------
+function updatePoints(dt) {
+  for (const p of G.points) {
+    let a = 0, b = 0;
+    forNear(p.x, p.y, 120, e => { if (e.dead || e.down || e.kind === 'air' || e.kind === 'struct' || dist(p.x, p.y, e.x, e.y) > 118) return; if (e.team === 0) a++; else b++; });
+    p.n0 = a; p.n1 = b;
+    if (a !== b) { const dir = a > b ? -1 : 1, k = Math.sqrt(Math.min(4, Math.abs(a - b))); p.v = clamp(p.v + dir * k * dt / 22, -1, 1); }
+    const prev = p.owner;
+    if (p.v <= -0.999) p.owner = 0; else if (p.v >= 0.999) p.owner = 1; else if ((p.owner === 0 && p.v > 0) || (p.owner === 1 && p.v < 0)) p.owner = -1;
+    if (p.owner !== prev) {
+      if (p.owner === G.view) say('Point ' + p.name + ' capturé', 'good'); else if (p.owner >= 0) say('L’ennemi tient le point ' + p.name, 'bad'); else if (prev === G.view) say('Point ' + p.name + ' perdu', 'bad');
+    }
+  }
+}

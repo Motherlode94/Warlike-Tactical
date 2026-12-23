@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warlike Tactical</title>
+<meta name="claude:search" content="Warlike Tactical est un jeu de stratégie temps réel 2D en vue de dessus, jouable au clavier et à la souris. Le joueur commande l’équipe bleue : infanterie qui se met à couvert seule, blindés, drones, hélicoptères, construction de défenses et ravitaillement, contre une IA rouge. Style cartoon militaire sur champ de bataille destructible. RTS tactique moderne dans l’esprit de Defilade.">
+<link rel="icon" href="assets/rts/tank.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="top">
+    <div class="res"><span class="lbl">Ravitaillement</span><b id="r-sup">0</b><i id="r-inc"></i></div>
+    <div class="res"><span class="lbl">Effectifs</span><b id="r-pop">0</b></div>
+    <div class="res"><span class="lbl">Points tenus</span><span id="r-pts"></span></div>
+    <div class="res"><span class="lbl">Temps</span><b id="r-time">00:00</b></div>
+    <div class="spacer"></div>
+    <button id="b-strike" class="tb" data-tip="Frappe aérienne|Nécessite un camion radar. Cliquez ensuite sur la cible.">Frappe aérienne</button>
+    <button id="b-pause" class="tb">Pause</button>
+    <button id="b-snd" class="tb">Son : oui</button>
+    <button id="b-help" class="tb">Aide</button>
+  </div>
+  <div id="msgs"></div>
+  <div id="mode"></div>
+  <div id="bottom">
+    <div id="mini-wrap"><canvas id="minimap" width="240" height="150"></canvas></div>
+    <div id="panel"><div id="sel-info"></div><div id="cmds"></div></div>
+  </div>
+  <div id="tip" class="hidden"></div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <h1>WARLIKE <span>TACTICAL</span></h1>
+    <p class="sub">Stratégie temps réel — vos soldats pensent par eux-mêmes</p>
+    <div id="loading"><div id="loadbar"></div></div>
+    <ul class="how">
+      <li><b>Couvert</b> — l’infanterie se place seule derrière murets, sacs de sable, cratères et tranchées. Contournez l’ennemi pour annuler son couvert.</li>
+      <li><b>Blessés</b> — un soldat touché tombe à terre : les infirmiers vont le relever avant qu’il ne meure.</li>
+      <li><b>Ravitaillement</b> — les munitions s’épuisent. Les camions font la navette entre le QG et le front.</li>
+      <li><b>Objectif</b> — tenez les points A à E pour financer l’armée, puis détruisez le QG rouge.</li>
+    </ul>
+    <div class="diff"><span>Difficulté</span>
+      <button data-diff="easy">Recrue</button><button data-diff="normal" class="on">Vétéran</button><button data-diff="hard">Élite</button>
+    </div>
+    <button id="b-start" class="big" disabled>Chargement…</button>
+  </div>
+</div>
+
+<div id="help" class="overlay hidden">
+  <div class="card">
+    <h2>Commandes</h2>
+    <table>
+      <tr><td>Clic gauche / glisser</td><td>Sélectionner (double-clic : tout le type à l’écran, Maj : ajouter)</td></tr>
+      <tr><td>Clic droit</td><td>Se déplacer · attaquer une cible · point de ralliement du QG</td></tr>
+      <tr><td><kbd id="k-amove">A</kbd> puis clic</td><td>Attaque-déplacement : avance et engage tout ce qu’elle croise</td></tr>
+      <tr><td><kbd>X</kbd></td><td>Halte</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Frappe aérienne (camion radar requis)</td></tr>
+      <tr><td><kbd>R</kbd> · <kbd>Échap</kbd></td><td>Pivoter une construction · annuler</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>1-9</kbd> · <kbd>1-9</kbd></td><td>Créer / rappeler un groupe</td></tr>
+      <tr><td><kbd id="k-pan">ZQSD</kbd> · flèches · bord d’écran · clic molette</td><td>Déplacer la caméra</td></tr>
+      <tr><td>Molette · <kbd>Espace</kbd> · <kbd>P</kbd></td><td>Zoom · retour au QG · pause</td></tr>
+    </table>
+    <p class="sub">Icônes au-dessus des soldats : bouclier vert = à couvert · chevrons orange = cloué au sol · croix rouge = blessé à secourir · caisse = plus de munitions.</p>
+    <button id="b-help-close" class="big">Reprendre</button>
+  </div>
+</div>
+
+<div id="end" class="overlay hidden">
+  <div class="card">
+    <h1 id="end-title"></h1>
+    <p id="end-stats" class="sub"></p>
+    <button id="b-again" class="big">Rejouer</button>
+  </div>
+</div>
+
+<script src="js/defs.js"></script>
+<script src="js/util.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/commander.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
