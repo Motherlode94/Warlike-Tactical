@@ -124,7 +124,7 @@ function combat(u, dt) {
   const ws = u.def.weapons, cd = u.cd; for (let i = 0; i < cd.length; i++) cd[i] -= dt;
   const t = u.target; if (!t) return;
   if (t.dead || t.down) { u.target = null; return; }
-  if ((u.aid && u.aid.phase !== 'go') || u.carry) return;   // on ne tire pas en traînant ou en soignant un camarade
+  if ((u.aid && u.aid.phase !== 'go') || u.carry || (u.def.launcher && (!u.armed || u.swT > 0))) return;   // console en main : pas de tir   // on ne tire pas en traînant ou en soignant un camarade
   const d = dist(u.x, u.y, t.x, t.y), a = Math.atan2(t.y - u.y, t.x - u.x);
   const w0 = WEAPONS[ws[0]];
   if (u.kind === 'inf') { if (d <= w0.range * 1.1 || !u.moving) u.ang = turnToward(u.ang, a, 10 * dt); }
@@ -161,7 +161,7 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   Sfx.at(w.snd, u.x, u.y); u.flash = 0.07; u.shotT = G.time;
   if (w.burst) { u.bl[i]--; if (u.bl[i] <= 0) { u.bl[i] = w.burst; u.cd[i] = w.burstCd * rand(0.85, 1.2); } else u.cd[i] = w.cd; }
   else u.cd[i] = w.cd * rand(0.9, 1.15);
-  if (w.proj) { spawnProj(w, u, t, mx, my, d); addFx('muzzle', mx, my, { rot: a, life: 0.1, s: 0.42 }); return; }
+  if (w.proj) { spawnProj(w, u, t, mx, my, d); addFx('muzzle', mx, my, { rot: a, life: 0.1, s: 0.42 }); muzzleFx(w, mx, my, a, u); return; }
   let ch = w.acc * (1 - 0.55 * u.sup) * (1 - 0.3 * d / w.range);
   if (u.kind === 'inf' && u.moving) ch *= 0.5;
   if (t.kind === 'inf') {
@@ -171,9 +171,9 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   else ch = Math.min(0.95, ch * 1.35);
   const hit = Math.random() < ch; let ex = t.x, ey = t.y;
   if (t.kind === 'inf') { t.sup = Math.min(1, t.sup + w.sup * (hit ? 1.3 : 1)); t.fireT = G.time; if (!t.hitFrom || t.hitFrom.dead || G.time - t.lastHitT > 3) { t.hitFrom = u; } }
-  if (hit) damage(t, w.dmg * armorMult(w.ap, t.def.armor), u, false);
-  else if (cover > 0.3 && hx && Math.random() < cover) { ex = hx; ey = hy; if (Math.random() < 0.5) addFx('spark', ex, ey, { life: 0.12, s: 0.16, rot: rand(0, TAU) }); }
-  else { const o = rand(0, TAU), m = rand(8, 24), k = rand(1.0, 1.22); ex = u.x + (t.x + Math.cos(o) * m - u.x) * k; ey = u.y + (t.y + Math.sin(o) * m - u.y) * k; }
+  if (hit) { damage(t, w.dmg * armorMult(w.ap, t.def.armor), u, false); if (t.kind === 'inf') { if (Math.random() < 0.5) hitFx('flesh', t.x, t.y, a); } else if (t.kind !== 'air' || Math.random() < 0.5) hitFx('metal', t.x + rand(-6, 6), t.y + rand(-6, 6), a); }
+  else if (cover > 0.3 && hx && Math.random() < cover) { ex = hx; ey = hy; hitFx('stone', ex, ey, a); }
+  else { const o = rand(0, TAU), m = rand(8, 24), k = rand(1.0, 1.22); ex = u.x + (t.x + Math.cos(o) * m - u.x) * k; ey = u.y + (t.y + Math.sin(o) * m - u.y) * k; if (t.kind !== 'air' && Math.random() < 0.6) hitFx('dirt', ex, ey, a); }
   if (G.tracers.length < 400) G.tracers.push({ x1: mx, y1: my, x2: ex, y2: ey, life: 0.075, heavy: !!w.heavy, team: u.team });
   if (Math.random() < (w.heavy ? 0.9 : 0.5)) addFx('muzzle', mx, my, { rot: a, life: 0.06, s: w.heavy ? 0.3 : 0.2 });
 }
@@ -219,7 +219,11 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
         const i = cellIdx(xx, yy); if (i < 0) continue; const id = World.block[i]; if (!id || seen.has(id)) continue; seen.add(id);
         const o = World.obstacles[id]; if (!o || o.hp === Infinity) continue;
         o.hp -= dmg * (o.type === 'building' ? 0.55 : 1) * (1 - 0.5 * clamp(dist(xx, yy, x, y) / rr, 0, 1));
-        if (o.hp <= 0) { removeObs(o, true); addFx('smoke', o.x, o.y, { life: 1.4, s: 0.25, s1: 0.6, a: 0.7 }); }
+        if (o.hp <= 0) { removeObs(o, true); if (o.type !== 'building' && fxOn(o.x, o.y)) { chunks(o.x, o.y, 6, 60, 240, o.type === 'sandbag' ? ['#c8a66c', '#b8955c'] : o.type === 'tree' || o.type === 'hedge' ? ['#35592c', '#5a4127', '#467338'] : o.type === 'crate' ? ['#6b4a2a', '#62733f'] : ['#8f8d85', '#a19e95'], 3); puffs(o.x, o.y, 3, 'dust', 10, 45, 0.9, 8, 16); } }
+        else if (o.type === 'building') {   // touché mais debout : éclats de toiture, puis fumée quand il est très abîmé
+          if (fxOn(xx, yy)) { chunks(xx, yy, 5, 60, 230, ['#c9c1ae', o.roof, '#8a857c'], 3); puffs(xx, yy, 2, 'dust', 10, 40, 1, 8, 16); }
+          if (o.hp < o.maxHp * 0.4 && !o.smoking) { o.smoking = true; addFire(o.x + rand(-10, 10), o.y + rand(-10, 10), 10, 30); }
+        }
       }
     }
   }
@@ -228,10 +232,7 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
     for (let yy = y - rr; yy <= y + rr; yy += CELL) for (let xx = x - rr; xx <= x + rr; xx += CELL) { const i = cellIdx(xx, yy); if (i >= 0 && World.trench[i] && dist(cellX(i), cellY(i), x, y) <= rr + 6) { World.trench[i] = 0; World.zone[i] = 0.5; hit = true; } }
     if (hit) paintCrater(x, y, rr + 8);
   }
-  const big = splash >= 40;
-  addFx(big ? 'explosion' : 'blast', x, y, { life: big ? 0.5 : 0.3, s: (splash + 22) / 170, s1: (splash + 22) / 95, rot: rand(0, TAU) });
-  addFx('smoke', x, y, { life: big ? 1.8 : 0.9, s: 0.15, s1: (splash + 25) / 150, a: 0.6, rot: rand(0, TAU), delay: 0.1 });
-  Sfx.at(splash >= 60 ? 'bigboom' : 'boom', x, y);
+  boom(x, y, splash, air ? 'air' : team === -1 ? 'fire' : 'he');
   if (!air) {
     paintScorch(x, y, splash * 0.7 + 12);
     if (splash >= 40 && World.craters < 220 && Math.random() < 0.75) { const i = cellIdx(x, y); if (i >= 0 && !World.block[i]) { World.craters++; addZone(x, y, 20, 0.5); paintCrater(x, y, 20); } }
@@ -265,15 +266,16 @@ function killUnit(u) {
   const d = u.def;
   if (u.obsId) { const ob = World.obstacles[u.obsId]; if (ob) { const cells = ob.cells; removeObs(ob, false); for (const i of cells) World.zone[i] = Math.max(World.zone[i], 0.35); } }
   if (u.kind === 'inf') { const g = World.gctx; if (g) { g.fillStyle = 'rgba(90,20,16,0.4)'; g.beginPath(); g.ellipse(u.x, u.y, 8, 5, rand(0, 3), 0, TAU); g.fill(); paintWreck(d.sprite, u.team, u.x, u.y, rand(0, TAU), d.scale * 0.92, 0.6); } }
-  else if (u.kind === 'veh') { explode(u.x, u.y, 60, 0, 34, -1, null, u, false); paintWreck(d.sprite, u.team, u.x, u.y, u.ang, d.scale); addZone(u.x, u.y, 20, 0.45); addFx('smoke', u.x, u.y, { life: 5, s: 0.3, s1: 0.7, a: 0.55 }); }
-  else if (u.kind === 'air') { if (!d.strike) { addFx('explosion', u.x, u.y, { life: 0.45, s: 0.15, s1: d.kamikaze ? 0.3 : 0.6 }); Sfx.at('boom', u.x, u.y); if (!d.kamikaze && !d.orbit) { paintWreck(d.sprite, u.team, u.x + rand(-30, 30), u.y + rand(-30, 30), rand(0, TAU), d.scale); } } }
-  else if (u.type !== 'site' && !d.mine) { explode(u.x, u.y, 40, 0, 46, -1, null, u, false); addFx('smoke', u.x, u.y, { life: 4, s: 0.3, s1: 0.9, a: 0.6 }); if (d.fw) { const g = World.gctx; g.fillStyle = 'rgba(45,40,34,0.7)'; g.fillRect(u.x - d.fw * CELL / 2, u.y - d.fh * CELL / 2, d.fw * CELL, d.fh * CELL); } }
+  else if (u.kind === 'veh') { explode(u.x, u.y, 60, 0, 34, -1, null, u, false); paintWreck(d.sprite, u.team, u.x, u.y, u.ang, d.scale); addZone(u.x, u.y, 20, 0.45); addFire(u.x, u.y, 13, rand(16, 28)); if (fxOn(u.x, u.y)) { addFx('explosion', u.x + rand(-12, 12), u.y + rand(-12, 12), { life: 0.4, s: 0.14, s1: 0.34, delay: rand(0.35, 0.7), rot: rand(0, TAU) }); addFx('explosion', u.x + rand(-14, 14), u.y + rand(-14, 14), { life: 0.4, s: 0.12, s1: 0.3, delay: rand(0.9, 1.5), rot: rand(0, TAU) }); } }
+  else if (u.kind === 'air') { if (!d.strike) { boom(u.x, u.y, d.kamikaze ? 16 : 48, 'air'); if (!d.kamikaze && fxOn(u.x, u.y)) chunks(u.x, u.y, 10, 60, 280, ['#2e3030', '#4a4d4c'], 3); if (!d.kamikaze && !d.orbit) { paintWreck(d.sprite, u.team, u.x + rand(-30, 30), u.y + rand(-30, 30), rand(0, TAU), d.scale); } } }
+  else if (u.type !== 'site' && !d.mine) { explode(u.x, u.y, 40, 0, 46, -1, null, u, false); addFire(u.x, u.y, 11, rand(8, 14)); if (fxOn(u.x, u.y)) { puffs(u.x, u.y, 6, 'dust', 20, 80, 1.6, 12, 22, { high: true }); chunks(u.x, u.y, 10, 60, 260, ['#8a857c', '#57524a', '#c8a66c'], 3.4); } if (d.fw) { const g = World.gctx; g.fillStyle = 'rgba(45,40,34,0.7)'; g.fillRect(u.x - d.fw * CELL / 2, u.y - d.fh * CELL / 2, d.fw * CELL, d.fh * CELL); } }
   if (u.team === G.view && !d.mine && u.type !== 'site' && !d.kamikaze) { if (d.hq) say('QG détruit !', 'bad'); else if (u.kind !== 'inf') say(d.name + ' perdu', 'bad'); }
 }
 
 // ---------- Effets ----------
 function addFx(name, x, y, o) { if (G.fx.length > 500) return; G.fx.push(Object.assign({ name, x, y, life: 0.4, t: 0, s: 0.3, a: 1, rot: 0, delay: 0 }, o)); }
 function updateFx(dt) {
+  updateParts(dt);
   for (const f of G.fx) { if (f.delay > 0) f.delay -= dt; else f.t += dt; }
   for (const t of G.tracers) t.life -= dt;
   let k = 0; for (let i = 0; i < G.fx.length; i++) if (G.fx[i].t < G.fx[i].life) G.fx[k++] = G.fx[i]; G.fx.length = k;
@@ -920,11 +922,109 @@ function bestHardTarget(u, range) {
   }
   return best;
 }
-// Opérateur drone : lance un FPV sur la meilleure cible dure à portée
+// Opérateur drone. À la console : il prépare puis lance un FPV sur la meilleure cible dure à portée.
+// Menacé de près ou pris pour cible, il range la console (1,3 s) et prend sa carabine ; il ne pilote plus tant qu'il est armé.
 function launcherThink(u, dt) {
-  u.lcd = (u.lcd === undefined ? 6 : u.lcd) - dt;
+  if (u.lcd === undefined) { u.lcd = 6; u.armed = false; u.swT = 0; }
+  const t = u.target;
+  if (G.time - u.lastHitT < 4 || G.time - u.fireT < 3 || (t && !t.dead && t.kind === 'inf' && dist(u.x, u.y, t.x, t.y) < 190)) u.calmT = G.time + 5;
+  const want = G.time < (u.calmT || 0);
+  if (want !== u.armed) { u.swT += dt; if (u.swT >= 1.3) { u.armed = want; u.swT = 0; if (!want) u.lcd = Math.max(u.lcd, 3); } return; }
+  u.swT = 0; if (u.armed) return;
+  u.lcd -= dt;
   if (u.lcd > 0 || u.moving || u.prone || u.busy) return;
-  u.lcd = 1.5; const t = bestHardTarget(u, u.def.launcher.range); if (!t) return;
-  const dr = spawnUnit('drone', u.team, u.x, u.y, { vx: 0, vy: 0 }); orderAttack(dr, t); dr.auto = true;
-  u.lcd = u.def.launcher.cd; Sfx.at('click', u.x, u.y); addFx('text', u.x, u.y - 14, { life: 1, text: 'drone !', color: '#9df' });
+  u.lcd = 1.5; const tg = bestHardTarget(u, u.def.launcher.range); if (!tg) return;
+  const dr = spawnUnit('drone', u.team, u.x - 15, u.y - 13, {}); orderAttack(dr, tg); dr.auto = true;   // le drone posé à ses pieds décolle
+  u.lcd = u.def.launcher.cd; Sfx.at('click', u.x, u.y); puffs(u.x - 15, u.y - 13, 5, 'dust', 8, 26, 0.6, 5, 10);
+}
+
+// ============================================================
+//  Effets visuels : particules, impacts, explosions, effondrements
+// ============================================================
+G.parts = []; G.fires = [];
+function fxOn(x, y) { const L = Sfx.listener; return !!L && dist(x, y, L.x, L.y) < L.r * 1.3; }   // rien hors champ : ce n'est que du visuel
+function part(kind, x, y, vx, vy, life, size, o) {
+  if (G.parts.length > 1300) return;
+  const p = { kind, x, y, vx, vy, life, t: 0, size, grow: 0, drag: 2.5, col: 'dust', a: 1, rot: Math.random() * TAU, spin: rand(-7, 7), high: false, add: false };
+  if (o) Object.assign(p, o); G.parts.push(p);
+}
+function chunks(x, y, n, s0, s1, col, size) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(s0, s1); part('chunk', x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.5, 1.1), (size || 3) * rand(0.6, 1.5), { col: Array.isArray(col) ? col[Math.floor(Math.random() * col.length)] : col, drag: 3.4 }); } }
+function sparks(x, y, n, s0, s1, ang, spread) { for (let i = 0; i < n; i++) { const a = ang === undefined ? rand(0, TAU) : ang + rand(-spread, spread), s = rand(s0, s1); part('spark', x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.15, 0.4), rand(1, 2), { drag: 3.5, add: true }); } }
+function puffs(x, y, n, col, s0, s1, life, size, grow, o) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(s0, s1); part('puff', x + rand(-3, 3), y + rand(-3, 3), Math.cos(a) * s, Math.sin(a) * s, life * rand(0.7, 1.3), size * rand(0.7, 1.3), Object.assign({ col, grow, a: 0.55, drag: 2.2 }, o)); } }
+function plume(x, y, n, size, spreadR) { for (let i = 0; i < n; i++) part('puff', x + rand(-spreadR, spreadR), y + rand(-spreadR, spreadR), rand(5, 18), -rand(12, 34), rand(1.8, 3.6), size * rand(0.7, 1.2), { col: i % 3 ? 'smokeD' : 'smokeL', grow: size * 1.1, a: 0.5, drag: 0.45, high: true, t: -rand(0, 0.3) }); }
+function updateParts(dt) {
+  const ps = G.parts; let k = 0;
+  for (let i = 0; i < ps.length; i++) {
+    const p = ps[i]; p.t += dt; if (p.t >= p.life) continue;
+    if (p.t > 0) { const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy *= d; p.x += p.vx * dt; p.y += p.vy * dt; p.size += p.grow * dt; p.rot += p.spin * dt; }
+    ps[k++] = p;
+  }
+  ps.length = k;
+  if (G.fires.length) {
+    for (const f of G.fires) {
+      f.life -= dt; f.e -= dt;
+      if (f.e <= 0 && fxOn(f.x, f.y)) {
+        f.e = 0.08; const r = f.r * Math.min(1, f.life / 4 + 0.35);
+        part('puff', f.x + rand(-r, r) * 0.6, f.y + rand(-r, r) * 0.4, rand(-5, 8), -rand(16, 34), rand(0.35, 0.6), r * rand(0.5, 0.8), { col: 'fire', grow: -r * 0.5, a: 0.85, drag: 0.5, add: true, high: true });
+        if (Math.random() < 0.4) part('puff', f.x + rand(-r, r) * 0.4, f.y - r * 0.5, rand(6, 18), -rand(20, 40), rand(2, 3.4), r * 0.7, { col: 'smokeD', grow: r * 1.1, a: 0.42, drag: 0.4, high: true });
+        if (Math.random() < 0.12) sparks(f.x, f.y, 1, 30, 80, -Math.PI / 2, 0.9);
+      }
+    }
+    if (G.fires.some(f => f.life <= 0)) G.fires = G.fires.filter(f => f.life > 0);
+  }
+}
+function addFire(x, y, r, life) { if (G.fires.length < 40) G.fires.push({ x, y, r, life, e: 0 }); }
+// Impact d'une balle
+function hitFx(kind, x, y, ang) {
+  if (!fxOn(x, y)) return;
+  if (kind === 'metal') { sparks(x, y, 4, 90, 260, ang + Math.PI, 1.1); addFx('spark', x, y, { life: 0.1, s: 0.11, rot: rand(0, TAU) }); }
+  else if (kind === 'flesh') puffs(x, y, 2, 'blood', 6, 24, 0.35, 3.5, 6, { a: 0.6 });
+  else if (kind === 'stone') { chunks(x, y, 3, 40, 150, ['#8f8d85', '#a19e95', '#c8a66c'], 2.2); puffs(x, y, 1, 'dust', 4, 18, 0.5, 5, 9); }
+  else { puffs(x, y, 1, 'dust', 4, 22, 0.45, 4, 10, { a: 0.5 }); if (Math.random() < 0.5) chunks(x, y, 2, 30, 110, '#5b4630', 1.8); }
+}
+// Départ de coup d'une arme lourde
+function muzzleFx(w, x, y, a, u) {
+  if (!fxOn(x, y)) return;
+  const fx = Math.cos(a), fy = Math.sin(a);
+  if (w.proj === 'shell' || (w.proj === 'arty' && !w.projSpr && w.splash > 55)) {   // canon, obusier : langue de feu, anneau de poussière
+    addFx('flash', x, y, { life: 0.1, s: 46 }); addFx('muzzle', x + fx * 10, y + fy * 10, { rot: a, life: 0.12, s: 0.8 });
+    for (let i = 0; i < 6; i++) part('puff', x, y, fx * rand(60, 190) + rand(-30, 30), fy * rand(60, 190) + rand(-30, 30), rand(0.5, 1), 6, { col: 'smokeL', grow: 22, a: 0.5, drag: 3 });
+    puffs(u.x, u.y, 7, 'dust', 40, 110, 0.9, 7, 20, { a: 0.4 });
+  } else if (w.proj === 'arty' && !w.projSpr) { addFx('flash', x, y, { life: 0.08, s: 22 }); puffs(x, y, 3, 'smokeL', 10, 40, 0.7, 5, 14); }   // mortier
+  else if (w.proj) {   // roquette, missile : souffle arrière
+    addFx('flash', x, y, { life: 0.08, s: 26 });
+    for (let i = 0; i < 6; i++) part('puff', u.x, u.y, -fx * rand(50, 200) + rand(-25, 25), -fy * rand(50, 200) + rand(-25, 25), rand(0.5, 1.1), 5, { col: i % 2 ? 'smokeL' : 'dust', grow: 20, a: 0.5, drag: 2.6 });
+  }
+}
+// Explosion. kind : 'he' (au sol), 'fire' (véhicule, carburant), 'air'
+function boom(x, y, s, kind) {
+  Sfx.at(s >= 60 ? 'bigboom' : 'boom', x, y);
+  if (!fxOn(x, y)) return;
+  const big = s >= 40;
+  addFx('flash', x, y, { life: 0.14, s: s * 2.1 });
+  addFx(big ? 'explosion' : 'blast', x, y, { life: big ? 0.42 : 0.26, s: (s + 22) / 190, s1: (s + 22) / 100, rot: rand(0, TAU) });
+  if (s >= 55 || kind === 'fire') addFx('explosion', x + rand(-s, s) * 0.3, y + rand(-s, s) * 0.3, { life: 0.5, s: (s + 10) / 260, s1: (s + 10) / 130, rot: rand(0, TAU), delay: 0.07 });
+  addFx('ring', x, y, { life: 0.32, s: s * 0.35, s1: s * 2 });
+  sparks(x, y, 5 + Math.round(s / 7), 140, 260 + s * 3.2);
+  if (kind !== 'air') {
+    chunks(x, y, 6 + Math.round(s / 5), 70, 90 + s * 4.5, kind === 'fire' ? ['#2e3030', '#4a4d4c', '#1f2020'] : ['#5b4630', '#6e5a3e', '#3f3122'], 3.2);
+    puffs(x, y, 5 + Math.round(s / 9), 'dust', 14, 50 + s * 1.3, 1.1, s * 0.34, s * 0.55);
+  }
+  plume(x, y, 3 + Math.round(s / 16), s * 0.34, s * 0.3);
+  if (kind === 'fire') puffs(x, y, 5, 'fire', 10, 60, 0.6, s * 0.4, -s * 0.2, { add: true, a: 0.8, high: true });
+}
+// Effondrement d'un bâtiment : nuage de poussière qui roule vers l'extérieur, tuiles et moellons projetés, foyers d'incendie
+function collapseFx(ob) {
+  Sfx.at('collapse', ob.x, ob.y);
+  if (!fxOn(ob.x, ob.y)) return;
+  if (G.shake !== undefined) G.shake = Math.min(11, G.shake + 7);
+  const big = Math.max(ob.bw, ob.bh) * CELL;
+  addFx('ring', ob.x, ob.y, { life: 0.6, s: big * 0.3, s1: big * 1.25, dust: true });
+  for (const i of ob.cells) {
+    const cx = cellX(i), cy = cellY(i), a = Math.atan2(cy - ob.y, cx - ob.x) + rand(-0.6, 0.6), sp = rand(18, 85);
+    part('puff', cx + rand(-8, 8), cy + rand(-8, 8), Math.cos(a) * sp, Math.sin(a) * sp - 6, rand(2, 3.8), rand(13, 19), { col: Math.random() < 0.7 ? 'dust' : 'smokeL', grow: rand(18, 30), a: 0.62, drag: 1.1, high: true, t: -rand(0, 0.35) });
+    chunks(cx, cy, 3, 60, 300, ['#c9c1ae', '#8a857c', ob.roof, '#6b4a2a', '#57524a'], 3.6);
+  }
+  plume(ob.x, ob.y, 5, big * 0.2, big * 0.3);
+  for (let k = 0; k < 1 + Math.floor(ob.cells.length / 12); k++) { const i = ob.cells[Math.floor(Math.random() * ob.cells.length)]; addFire(cellX(i), cellY(i), rand(9, 14), rand(9, 20)); }
 }

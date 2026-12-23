@@ -124,16 +124,42 @@ def make_new(sub):
         bar(col, m, bx, by, ex, ey, 11, (84, 132, 116)); bar(col, m, bx + int(8 * dx), by + int(8 * dy), bx + int(15 * dx), by + int(15 * dy), 11, OLIVE_D, 0)
         disc(col, m, ex, ey, 5, (18, 18, 18), 3)
     shape(im, d); wr(sub, 'mortar', im)
-    # Sol-air portable : antichar, tube gris clair à bande bleue et tête chercheuse
-    im = base(sub, 'antiarmor'); h, w = im.shape[:2]; hsv = cv2.cvtColor(im[..., :3].copy(), cv2.COLOR_BGR2HSV).astype(np.float32)
-    xx = np.arange(w)[None, :] * np.ones((h, 1)); tube = (xx < w * 0.36) & (im[..., 3] > 200) & (hsv[..., 2] > 55)
-    band = tube & (hsv[..., 0] >= 18) & (hsv[..., 0] <= 34) & (hsv[..., 1] > 120)
-    hsv[..., 1][tube] *= 0.15; hsv[..., 2][tube] = np.clip(hsv[..., 2][tube] * 1.5 + 30, 0, 225)
-    hsv[..., 0][band] = 108; hsv[..., 1][band] = 200; hsv[..., 2][band] = 220
+    # Sol-air portable : antichar dont le tube devient gris clair à bande bleue ; casque à la couleur du camp
+    im = base(sub, 'antiarmor'); ref = rd('', 'antiarmor'); h, w = im.shape[:2]
+    rh = cv2.cvtColor(ref[..., :3].copy(), cv2.COLOR_BGR2HSV).astype(np.float32); xx = np.arange(w)[None, :] * np.ones((h, 1)); yy = np.arange(h)[:, None] * np.ones((1, w))
+    olive = (ref[..., 3] > 200) & (rh[..., 0] >= 26) & (rh[..., 0] <= 64) & (rh[..., 1] > 40) & (rh[..., 2] > 50)
+    yellow = (ref[..., 3] > 200) & (rh[..., 0] >= 18) & (rh[..., 0] <= 34) & (rh[..., 1] > 120) & (rh[..., 2] > 140)
+    tube = (olive | yellow) & (xx < w * 0.30)                              # le lanceur, sans la manche
+    n, lab, st, cen = cv2.connectedComponentsWithStats((olive & (xx > w * 0.34) & (yy < h * 0.60)).astype(np.uint8), connectivity=8)
+    helmet = lab == (1 + int(np.argmax(st[1:, 4])))                         # le casque : plus grande tache olive hors du tube
+    hsv = cv2.cvtColor(im[..., :3].copy(), cv2.COLOR_BGR2HSV).astype(np.float32); H_, S_, V_ = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    S_[tube] *= 0.15; V_[tube] = np.clip(V_[tube] * 1.5 + 30, 0, 225)
+    band = tube & yellow; H_[band] = 108; S_[band] = 200; V_[band] = 220
+    v0 = rh[..., 2][helmet]; H_[helmet] = 2 if sub else 108; S_[helmet] = 215 if sub else 205; V_[helmet] = np.clip(v0 * 1.35 + 40, 0, 245)
     im[..., :3] = cv2.cvtColor(np.clip(hsv, 0, 255).astype(np.uint8), cv2.COLOR_HSV2BGR); wr(sub, 'manpads', im)
-    # Opérateur drone : éclaireur + son quadricoptère
-    im = base(sub, 'scout'); h, w = im.shape[:2]; big = np.zeros((h + 26, w + 26, 4), np.uint8); big[26:, 13:13 + w] = im
-    paste(big, base(sub, 'drone'), 40, 26, 0.36); wr(sub, 'droneop', big)
+    # Opérateur drone : éclaireur sans fusil (les deux mains sur la console), antenne dans le dos, pistolet à la ceinture.
+    # Le drone est une unité à part, il n'est pas peint sur le soldat.
+    im = base(sub, 'scout'); h, w = im.shape[:2]
+    hsv = cv2.cvtColor(im[..., :3].copy(), cv2.COLOR_BGR2HSV).astype(np.float32)
+    xx = np.arange(w)[None, :] * np.ones((h, 1)); yy = np.arange(h)[:, None] * np.ones((1, w))
+    bcx, bcy, R = w * 0.43, h * 0.40, w * 0.44                                      # le corps tient dans ce disque ; ce qui dépasse en bas à droite est le fusil
+    out_ = ((xx - bcx) ** 2 + (yy - bcy) ** 2 > R * R) & (xx + yy > bcx + bcy)
+    im[..., 3][out_] = 0
+    grey = (hsv[..., 1] < 70) & (hsv[..., 2] < 135) & (im[..., 3] > 0) & (xx > w * 0.40) & (yy > h * 0.46)   # reste du fusil devant le torse
+    def d(col, m):
+        bar(col, m, int(w * 0.30), int(h * 0.30), int(w * 0.13), int(h * 0.05), 2, STEEL, 2); disc(col, m, int(w * 0.13), int(h * 0.05), 2, (60, 200, 255), 2)   # antenne
+        bar(col, m, int(w * 0.50), int(h * 0.09), int(w * 0.86), int(h * 0.36), 5, (42, 44, 46), 2); bar(col, m, int(w * 0.80), int(h * 0.30), int(w * 0.90), int(h * 0.42), 7, (58, 72, 96), 2)   # carabine en bandoulière dans le dos
+        # console tenue à deux mains : les mains sont au bout des manches d'origine (deux bras, pas un de plus)
+        lx, ly, rx, ry = int(w * 0.21), int(h * 0.69), int(w * 0.77), int(h * 0.67)
+        box(col, m, lx + 6, min(ly, ry) - 7, rx - 6, max(ly, ry) + 9, (38, 40, 40)); cv2.rectangle(col, (lx + 12, min(ly, ry) - 3), (rx - 12, max(ly, ry) + 5), (170, 210, 120), -1)
+        disc(col, m, lx, ly, 6, (66, 68, 68), 2); disc(col, m, rx, ry, 6, (66, 68, 68), 2)
+    im[..., :3][grey] = (im[..., :3][grey] * 0 + np.array(OLIVE)).astype(np.uint8)
+    shape(im, d)
+    wr(sub, 'droneop', im)
+    # Même soldat, arme en main : la console est rangée (sprite de l'éclaireur, avec l'antenne de l'opérateur)
+    im = base(sub, 'scout'); h, w = im.shape[:2]
+    shape(im, lambda col, m: (bar(col, m, int(w * 0.30), int(h * 0.30), int(w * 0.13), int(h * 0.05), 2, STEEL, 2), disc(col, m, int(w * 0.13), int(h * 0.05), 2, (60, 200, 255), 2)))
+    wr(sub, 'droneop_armed', im)
     # Lance-roquettes multiple : camion + panier de 15 tubes
     im = base(sub, 'supply_truck'); h, w = im.shape[:2]
     def d(col, m):
@@ -165,4 +191,4 @@ def make_new(sub):
     im = tint(base(sub, 'fixed_drone'), sat=0.7, val=0.55); h, w = im.shape[:2]
     shape(im, lambda col, m: disc(col, m, w // 2, int(h * 0.13), 7, (44, 38, 214), 2)); wr(sub, 'loiter', im)
 make_new(''); make_new('red')
-print('+ mortar manpads droneop mlrs atgm_buggy sam_apc ucav loiter')
+print('+ mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter')

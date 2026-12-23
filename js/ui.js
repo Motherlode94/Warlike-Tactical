@@ -292,6 +292,7 @@ function unitState(u) {
   if (u.tent) return u.carry ? 'Brancardier — ramène un blessé' : u.fetch ? 'Brancardier — va chercher un blessé' : 'Brancardier — en attente à la tente';
   if (u.def.tent) return u.patients.length ? 'Blessés en soins : ' + u.patients.length : 'Aucun blessé en soins';
   if (u.type === 'site') return 'Construction ' + Math.floor(100 * u.progress / u.need) + ' %';
+  if (u.def.launcher) return u.swT > 0 ? (u.armed ? 'Reprend la console…' : 'Range la console, prend son arme…') : u.armed ? 'Arme en main — ne pilote pas' : u.lcd < 7 ? 'À la console — drone prêt, cherche une cible' : 'À la console — prépare un drone (' + Math.ceil(u.lcd - 6) + ' s)';
   if (u.kind === 'inf') { if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
   if (u.def.ambulance) return (u.fetch ? 'Va chercher un blessé' : u.load.length ? 'Ramène les blessés au poste de secours' : 'En attente') + ' (' + u.load.length + '/' + u.def.seats + ')';
   if (u.def.supply) return u.returning ? 'Retour au dépôt' : 'Ravitaille (' + Math.round(u.cargo) + '/' + u.def.cargo + ')';

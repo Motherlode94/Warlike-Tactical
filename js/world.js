@@ -32,7 +32,7 @@ function removeObs(ob, rubble) {
   for (const i of ob.cells) if (World.block[i] === ob.id) World.block[i] = 0;
   World.obstacles[ob.id] = null; World.navDirty = true;
   if (rubble) {
-    if (ob.type === 'building') { for (const i of ob.cells) World.zone[i] = Math.max(World.zone[i], 0.45); paintRubble(ob); }
+    if (ob.type === 'building') { for (const i of ob.cells) World.zone[i] = Math.max(World.zone[i], 0.45); paintRubble(ob); collapseFx(ob); }
     else if (ob.type !== 'hedge' && ob.type !== 'crate') { for (const i of ob.cells) World.zone[i] = Math.max(World.zone[i], 0.3); paintDebris(ob); }
     else paintDebris(ob);
   }
@@ -285,14 +285,28 @@ function paintScorch(x, y, r) {
   const gr = g.createRadialGradient(x, y, r * 0.15, x, y, r); gr.addColorStop(0, 'rgba(20,16,12,0.5)'); gr.addColorStop(1, 'rgba(20,16,12,0)');
   g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
 }
+// Ruine : dalle noircie, pans de murs restés debout, poutres, tuiles et moellons éparpillés
 function paintRubble(ob) {
   const g = World.gctx; if (!g) return;
   const x = ob.bx * CELL, y = ob.by * CELL, w = ob.bw * CELL, h = ob.bh * CELL;
-  g.fillStyle = 'rgba(60,54,46,0.75)'; g.fillRect(x + 2, y + 2, w - 4, h - 4);
-  for (let i = 0; i < ob.bw * ob.bh * 5; i++) {
-    g.fillStyle = ['#8a857c', '#6b655c', '#a39c8f', '#57524a', ob.roof][Math.floor(Math.random() * 5)];
-    const s = rand(4, 11); g.save(); g.translate(x + rand(-6, w + 6), y + rand(-6, h + 6)); g.rotate(rand(0, 3)); g.fillRect(-s / 2, -s / 2, s, s * rand(0.5, 1)); g.strokeStyle = '#1c1a17'; g.lineWidth = 1; g.strokeRect(-s / 2, -s / 2, s, s * 0.8); g.restore();
+  paintScorch(ob.x, ob.y, Math.max(w, h) * 0.85);
+  g.fillStyle = 'rgba(58,52,44,0.82)'; g.fillRect(x + 3, y + 3, w - 6, h - 6);
+  g.fillStyle = 'rgba(30,26,22,0.5)'; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(x + rand(8, w - 8), y + rand(8, h - 8), rand(8, w * 0.3), rand(6, h * 0.25), rand(0, 3), 0, TAU); g.fill(); }
+  g.lineCap = 'butt';
+  for (let i = 0; i < 2 + ob.bw; i++) {   // poutres de charpente
+    const bx = x + rand(4, w - 4), by = y + rand(4, h - 4), a = rand(0, Math.PI), L = rand(14, Math.min(w, h) * 0.7);
+    g.strokeStyle = '#1c1a17'; g.lineWidth = 6; g.beginPath(); g.moveTo(bx - Math.cos(a) * L / 2, by - Math.sin(a) * L / 2); g.lineTo(bx + Math.cos(a) * L / 2, by + Math.sin(a) * L / 2); g.stroke();
+    g.strokeStyle = Math.random() < 0.5 ? '#5d4326' : '#3a2a19'; g.lineWidth = 3.5; g.stroke();
   }
+  for (let i = 0; i < ob.bw * ob.bh * 6; i++) {   // tuiles et moellons, jusque dans la rue
+    g.fillStyle = ['#8a857c', '#6b655c', '#a39c8f', '#57524a', ob.roof, ob.roof, '#c9c1ae'][Math.floor(Math.random() * 7)];
+    const s = rand(3, 10); g.save(); g.translate(x + rand(-14, w + 14), y + rand(-14, h + 14)); g.rotate(rand(0, 3)); g.fillRect(-s / 2, -s / 2, s, s * rand(0.5, 1)); g.strokeStyle = '#1c1a17'; g.lineWidth = 1; g.strokeRect(-s / 2, -s / 2, s, s * 0.8); g.restore();
+  }
+  // pans de murs encore debout sur le pourtour
+  const seg = (x0, y0, x1, y1) => { g.strokeStyle = '#1c1a17'; g.lineWidth = 8; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = '#c4bca8'; g.lineWidth = 4.5; g.stroke(); };
+  g.lineCap = 'square';
+  for (let k = 0; k < ob.bw; k++) { if (Math.random() < 0.5) seg(x + k * CELL + rand(0, 6), y + 2, x + (k + 1) * CELL - rand(0, 8), y + 2); if (Math.random() < 0.5) seg(x + k * CELL + rand(0, 6), y + h - 2, x + (k + 1) * CELL - rand(0, 8), y + h - 2); }
+  for (let k = 0; k < ob.bh; k++) { if (Math.random() < 0.5) seg(x + 2, y + k * CELL + rand(0, 6), x + 2, y + (k + 1) * CELL - rand(0, 8)); if (Math.random() < 0.5) seg(x + w - 2, y + k * CELL + rand(0, 6), x + w - 2, y + (k + 1) * CELL - rand(0, 8)); }
 }
 function paintDebris(ob) {
   const g = World.gctx; if (!g) return;

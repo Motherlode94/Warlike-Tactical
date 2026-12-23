@@ -40,6 +40,9 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
   automatique : calme, l'escouade marche en formation ; au contact, une équipe avance pendant que l'autre
   couvre, puis elles alternent. L'IA manœuvre de la même façon.
 - **Ravitaillement** — munitions limitées ; les camions distribuent puis font la navette avec le QG.
+- **Effets** — traçantes lumineuses, impacts différenciés (terre, pierre, métal), départs de coup des armes
+  lourdes, explosions à éclair, onde de choc, éclats et panache de fumée, épaves en feu. Un bâtiment se
+  fissure, perd un angle de toiture, fume, puis s'effondre dans un nuage de poussière en laissant des pans de mur.
 - **Terrain destructible** — les obus rasent bâtiments et murets et creusent des cratères qui servent de couvert.
 - **Génie** — sacs de sable, tranchées, mines, nids de mitrailleuse, postes antichar, sol-air, radar, QG avancé.
 - **Armes combinées** — infanterie (fusilier, mitrailleur, antichar, éclaireur, mortier, sol-air portable,
@@ -81,7 +84,7 @@ js/main.js            boucle principale
 assets/atlas_original.png   planche d'origine
 assets/rts/*.png            sprites découpés (équipe bleue)
 assets/rts/red/*.png        variantes recolorées (équipe rouge)
-                            (ambulance, mortar, manpads, droneop, mlrs, atgm_buggy, sam_apc, ucav, loiter :
+                            (ambulance, mortar, manpads, droneop, droneop_armed, mlrs, atgm_buggy, sam_apc, ucav, loiter :
                             modèles composés à partir de la planche par tools/extract_sprites.py)
 tools/extract_sprites.py    régénère assets/rts depuis la planche
 ```

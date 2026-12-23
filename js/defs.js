@@ -52,8 +52,8 @@ const UNITS = {
                    desc: 'Tir courbe par-dessus les obstacles sur toute cible repérée. Doit être immobile.' },
   manpads:       { name: 'Sol-air portable', kind: 'inf', sprite: 'manpads', scale: 0.3, face: 0.7, r: 8, hp: 100, speed: 55, vision: 420, cost: 100, pop: 1, time: 8, weapons: ['stinger', 'carbine'], ammo: 70,
                    desc: 'Missile épaulé contre hélicoptères et drones.' },
-  droneop:       { name: 'Opérateur drone', kind: 'inf', sprite: 'droneop', scale: 0.3, face: 0.78, r: 8, hp: 90, speed: 60, vision: 420, cost: 140, pop: 1, time: 10, weapons: ['pistol'], ammo: 0, launcher: { cd: 38, range: 780 },
-                   desc: 'Lance seul un drone FPV sur tout véhicule ou poste repéré à portée, toutes les 38 s. À garder à l’abri.' },
+  droneop:       { name: 'Opérateur drone', kind: 'inf', sprite: 'droneop', scale: 0.3, face: 0.78, r: 8, hp: 90, speed: 60, vision: 420, cost: 140, pop: 1, time: 10, weapons: ['carbine'], ammo: 60, launcher: { cd: 38, range: 780 }, armedSprite: 'droneop_armed',
+                   desc: 'À la console, il lance un drone FPV sur tout véhicule ou poste repéré à portée, toutes les 38 s. Menacé de près, il range la console et prend sa carabine : il ne peut plus piloter.' },
   // ---------- Véhicules ----------
   buggy:         { name: 'Buggy', kind: 'veh', sprite: 'buggy', scale: 0.3, r: 19, hp: 220, armor: 1, speed: 150, turn: 3.2, vision: 420, cost: 110, pop: 2, time: 8, weapons: ['hmg'], ammo: 400,
                    desc: 'Reconnaissance rapide, mitrailleuse lourde.' },
@@ -132,6 +132,6 @@ const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPer
 const COVER_VAL = { sandbag: 0.72, wall: 0.66, rock: 0.6, crate: 0.55, tree: 0.42, hedge: 0.4, struct: 0.6, building: 0.3 };
 const SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
   'transport_helicopter fighter helicopter drone fixed_drone shell missile w_lmg rocket grenade mine medkit ammo repair w_rifle w_smg w_launcher ' +
-  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop mlrs atgm_buggy sam_apc ucav loiter').split(' ');
+  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter').split(' ');
 const TEAM_SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
-  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop mlrs atgm_buggy sam_apc ucav loiter').split(' ');
+  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter').split(' ');

@@ -35,10 +35,10 @@ const Sfx = {
   // kind: shot mg auto sniper cannon rocket boom bigboom click
   play(kind, vol) {
     if (!this.ctx || this.muted || vol <= 0.02) return;
-    const now = this.ctx.currentTime, gap = { shot: 0.05, mg: 0.045, auto: 0.06, boom: 0.08, bigboom: 0.1 }[kind] || 0.03;
+    const now = this.ctx.currentTime, gap = { shot: 0.05, mg: 0.045, auto: 0.06, boom: 0.08, bigboom: 0.1, collapse: 0.4 }[kind] || 0.03;
     if (this.last[kind] && now - this.last[kind] < gap) return; this.last[kind] = now;
     const P = { shot: [1900, 0.07, 0.5, 'bandpass'], mg: [1300, 0.06, 0.55, 'bandpass'], auto: [700, 0.1, 0.7, 'lowpass'], sniper: [1100, 0.22, 0.9, 'bandpass'],
-      cannon: [260, 0.45, 1.2, 'lowpass'], rocket: [900, 0.5, 0.5, 'bandpass'], boom: [330, 0.5, 1.1, 'lowpass'], bigboom: [170, 0.9, 1.5, 'lowpass'], click: [2500, 0.03, 0.3, 'highpass'] }[kind];
+      cannon: [260, 0.45, 1.2, 'lowpass'], rocket: [900, 0.5, 0.5, 'bandpass'], boom: [330, 0.5, 1.1, 'lowpass'], bigboom: [170, 0.9, 1.5, 'lowpass'], collapse: [240, 1.7, 1.3, 'lowpass'], click: [2500, 0.03, 0.3, 'highpass'] }[kind];
     if (!P) return;
     const src = this.ctx.createBufferSource(); src.buffer = this.noise; src.playbackRate.value = 0.7 + Math.random() * 0.5;
     const f = this.ctx.createBiquadFilter(); f.type = P[3]; f.frequency.value = P[0];
