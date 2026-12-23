@@ -56,6 +56,7 @@ function simStep(dt) {
   const units = G.units;
   for (let i = 0; i < units.length; i++) {
     const u = units[i]; if (u.dead) continue;
+    if (u.inV) { u.x = u.inV.x; u.y = u.inV.y; continue; }   // passager : il suit son véhicule
     if (u.flash > 0) u.flash -= dt; if (u.sup > 0) u.sup = Math.max(0, u.sup - dt * 0.22);
     // stabilisé : le saignement est presque stoppé (il tient plusieurs minutes), mais il faut encore un infirmier ou des brancardiers
     if (u.down) { if (!u.inTent && !(u.carrier && u.carrier.tent)) { u.bleed -= dt * (u.stab ? 0.15 : 1); if (u.bleed <= 0) killUnit(u); } continue; }

@@ -61,6 +61,19 @@ function secureSel(w) {
 // Escouade à deux équipes de tir dont relève toute la sélection
 function selTeamSquad() { const u0 = myUnits()[0], q = u0 && u0.sq; return q && q.teams === 2 && myUnits().every(u => u.sq === q) ? q : null; }
 function selectTeam(q, k) { selectUnits(q.members.filter(m => !m.dead && !m.down && (!k || m.ft === k)), false, true); }
+// Bâtiment sous le curseur (toit ou façade)
+function pickBuilding(x, y) {
+  for (const dy of [0, 14, 36]) { const i = cellIdx(x, y - dy); if (i < 0) continue; const o = World.obstacles[World.block[i]]; if (o && o.type === 'building' && (dy === 0 || dy <= (o.block ? 36 : 14))) return o; }
+  return null;
+}
+function getOut() {
+  let n = 0;
+  for (const u of myUnits()) {
+    if (u.pax && u.pax.length) { const px = unloadVehicle(u); n += px.length; for (const c of px) c.manualT = G.time + 3; }
+    else if (u.inB) { leaveBuilding(u); n++; }
+  }
+  if (n) { Sfx.play('click', 0.6); UI.sig = ''; }
+}
 function formSquad() {
   const mob = myUnits().filter(u => (u.kind === 'inf' || u.kind === 'veh') && !u.down); if (mob.length < 2) { say('Sélectionnez au moins deux unités au sol', 'bad'); return; }
   const q = makeSquad(G.view, mob); pruneSquads(); q.formation = UI.formation; say('Escouade ' + q.name + ' formée (' + mob.length + ')', 'good'); UI.sig = '';
@@ -103,6 +116,22 @@ function contextOrder(w) {
   if (t && t.team !== G.view) {
     for (const u of mob) { if (u.def.weapons.length || u.def.kamikaze) orderAttack(u, t); else orderMove(u, t.x, t.y); u.manualT = G.time + 6; if (u.sq) u.sq.adv = null; }
     marker('attack', t.x, t.y); Sfx.play('click', 0.5); return;
+  }
+  const foot = mob.filter(u => u.kind === 'inf');
+  if (t && t.team === G.view && t.pax && !t.dead && foot.some(u => u !== t)) {   // embarquer
+    let free = t.def.carry - livePax(t).length; const rest = [];
+    for (const u of mob) { if (u === t) continue; if (u.kind === 'inf' && free > 0) { orderBoard(u, t); u.manualT = G.time + 8; if (u.sq) u.sq.adv = null; free--; } else rest.push(u); }
+    if (rest.length) groupMove(rest, t.x - Math.cos(t.ang) * 60, t.y - Math.sin(t.ang) * 60, 'move');
+    marker('move', t.x, t.y); Sfx.play('click', 0.5); if (free < 0 || rest.some(u => u.kind === 'inf')) say('Véhicule complet : ' + t.def.carry + ' places'); return;
+  }
+  const ob = !t && foot.length ? pickBuilding(w.x, w.y) : null;
+  if (ob) {   // occuper un bâtiment
+    const g = liveGarrison(ob);
+    if (g.length && g[0].team !== G.view) { groupMove(mob, w.x, w.y + 40, 'amove'); say('Bâtiment tenu par l’ennemi', 'bad'); return; }
+    let free = bCap(ob) - g.length; const rest = [];
+    for (const u of mob) { if (u.kind === 'inf' && free > 0 && u.inB !== ob) { orderEnter(u, ob); u.manualT = G.time + 8; if (u.sq) u.sq.adv = null; free--; } else if (u.inB !== ob) rest.push(u); }
+    const dr = doorOf(ob); if (rest.length) groupMove(rest, dr.x, dr.y + 34, 'move');
+    marker('move', dr.x, dr.y); Sfx.play('click', 0.5); return;
   }
   if (t && t.type === 'site') {
     const eng = mob.filter(u => u.def.engineer); if (eng.length) { for (const u of eng) orderBuild(u, t); marker('move', t.x, t.y); return; }
@@ -155,14 +184,15 @@ function initInput() {
     const d = UI.drag; if (e.button !== 0 || !d) return; UI.drag = null; const b = R.box; R.box = null;
     if (d.moved && b) {
       const a = toWorld(b.x0, b.y0), c = toWorld(b.x1, b.y1); let list = [];
-      for (const u of G.units) if (!u.dead && !u.inTent && u.team === G.view && !u.def.strike && !u.def.mine && u.type !== 'site' && u.x >= a.x && u.x <= c.x && u.y >= a.y && u.y <= c.y) list.push(u);
+      for (const u of G.units) if (!u.dead && !u.inTent && !u.inV && u.team === G.view && !u.def.strike && !u.def.mine && u.type !== 'site' && u.x >= a.x && u.x <= c.x && u.y >= a.y && u.y <= c.y) list.push(u);
       if (list.some(u => u.kind !== 'struct')) list = list.filter(u => u.kind !== 'struct' && !u.down);
       if (list.length || !e.shiftKey) selectUnits(list, e.shiftKey, e.altKey);
     } else {
       const w = toWorld(e.clientX, e.clientY), u = pickUnit(w.x, w.y, true), now = performance.now();
       if (u && u.team === G.view && now - UI.lastClick < 320 && UI.lastType === u.type) {
         const a = toWorld(0, 0), c = toWorld(R.w, R.h); selectUnits(G.units.filter(v => !v.dead && !v.down && v.team === G.view && v.type === u.type && v.x >= a.x && v.x <= c.x && v.y >= a.y && v.y <= c.y), e.shiftKey, true);
-      } else if (u) selectUnits([u], e.shiftKey && u.team === G.view, e.altKey); else if (!e.shiftKey) selectUnits([]);
+      } else if (u) selectUnits([u], e.shiftKey && u.team === G.view, e.altKey);
+      else { const ob = pickBuilding(w.x, w.y), g = ob ? liveGarrison(ob).filter(m => m.team === G.view) : []; if (g.length) selectUnits(g.slice(), e.shiftKey, true); else if (!e.shiftKey) selectUnits([]); }   // clic sur un bâtiment : ses occupants
       UI.lastClick = now; UI.lastType = u ? u.type : null;
     }
   });
@@ -182,6 +212,7 @@ function initInput() {
     else if (e.code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
     else if (e.code === 'KeyF') startStrike();
     else if (e.code === 'KeyG') formSquad();
+    else if (e.code === 'KeyU') getOut();
     else if (e.code === 'KeyV') { if (myUnits().some(u => u.kind !== 'struct')) setMode('secure'); }
     else if (e.code === 'KeyC') { const k = Object.keys(FORMATIONS), q = selSquads()[0]; setFormation(k[(k.indexOf(q ? q.formation : UI.formation) + 1) % k.length]); }
     else if (e.code === 'KeyR') { if (UI.mode === 'place') UI.rot = !UI.rot; }
@@ -231,6 +262,7 @@ function doAct(act, shift) {
   else if (a === 'form') setFormation(type);
   else if (a === 'squad') formSquad();
   else if (a === 'disband') disbandSel();
+  else if (a === 'out') getOut();
   else if (a === 'amove') setMode('amove');
   else if (a === 'stop') { for (const u of myUnits()) { orderStop(u); if (u.sq) u.sq.adv = null; } }
   else if (a === 'team') { const q = selTeamSquad(); if (q) selectTeam(q, +type); }
@@ -281,6 +313,7 @@ function rebuildPanel() {
         c += '<span class="cmdsep"></span>' + `<button class="cmd txt sm${cur === 1 ? ' on' : ''}" data-act="team:1" data-tip="Équipe 1 — appui|Mitrailleur, antichar, éclaireur. Fixez l’ennemi avec elle pendant que l’autre contourne. Tab pour passer d’une équipe à l’autre.">Éq. 1 appui (${n1})</button><button class="cmd txt sm${cur === 2 ? ' on' : ''}" data-act="team:2" data-tip="Équipe 2 — assaut|Les fusiliers : l’équipe qui manœuvre et donne l’assaut.">Éq. 2 assaut (${n2})</button>` +
           (sq.length ? '' : `<button class="cmd txt sm" data-act="team:0" data-tip="Toute l’escouade|Resélectionne l’escouade entière.">Toute</button>`);
       }
+      if (sel.some(u => (u.pax && u.pax.length) || u.inB)) c += `<button class="cmd txt" data-act="out" data-tip="Débarquer / sortir|Les passagers descendent par l’arrière du véhicule ; les occupants quittent le bâtiment par la porte.">${sel.some(u => u.inB) ? 'Sortir' : 'Débarquer'} [U]</button>`;
       if (sq.length) c += `<button class="cmd txt" data-act="disband" data-tip="Dissoudre|Les membres redeviennent des unités isolées.">Dissoudre</button>`;
     }
     const sapper = sel.some(u => u.def.engineer && !u.def.digger);
@@ -295,6 +328,8 @@ function unitState(u) {
   if (u.def.tent) return u.patients.length ? 'Blessés en soins : ' + u.patients.length : 'Aucun blessé en soins';
   if (u.type === 'site') return 'Construction ' + Math.floor(100 * u.progress / u.need) + ' %';
   if (u.def.launcher) return u.swT > 0 ? (u.armed ? 'Reprend la console…' : 'Range la console, prend son arme…') : u.armed ? 'Arme en main — ne pilote pas' : u.lcd < 7 ? 'À la console — drone prêt, cherche une cible' : 'À la console — prépare un drone (' + Math.ceil(u.lcd - 6) + ' s)';
+  if (u.inB) return 'Dans ' + (u.inB.block ? 'un immeuble' : 'une maison') + ' — tire par les fenêtres (' + liveGarrison(u.inB).length + '/' + bCap(u.inB) + ')';
+  if (u.order && u.order.type === 'enter') return 'Va occuper un bâtiment'; if (u.order && u.order.type === 'board') return 'Va embarquer';
   if (u.kind === 'inf') { if (u.wade && u.moving) return 'Passe à gué — lent et exposé'; if (!u.moving && World.conceal[cellIdx(u.x, u.y)]) return 'Tapi dans les blés — difficile à repérer'; if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
   if (u.def.digger) return u.working ? 'Creuse' : u.order ? 'En route vers le chantier' : 'En attente d’un tracé de tranchée';
   if (u.def.ambulance) return (u.fetch ? 'Va chercher un blessé' : u.load.length ? 'Ramène les blessés au poste de secours' : 'En attente') + ' (' + u.load.length + '/' + u.def.seats + ')';
@@ -302,6 +337,7 @@ function unitState(u) {
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
   if (u.def.hq && u.patients.length && !u.queue.length) return 'Infirmerie : ' + u.patients.length + ' blessé(s) en soins';
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : 'Clic droit : point de ralliement';
+  if (u.pax) return (u.target ? 'Engage l’ennemi' : u.moving ? 'En mouvement' : 'En attente') + ' — ' + u.pax.length + '/' + u.def.carry + ' à bord';
   return u.target ? 'Engage l’ennemi' : u.moving ? 'En mouvement' : 'En attente';
 }
 function updateHud(dt) {
@@ -327,7 +363,7 @@ function updateHud(dt) {
   $('msgs').innerHTML = G.msgs.filter(m => G.time - m.t < 5).map(m => `<div class="${m.cls}">${m.text}</div>`).join('');
   $('mode').textContent = UI.mode === 'place' ? 'Construire : ' + UNITS[UI.placeType].name + ' — clic pour placer, R pour pivoter, Échap pour annuler' : UI.mode === 'trench' ? 'Tranchée — maintenez le clic et tracez (Maj : enchaîner, Échap : annuler)' : UI.mode === 'secure' ? 'Sécuriser la zone — cliquez le centre de la zone' : UI.mode === 'amove' ? 'Attaque-déplacement — cliquez la destination' : UI.mode === 'strike' ? 'Frappe aérienne — cliquez la cible' : G.paused ? 'PAUSE' : '';
   // panneau
-  const sig = G.sel.map(u => u.id + (u.sq ? 'q' + u.sq.id + u.sq.formation + (u.sq.secure ? 's' : '') + u.sq.teams + u.ft : '')).join(',') + '|' + UI.mode + UI.placeType + UI.formation;
+  const sig = G.sel.map(u => (u.inB ? 'B' : '') + (u.pax ? 'P' + u.pax.length : '') + u.id + (u.sq ? 'q' + u.sq.id + u.sq.formation + (u.sq.secure ? 's' : '') + u.sq.teams + u.ft : '')).join(',') + '|' + UI.mode + UI.placeType + UI.formation;
   if (sig !== UI.sig) { UI.sig = sig; rebuildPanel(); }
   const sel = G.sel;
   if (sel.length === 1) {

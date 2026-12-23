@@ -43,6 +43,12 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 - **Effets** — traçantes lumineuses, impacts différenciés (terre, pierre, métal), départs de coup des armes
   lourdes, explosions à éclair, onde de choc, éclats et panache de fumée, épaves en feu. Un bâtiment se
   fissure, perd un angle de toiture, fume, puis s'effondre dans un nuage de poussière en laissant des pans de mur.
+- **Bâtiments occupés** — l'infanterie entre par la porte (clic droit sur le bâtiment), se poste aux fenêtres
+  du côté de la menace et tire à l'abri. Invisible tant qu'elle ne tire pas. Capacité selon la taille (2 à 6
+  pour une maison, 6 à 14 pour un immeuble). Si le bâtiment s'effondre, les occupants sont ensevelis.
+  En sécurisant une zone, une partie des soldats s'installe d'elle-même dans les maisons libres.
+- **Transport** — buggy (2), VCI (4), blindé léger (6) et hélicoptère (8) embarquent des fantassins (clic droit
+  sur le véhicule) et les débarquent par l'arrière (U). Véhicule détruit : passagers éjectés et blessés.
 - **Balles visibles** — chaque tir est un trait lumineux qui part du canon et file jusqu'à sa cible ; l'impact
   se produit à l'arrivée.
 - **Carte** — campagne d'arrière-saison coupée par une rivière : trois ponts de bois et deux gués pour les
@@ -73,6 +79,7 @@ Paramètres d'URL utiles : `?demo` (IA contre IA, sans brouillard), `?seed=7` (c
 | Formation · sécuriser la zone | C (ou boutons) · V puis clic |
 | Équipes de tir | Tab (les bonds au contact sont automatiques) |
 | Tranchée | sapeur sélectionné, bouton Tranchée, tracer en maintenant le clic (Maj : enchaîner) |
+| Occuper un bâtiment · embarquer | clic droit sur le bâtiment ou le véhicule · U pour sortir / débarquer |
 | Halte · frappe aérienne | X · F |
 | Construction | sélectionner un sapeur, choisir, cliquer · R pivote · Échap annule |
 | Groupes | Ctrl+1-9 puis 1-9 |
@@ -101,6 +108,6 @@ tools/extract_sprites.py    régénère assets/rts depuis la planche
 
 ## Pistes pour la suite
 
-Vue isométrique, animations de marche, tourelles indépendantes, transport de troupes (blindé, hélicoptère),
+Vue isométrique, animations de marche, tourelles indépendantes,
 routes de ravitaillement coupables, campagne, multijoueur,
 commandes tactiles.

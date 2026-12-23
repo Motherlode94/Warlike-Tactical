@@ -38,7 +38,7 @@ function clampCam() {
   c.y = hh * 2 >= WORLD_H + 400 ? WORLD_H / 2 : clamp(c.y, hh - 200, WORLD_H - hh + 260);
 }
 function shown(u) {
-  if (u.inTent) return false;
+  if (u.inTent || u.inV) return false;
   if (u.team === G.view || G.reveal) return true;
   if (u.kind === 'struct' && !u.def.hidden && u.type !== 'site') return u.everSeen[G.view];
   return G.time - u.seenAt[G.view] < 0.7;
@@ -228,6 +228,7 @@ function drawBars(ctx, u, sel) {
   if (!own) return;
   if (sel && u.def.ammo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#f2d98a'; ctx.fillRect(x, y + 4.5, w * u.ammo / u.def.ammo, 2); }
   if (sel && u.def.cargo) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#6fc4ff'; ctx.fillRect(x, y + 4.5, w * u.cargo / u.def.cargo, 2); }
+  if (u.pax && u.pax.length) for (let k = 0; k < u.pax.length; k++) { ctx.fillStyle = INK; ctx.fillRect(u.x - u.pax.length * 3.5 + k * 7 - 0.8, y - 7.8, 6.6, 5.6); ctx.fillStyle = '#9fe0ff'; ctx.fillRect(u.x - u.pax.length * 3.5 + k * 7, y - 7, 5, 4); }
   if (u.def.seats) for (let k = 0; k < u.def.seats; k++) { ctx.fillStyle = k < u.load.length ? '#ff5a4a' : 'rgba(0,0,0,0.55)'; ctx.fillRect(u.x - 10 + k * 7.5, y + 5, 5.5, 4); ctx.strokeStyle = '#f4f1e6'; ctx.lineWidth = 0.8; ctx.strokeRect(u.x - 10 + k * 7.5, y + 5, 5.5, 4); }
   if (u.def.battery) { ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x - 1, y + 4, w + 2, 3.5); ctx.fillStyle = '#9df'; ctx.fillRect(x, y + 4.5, w * u.battery / u.def.battery, 2); }
   if (u.kind === 'inf') {
@@ -290,7 +291,7 @@ function draw() {
     } else { if (selSet.has(u)) ring(u); drawUnit(ctx, u); if (u.def.mine && u.team !== G.view) { ctx.strokeStyle = '#ff5546'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(u.x, u.y, 12, 0, TAU); ctx.stroke(); } }
   }
   for (const u of inf) if (u.down) drawUnit(ctx, u);
-  for (const u of inf) if (!u.down) {
+  for (const u of inf) if (!u.down && !u.inB) {
     if (selSet.has(u)) ring(u);
     // le drone de l'opérateur, posé à ses pieds tant qu'il n'a pas décollé
     if (u.def.launcher && !u.armed && u.lcd !== undefined && u.lcd < 7) drawSprite(ctx, 'drone', u.team, u.x - 15, u.y - 13, 0.4, 0.105, clamp((7 - u.lcd) / 1.5, 0, 1));
@@ -359,7 +360,15 @@ function draw() {
     ctx.imageSmoothingEnabled = true; ctx.drawImage(R.fog, 0, 0, WORLD_W, WORLD_H);
   }
   // interface dans le monde
-  for (const u of vis) { if (u.def.strike || u.def.mine) continue; drawBars(ctx, u, selSet.has(u)); }
+  for (const u of vis) { if (u.def.strike || u.def.mine || u.inB) continue; drawBars(ctx, u, selSet.has(u)); }
+  // bâtiments occupés : un pion par occupant sur le toit, contour vert si sélectionnés
+  for (let i = 1; i < obs.length; i++) {
+    const o = obs[i]; if (!o || o.type !== 'building' || !o.garrison || !o.garrison.length || !inView(o.x, o.y, 140)) continue;
+    const g = o.garrison.filter(m => !m.dead && m.inB === o); if (!g.length || !(g[0].team === G.view || G.reveal || g.some(m => G.time - m.seenAt[G.view] < 0.7))) continue;
+    const x = o.bx * CELL, y = o.by * CELL, w = o.bw * CELL, h = o.bh * CELL;
+    if (g.some(m => selSet.has(m))) { ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.strokeRect(x - 3, y - 3, w + 6, h + (o.block ? 36 : 14) + 6); ctx.setLineDash([]); }
+    g.forEach((m, k) => { const px = x + 5 + (k % 7) * 9, py = y + 5 + Math.floor(k / 7) * 9; ctx.fillStyle = INK; ctx.fillRect(px - 1, py - 1, 8, 8); ctx.fillStyle = TEAM_COLORS[m.team]; ctx.fillRect(px, py, 6, 6); if (m.hp < m.maxHp * 0.5) { ctx.fillStyle = '#f04a3a'; ctx.fillRect(px, py + 4, 6, 2); } });
+  }
   // fanions d'escouade, portés par le premier membre valide
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const q of G.squads) {

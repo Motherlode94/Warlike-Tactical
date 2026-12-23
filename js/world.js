@@ -31,6 +31,7 @@ function addObs(type, cells, o) {
 }
 function removeObs(ob, rubble) {
   if (!ob || ob.gone) return; ob.gone = true;
+  if (ob.garrison && ob.garrison.length) evictGarrison(ob);
   for (const i of ob.cells) if (World.block[i] === ob.id) World.block[i] = 0;
   World.obstacles[ob.id] = null; World.navDirty = true;
   if (rubble) {

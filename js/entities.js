@@ -36,6 +36,7 @@ function spawnUnit(type, team, x, y, o) {
   if (o) Object.assign(u, o);
   if (d.hq) { u.queue = []; u.rally = null; }
   if (d.tent || d.hq) u.patients = [];
+  if (d.carry) u.pax = [];
   if (d.ambulance) u.load = [];
   G.units.push(u); G.byId.set(u.id, u);
   if (d.kind === 'struct' && d.fw) {
@@ -63,16 +64,16 @@ function teamHQ(team, near) {
 // ---------- Ordres ----------
 function releaseCover(u) { if (u.coverCell >= 0) { if (World.resv[u.coverCell] === u.id) World.resv[u.coverCell] = 0; u.coverCell = -1; } u.coverGo = false; }
 function orderMove(u, x, y, type) {
-  if (u.kind === 'struct') return; releaseCover(u);
+  if (u.kind === 'struct' || u.inV) return; if (u.inB) leaveBuilding(u); releaseCover(u);
   u.order = { type: type || 'move', x: clamp(x, 10, WORLD_W - 10), y: clamp(y, 10, WORLD_H - 10) };
   u.engaged = false; u.stuckN = 0; u.healT = null; u.busy = false; u.secure = null; u.bq = null; u.fetch = null; if (u.aid) endAid(u);
   if (u.kind !== 'air') { u.want = { x: u.order.x, y: u.order.y }; u.path = null; }
 }
 function orderAttack(u, t) {
-  if (u.kind === 'struct') return; releaseCover(u);
+  if (u.kind === 'struct' || u.inV) return; if (u.inB && dist(u.x, u.y, t.x, t.y) > rangeVs(u, t)) leaveBuilding(u); releaseCover(u);
   u.order = { type: 'attack', target: t }; u.repT = 0; u.stuckN = 0; u.healT = null; u.busy = false; u.path = null; u.want = null; u.secure = null; u.bq = null;
 }
-function orderBuild(u, site, queue) { releaseCover(u); u.order = { type: 'build', site }; u.path = null; u.want = null; u.stuckN = 0; u.secure = null; u.bq = queue || null; }
+function orderBuild(u, site, queue) { if (u.inV) return; if (u.inB) leaveBuilding(u); releaseCover(u); u.order = { type: 'build', site }; u.path = null; u.want = null; u.stuckN = 0; u.secure = null; u.bq = queue || null; }
 function orderStop(u) { u.order = null; u.path = null; u.want = null; u.coverGo = false; u.secure = null; u.bq = null; }
 function threatPoint(u) {
   if (u.target && !u.target.dead) return u.target;
@@ -104,7 +105,7 @@ function acquire(u) {
   const indirect = !!w0.indirect, R = indirect ? maxR : Math.max(maxR, Math.min(u.def.vision || 0, maxR + 90));
   const cur = u.target, team = u.team; let best = null, bs = -1e9;
   forNear(u.x, u.y, R, e => {
-    if (e.team === team || e.dead || e.down || e.def.strike || e.type === 'site') return;
+    if (e.team === team || e.dead || e.down || e.inV || e.def.strike || e.type === 'site') return;
     if (G.time - e.seenAt[team] > 0.7) return;
     const d = dist(u.x, u.y, e.x, e.y); if (d > R) return;
     let ok = false, pw = false; for (let i = 0; i < ws.length; i++) if (wOK(WEAPONS[ws[i]], e)) { ok = true; if (i === 0) pw = true; }
@@ -166,6 +167,7 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   if (u.kind === 'inf' && u.moving) ch *= 0.5;
   if (t.kind === 'inf') {
     const zi = cellIdx(t.x, t.y), z = zi >= 0 && d > 60 ? World.zone[zi] : 0; if (z > cover) cover = z;
+    if (t.inB && cover < 0.68) cover = 0.68;   // à l'abri derrière une fenêtre
     ch *= (1 - cover); if (t.prone) ch *= 0.75;
   } else if (t.kind === 'air') ch *= w.aa * (t.def.kamikaze ? 0.5 : 1);
   else ch = Math.min(0.95, ch * 1.35);
@@ -213,6 +215,7 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
       if (e.dead || e === skip || (e.kind === 'air') !== !!air) return;
       const d = dist(x, y, e.x, e.y) - Math.min(e.r, 30) * 0.6; if (d > splash) return;
       let f = 1 - 0.7 * clamp(d / splash, 0, 1);
+      if (e.inB) f *= 0.45;
       if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (z > 0.3) f *= (1 - z * 0.85); else if (e.prone) f *= 0.7; e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }
       if (e.team === team) f *= 0.5;
       damage(e, dmg * f * armorMult(Math.max(0, ap - 1), e.def.armor), owner, true);
@@ -244,7 +247,7 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air) {
   if (G.shake !== undefined) { const L = Sfx.listener; if (L && dist(x, y, L.x, L.y) < L.r) G.shake = Math.min(8, G.shake + splash / 18); }
 }
 function damage(t, amt, src, explosive) {
-  if (t.dead || amt <= 0 || t.inTent) return;
+  if (t.dead || amt <= 0 || t.inTent || t.inV) return;
   if (t.down) { if (explosive && amt > 30) killUnit(t); return; }
   t.hp -= amt; t.lastHitT = G.time;
   if (src && !src.dead && src.team !== t.team) { t.hitFrom = src; }
@@ -257,6 +260,7 @@ function damage(t, amt, src, explosive) {
 }
 function goDown(t) {
   t.down = true; t.hp = 0; t.bleed = 55; t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
+  if (t.inB) leaveBuilding(t);   // ses camarades le sortent sur le pas de la porte
   releaseCover(t); t.downAng = rand(0, TAU);
   t.stab = false; t.aidId = 0; t.carrier = null; t.bearerId = 0; t.busy = false; t.healT = null; t.fetch = null;
   if (t.aid) endAid(t); if (t.carry) { t.carry.carrier = null; t.carry = null; }
@@ -265,6 +269,7 @@ function revive(t) { t.down = false; t.stab = false; t.carrier = null; t.aidId =
 function killUnit(u) {
   if (u.dead) return; u.dead = true; releaseCover(u); G.teams[u.team].lost++;
   if (u.aid) endAid(u); if (u.carry) { u.carry.carrier = null; u.carry = null; }
+  if (u.pax && u.pax.length) { const px = u.pax.slice(); unloadVehicle(u); for (const c of px) if (!c.dead) damage(c, u.kind === 'air' ? rand(70, 170) : rand(35, 120), null, true); }   // passagers éjectés de l'épave
   if (u.patients) for (const p of u.patients) p.u.inTent = null;   // la tente tombe : les blessés restent à terre
   if (u.load) for (const c of u.load) { c.inTent = null; c.x = u.x + rand(-14, 14); c.y = u.y + rand(-14, 14); }
   const d = u.def;
@@ -334,9 +339,9 @@ function moveGround(u, dt) {
 }
 function separate() {
   for (const u of G.units) {
-    if (u.dead || u.down || u.kind === 'struct' || u.kind === 'air') continue;
+    if (u.dead || u.down || u.inB || u.inV || u.kind === 'struct' || u.kind === 'air') continue;
     forNear(u.x, u.y, u.r + 32, n => {
-      if (n.id <= u.id || n.dead || n.down || n.kind === 'struct' || n.kind === 'air') return;
+      if (n.id <= u.id || n.dead || n.down || n.inB || n.inV || n.kind === 'struct' || n.kind === 'air') return;
       let dx = n.x - u.x, dy = n.y - u.y, d = Math.hypot(dx, dy); const min = (u.r + n.r) * 0.92; if (d >= min) return;
       if (d < 0.01) { dx = rand(-1, 1); dy = rand(-1, 1); d = Math.hypot(dx, dy) || 1; }
       const ov = (min - d) * 0.5, mu = (u.kind === 'veh' ? 14 : 1) * (u.moving ? 1 : 3), mn = (n.kind === 'veh' ? 14 : 1) * (n.moving ? 1 : 3);
@@ -349,6 +354,7 @@ function separate() {
 
 // ---------- Comportements autonomes ----------
 function coverThink(u) {
+  if (u.inB) { u.inCover = 0.7; return; }
   const th = threatPoint(u), i = cellIdx(u.x, u.y);
   u.inCover = i >= 0 ? cellCover(i, th.x, th.y) : 0;
   if (u.coverGo || u.want || u.path || u.busy || G.time < u.coverT) return;
@@ -437,6 +443,12 @@ function updateGround(u, dt) {
   u.scanT -= dt;
   let scan = false;
   if (u.scanT <= 0) { u.scanT = 0.28 + Math.random() * 0.14; acquire(u); if (inf) coverThink(u); scan = true; }
+  if (u.inB) {   // dans un bâtiment : on se poste à la fenêtre qui donne sur la cible et on tire
+    const ob = u.inB; if (ob.gone) { u.inB = null; u.obsId = 0; return; }
+    if (scan) { const t = u.target || (u.hitFrom && !u.hitFrom.dead && G.time - u.lastHitT < 6 ? u.hitFrom : null); if (t) { const p = windowPos(ob, t.x, t.y, u.id); u.x = p.x; u.y = p.y; } }
+    u.moving = false; if (d.launcher) launcherThink(u, dt); if (d.weapons.length) combat(u, dt);
+    return;
+  }
   if (inf && !d.medic) aidThink(u, dt, scan);
   if (d.launcher) launcherThink(u, dt);
   if (d.medic) medicThink(u, dt); else if (d.engineer) engineerThink(u, dt); else if (d.supply) supplyThink(u, dt); else if (d.ambulance) ambThink(u, dt);
@@ -460,6 +472,16 @@ function updateGround(u, dt) {
       } else if (u.engaged && !u.coverGo && G.time - u.engT > 1.3) { u.engaged = false; releaseCover(u); u.want = { x: o.x, y: o.y }; u.path = null; }
       else if (u.engaged) hold = !u.coverGo;
       else if (!u.path && !u.want) { if (dist(u.x, u.y, o.x, o.y) < 60) u.order = null; else u.want = { x: o.x, y: o.y }; }
+    } else if (o.type === 'enter') {
+      const ob = o.ob;
+      if (!ob || ob.gone) u.order = null;
+      else if (edgeDist(u.x, u.y, ob) < 24) { if (canEnter(u, ob)) enterBuilding(u, ob); else { u.order = null; u.coverT = 0; } }
+      else if (!u.path && !u.want) { o.tries = (o.tries || 0) + 1; if (o.tries > 4) u.order = null; else { const dr = doorOf(ob); u.want = { x: dr.x, y: dr.y }; } }
+    } else if (o.type === 'board') {
+      const v = o.v;
+      if (!v || v.dead || !v.pax) u.order = null;
+      else if (dist(u.x, u.y, v.x, v.y) < Math.min(v.r, 30) + 18) { if (livePax(v).length < v.def.carry) boardVehicle(u, v); else u.order = null; }
+      else { u.repT -= dt; if (u.repT <= 0 && !u.want) { u.repT = 1; u.want = { x: v.x, y: v.y }; } }
     } else if (o.type === 'attack') {
       const t = o.target;
       if (!t || t.dead || t.down || (t.kind !== 'struct' && G.time - t.seenAt[u.team] > 4)) { u.order = null; u.path = null; u.want = null; }
@@ -623,11 +645,12 @@ function updateStruct(u, dt) {
 // ---------- Vision ----------
 function updateVision() {
   for (const u of G.units) {
-    if (u.dead || u.down || !u.def.vision) continue;
-    const V = u.def.vision, team = u.team, eng = u.def.engineer, det = u.def.detector, air = u.kind === 'air';
+    if (u.dead || u.down || u.inV || !u.def.vision) continue;
+    const V = u.def.vision * (u.inB && u.inB.block ? 1.2 : 1), team = u.team, eng = u.def.engineer, det = u.def.detector, air = u.kind === 'air';
     forNear(u.x, u.y, V, e => {
-      if (e.team === team || e.dead) return;
+      if (e.team === team || e.dead || e.inV) return;
       const d = dist(u.x, u.y, e.x, e.y); let r = V;
+      if (e.inB && d > 130 && G.time - (e.shotT || -9) > 4) return;   // invisible derrière les murs tant qu'il ne tire pas
       if (e.def.hidden) { if (!(det || (eng && d < 100) || d < 26)) return; }
       else if (e.kind === 'inf' && !air && !det) { const ci = cellIdx(e.x, e.y); if (ci >= 0 && World.conceal[ci] && !e.moving && G.time - (e.shotT || -9) > 2) r *= 0.6;   // tapi dans les blés
         if (e.def.stealth && !e.moving) r *= 0.55; else if (e.prone || (e.inCover > 0.5 && !e.moving && G.time - (e.shotT || -9) > 2)) r *= 0.8; }
@@ -639,7 +662,7 @@ function updateVision() {
 function updatePoints(dt) {
   for (const p of G.points) {
     let a = 0, b = 0;
-    forNear(p.x, p.y, 120, e => { if (e.dead || e.down || e.kind === 'air' || e.kind === 'struct' || dist(p.x, p.y, e.x, e.y) > 118) return; if (e.team === 0) a++; else b++; });
+    forNear(p.x, p.y, 120, e => { if (e.dead || e.down || e.inV || e.kind === 'air' || e.kind === 'struct' || dist(p.x, p.y, e.x, e.y) > 118) return; if (e.team === 0) a++; else b++; });
     p.n0 = a; p.n1 = b;
     if (a !== b) { const dir = a > b ? -1 : 1, k = Math.sqrt(Math.min(4, Math.abs(a - b))); p.v = clamp(p.v + dir * k * dt / 22, -1, 1); }
     const prev = p.owner;
@@ -684,7 +707,7 @@ function formationWidth(units, f) {
 }
 // Déplace un groupe en formation : véhicules devant, combattants, puis soutien (infirmiers, sapeurs) à l'arrière
 function formationMove(units, x, y, f, type, opt) {
-  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead); if (!units.length) return;
+  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead && !u.inV); if (!units.length) return;
   let cx = 0, cy = 0; for (const u of units) { cx += u.x; cy += u.y; } cx /= units.length; cy /= units.length;
   const a = opt && opt.ang !== undefined ? opt.ang : Math.atan2(y - cy, x - cx), fx = Math.cos(a), fy = Math.sin(a), px = -fy, py = fx;
   const veh = units.filter(u => u.kind === 'veh'), air = units.filter(u => u.kind === 'air'), inf = units.filter(u => u.kind === 'inf');
@@ -707,7 +730,7 @@ function formationMove(units, x, y, f, type, opt) {
 }
 // Défense tous azimuts d'une zone : les deux tiers face à l'ennemi, le reste sur les flancs et l'arrière
 function secureArea(units, x, y, r, team, key) {
-  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead); if (!units.length) return;
+  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead && !u.inV); if (!units.length) return;
   const front = G.teams[team].front, base = Math.atan2(front.y - y, front.x - x);
   const post = (u, a, rad) => {
     const sx = clamp(x + Math.cos(a) * rad, 20, WORLD_W - 20), sy = clamp(y + Math.sin(a) * rad, 20, WORLD_H - 20);
@@ -721,7 +744,13 @@ function secureArea(units, x, y, r, team, key) {
   const n = fighters.length, nF = Math.ceil(n * 0.65), order = [];
   for (let i = 0; i < nF; i++) order.push(Math.floor((nF - 1) / 2) + (i % 2 ? 1 : -1) * Math.ceil(i / 2));   // du centre vers les ailes
   fighters.forEach((u, i) => {
-    if (i < nF) { const k = clamp(order[i], 0, nF - 1); post(u, base + (nF > 1 ? k / (nF - 1) - 0.5 : 0) * 2.3, r * (u.kind === 'veh' ? 0.5 : 0.74)); }
+    if (i < nF) {
+      const k = clamp(order[i], 0, nF - 1), a = base + (nF > 1 ? k / (nF - 1) - 0.5 : 0) * 2.3, rad = r * (u.kind === 'veh' ? 0.5 : 0.74); post(u, a, rad);
+      if (u.kind === 'inf' && !u.def.launcher && i % 2 === 0) {   // un poste sur deux s'installe dans la maison la plus proche, si elle est libre
+        const sc = u.secure, ob = nearBuilding(sc.sx, sc.sy, 100);
+        if (ob && canEnter(u, ob) && edgeDist(x, y, ob) < r + 20) { orderEnter(u, ob); if (key) u.order.key = key; u.secure = sc; }
+      }
+    }
     else { const k = i - nF, m = n - nF; post(u, base + Math.PI + (m > 1 ? k / (m - 1) - 0.5 : 0) * 2.5, r * 0.6); }
   });
   support.forEach((u, i) => post(u, base + Math.PI + (i - (support.length - 1) / 2) * 0.9, u.kind === 'air' ? 10 : r * 0.22));
@@ -774,7 +803,7 @@ function updateBounds() {
   const cen = arr => { let x = 0, y = 0; for (const u of arr) { x += u.x; y += u.y; } return { x: x / arr.length, y: y / arr.length }; };
   for (const q of G.squads) {
     const a = q.adv; if (!a) continue; a.t += 0.3;
-    const live = q.members.filter(u => !u.dead && !u.down && !u.retreat && u.kind !== 'air'); if (!live.length) { q.adv = null; continue; }
+    const live = q.members.filter(u => !u.dead && !u.down && !u.inV && !u.retreat && u.kind !== 'air'); if (!live.length) { q.adv = null; continue; }
     const t1 = live.filter(u => u.ft === 1), t2 = live.filter(u => u.ft === 2), sup = live.filter(u => !u.ft);
     const tag = arr => { for (const u of arr) if (u.order) { u.order.adv = a; if (a.key) u.order.key = a.key; } };
     const finish = () => { q.adv = null; if (a.fin) { secureArea(live, a.x, a.y, a.fin.r, q.team, a.key); q.secure = { x: a.x, y: a.y, r: a.fin.r }; } };
@@ -1040,4 +1069,62 @@ function collapseFx(ob) {
   }
   plume(ob.x, ob.y, 5, big * 0.2, big * 0.3);
   for (let k = 0; k < 1 + Math.floor(ob.cells.length / 12); k++) { const i = ob.cells[Math.floor(Math.random() * ob.cells.length)]; addFire(cellX(i), cellY(i), rand(9, 14), rand(9, 20)); }
+}
+
+// ============================================================
+//  Bâtiments occupés et transport de troupes
+// ============================================================
+function bCap(ob) { return ob.block ? clamp(Math.floor(ob.bw * ob.bh / 3), 6, 14) : clamp(Math.floor(ob.bw * ob.bh / 3), 2, 6); }
+function doorOf(ob) { return { x: ob.x, y: (ob.by + ob.bh) * CELL + 16 }; }   // la porte est sur la façade sud
+function edgeDist(x, y, ob) { const x0 = ob.bx * CELL, y0 = ob.by * CELL, x1 = x0 + ob.bw * CELL, y1 = y0 + ob.bh * CELL; return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)); }
+function liveGarrison(ob) { if (!ob.garrison) return []; if (ob.garrison.some(u => u.dead || u.inB !== ob)) ob.garrison = ob.garrison.filter(u => !u.dead && u.inB === ob); return ob.garrison; }
+function canEnter(u, ob) { if (!ob || ob.gone || ob.type !== 'building' || u.kind !== 'inf') return false; const g = liveGarrison(ob); return g.length < bCap(ob) && (!g.length || g[0].team === u.team); }
+function nearBuilding(x, y, rad) { let best = null, bd = rad; for (const o of World.obstacles) { if (!o || o.type !== 'building') continue; const d = edgeDist(x, y, o); if (d < bd) { bd = d; best = o; } } return best; }
+// Poste de tir : le point du pourtour intérieur le plus proche de la cible, décalé selon le soldat
+function windowPos(ob, tx, ty, id) {
+  const x0 = ob.bx * CELL + 9, y0 = ob.by * CELL + 9, x1 = (ob.bx + ob.bw) * CELL - 9, y1 = (ob.by + ob.bh) * CELL - 9, j = ((id * 37) % 21) - 10;
+  let x = clamp(tx, x0, x1), y = clamp(ty, y0, y1);
+  if (tx > x0 && tx < x1 && ty > y0 && ty < y1) y = y1;
+  if (x === x0 || x === x1) y = clamp(y + j, y0, y1); else x = clamp(x + j, x0, x1);
+  return { x, y };
+}
+function orderEnter(u, ob) {
+  if (u.kind !== 'inf' || u.inV || u.down || u.inB === ob) return;
+  const d = doorOf(ob); orderMove(u, d.x, d.y, 'move'); u.order.type = 'enter'; u.order.ob = ob;
+}
+function enterBuilding(u, ob) {
+  releaseCover(u); if (u.aid) endAid(u);
+  u.inB = ob; u.obsId = ob.id; (ob.garrison || (ob.garrison = [])).push(u);
+  u.order = null; u.path = null; u.want = null; u.moving = false; u.coverGo = false;
+  const th = threatPoint(u), p = windowPos(ob, th.x, th.y, u.id); u.x = p.x; u.y = p.y;
+}
+function leaveBuilding(u) {
+  const ob = u.inB; if (!ob) return; u.inB = null; u.obsId = 0;
+  if (ob.garrison) ob.garrison = ob.garrison.filter(m => m !== u);
+  const d = doorOf(ob), f = nearestFree(Math.floor(d.x / CELL) + Math.round(rand(-1, 1)), Math.floor(d.y / CELL), false);
+  if (f >= 0) { u.x = cellX(f); u.y = cellY(f); }
+}
+// Le bâtiment s'effondre sur ses occupants
+function evictGarrison(ob) { const g = (ob.garrison || []).filter(u => !u.dead && u.inB === ob); ob.garrison = []; for (const u of g) { u.inB = null; u.obsId = 0; damage(u, rand(30, 115), null, true); } }
+
+function livePax(v) { if (v.pax.some(u => u.dead || u.inV !== v)) v.pax = v.pax.filter(u => !u.dead && u.inV === v); return v.pax; }
+function orderBoard(u, v) {
+  if (u.kind !== 'inf' || u.inV || u.down || !v.pax) return;
+  orderMove(u, v.x, v.y, 'move'); u.order.type = 'board'; u.order.v = v; u.repT = 0;
+}
+function boardVehicle(u, v) {
+  releaseCover(u); if (u.aid) endAid(u);
+  u.inV = v; v.pax.push(u); u.order = null; u.path = null; u.want = null; u.target = null; u.moving = false; u.coverGo = false; u.secure = null;
+  Sfx.at('click', v.x, v.y);
+}
+// Débarquement par l'arrière, en éventail
+function unloadVehicle(v) {
+  const px = livePax(v).slice(); v.pax = [];
+  px.forEach((u, i) => {
+    u.inV = null; const a = v.ang + Math.PI + (i - (px.length - 1) / 2) * 0.45, rr = Math.min(v.r, 30) + 16 + (i % 2) * 14;
+    const f = nearestFree(Math.floor((v.x + Math.cos(a) * rr) / CELL), Math.floor((v.y + Math.sin(a) * rr) / CELL), false);
+    if (f >= 0) { u.x = cellX(f); u.y = cellY(f); } else { u.x = v.x; u.y = v.y; }
+    u.ang = a; u.coverT = 0; u.scanT = 0;
+  });
+  return px;
 }
