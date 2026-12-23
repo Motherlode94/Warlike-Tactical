@@ -7,7 +7,7 @@ const UI = { formation: 'line', stroke: null, mode: null, placeType: null, rot: 
 const $ = id => document.getElementById(id);
 const icon = n => Assets.base + n + '.png';
 
-function myUnits() { return G.sel.filter(u => u.team === G.view && !u.dead); }
+function myUnits() { return G.observer ? [] : G.sel.filter(u => u.team === G.view && !u.dead); }
 function setMode(m, type) { UI.stroke = null; R.trench = null; UI.mode = m; UI.placeType = type || null; UI.rot = false; R.ghost = null; R.strikeAim = null; UI.sig = ''; }
 function marker(kind, x, y) { R.markers.push({ kind, x, y, t: 0 }); }
 
@@ -265,9 +265,9 @@ function initInput() {
 function labelKeys() { const L = UI.keyLabel; $('k-amove').textContent = L.KeyQ; $('k-pan').textContent = L.KeyW + L.KeyA + L.KeyS + L.KeyD; UI.sig = ''; }
 function togglePause() { if (G.over) return; G.paused = !G.paused; $('b-pause').textContent = G.paused ? 'Reprendre' : 'Pause'; }
 function toggleHelp(on) { $('help').classList.toggle('hidden', !on); G.paused = on; $('b-pause').textContent = on ? 'Reprendre' : 'Pause'; }
-function startStrike(kind) { const S = STRIKES[kind] || STRIKES.bomb; UI.strikeKind = S === STRIKES.cas ? 'cas' : 'bomb'; const T = G.teams[G.view]; if (!T.hasCommand) { say('Frappe aérienne : il faut un camion radar ou un radar fixe', 'bad'); return; } if (T.strikeT > 0) { say('Frappe disponible dans ' + Math.ceil(T.strikeT) + ' s', 'bad'); return; } if (T.supply < S.cost) { say('Ravitaillement insuffisant (' + S.cost + ')', 'bad'); return; } setMode('strike'); }
+function startStrike(kind) { if (G.observer) return; const S = STRIKES[kind] || STRIKES.bomb; UI.strikeKind = S === STRIKES.cas ? 'cas' : 'bomb'; const T = G.teams[G.view]; if (!T.hasCommand) { say('Frappe aérienne : il faut un camion radar ou un radar fixe', 'bad'); return; } if (T.strikeT > 0) { say('Frappe disponible dans ' + Math.ceil(T.strikeT) + ' s', 'bad'); return; } if (T.supply < S.cost) { say('Ravitaillement insuffisant (' + S.cost + ')', 'bad'); return; } setMode('strike'); }
 function doAct(act, shift) {
-  const [a, type] = act.split(':'); Sfx.init();
+  const [a, type] = act.split(':'); Sfx.init(); if (G.observer) return;   // IA contre IA : on regarde
   if (a === 'tab') { UI.trainTab = type; UI.sig = ''; return; }
   if (a === 'train') {
     const b = myUnits().find(u => u.def.hq); if (!b) return; const n = shift ? 5 : 1; let ok = false;
@@ -318,10 +318,10 @@ const BUILD_ICON = { plank: 'crater', sandbag: 'cover', trench: 'crater', medten
 function rebuildPanel() {
   const sel = G.sel.filter(u => !u.dead), info = $('sel-info'), cmds = $('cmds');
   if (!sel.length) { info.innerHTML = ''; cmds.innerHTML = ''; return; }
-  const own = sel[0].team === G.view, L = UI.keyLabel, sq = own ? selSquads() : []; let h = '', c = '';
+  const own = sel[0].team === G.view && !G.observer, L = UI.keyLabel, sq = own ? selSquads() : []; let h = '', c = '';
   if (sel.length === 1) {
     const u = sel[0], d = u.type === 'site' ? Object.assign({}, UNITS[u.build], { name: 'Chantier : ' + UNITS[u.build].name }) : u.def;
-    h = `<h3>${d.name}${own ? '' : ' <span style="color:var(--bad)">(ennemi)</span>'}</h3><div id="si-state" class="st"></div><div class="bar"><i id="si-hp"></i></div>` +
+    h = `<h3>${d.name}${own ? '' : G.observer ? ' <span style="color:' + TEAM_COLORS[u.team] + '">(' + (u.team ? 'rouge' : 'bleu') + ')</span>' : ' <span style="color:var(--bad)">(ennemi)</span>'}</h3><div id="si-state" class="st"></div><div class="bar"><i id="si-hp"></i></div>` +
       (own && u.def.ammo ? '<div class="bar am"><i id="si-am"></i></div>' : '') + `<div id="si-extra"></div>` + (u.queue ? '<div class="queue" id="si-queue"></div>' : '');
   } else {
     const by = {}; for (const u of sel) by[u.type] = (by[u.type] || 0) + 1;

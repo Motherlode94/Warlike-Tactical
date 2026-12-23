@@ -9,6 +9,8 @@ const params = new URLSearchParams(location.search);
 function startGame() {
   const demo = params.has('demo') || !!Main.demo;
   initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap') });
+  G.observer = demo;   // IA contre IA : le joueur regarde, il ne commande pas
+  $('obs-note').classList.toggle('hidden', !demo);
   Main.speed = +params.get('speed') || 1;
   $('b-speed').classList.toggle('hidden', !demo); $('obs').classList.toggle('hidden', !demo); $('b-speed').textContent = 'Vitesse ×' + Main.speed;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.remove('hidden');
@@ -37,7 +39,7 @@ window.addEventListener('load', () => {
   $('b-speed').onclick = () => { Main.speed = Main.speed >= 8 ? 1 : Main.speed * 2; $('b-speed').textContent = 'Vitesse ×' + Main.speed; }; $('b-again').onclick = () => startGame();
   Assets.load(p => { $('loadbar').style.width = (p * 100) + '%'; }, () => {
     $('loading').classList.add('hidden'); const b = $('b-start'); b.disabled = false; b.textContent = 'Déployer'; $('b-watch').disabled = false;
-    if (params.has('test')) { const sc = document.createElement('script'); sc.src = 'tests/scenarios.js'; sc.onload = () => { if (!params.has('headless')) WT.show(); window.__wtReady = true; }; document.head.appendChild(sc); }   // suite de non-régression
+    if (params.has('test')) { const sc = document.createElement('script'); sc.src = 'tests/scenarios.js?v=' + Date.now(); sc.onload = () => { if (!params.has('headless')) WT.show(); window.__wtReady = true; }; document.head.appendChild(sc); }   // suite de non-régression
     if (params.has('demo') || params.has('auto')) startGame();
   });
 });

@@ -15,7 +15,8 @@ function initGame(opts) {
   genMap(G.seed);
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
   G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; G.teams[0].fac = opts.fac ? 1 : 0; G.teams[1].fac = 1 - G.teams[0].fac;
-  G.teams[1].firstWave = opts.demo ? 20 : { easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45;
+  if (opts.demo) G.teams[0].firstWave = 4;   // IA contre IA : les deux camps partent tout de suite
+  G.teams[1].firstWave = opts.demo ? 4 : { easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45;
   G.points = World.pts.map(p => ({ x: p.cx * CELL, y: p.cy * CELL, name: p.name, v: 0, owner: -1, n0: 0, n1: 0 }));
   const sw = !!opts.swap;
   for (const t of [0, 1]) G.teams[t].dir = (sw ? 1 - t : t) ? -1 : 1;
