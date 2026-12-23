@@ -280,6 +280,9 @@ function pathDone(u) {
 }
 function moveGround(u, dt) {
   u.moving = false; const path = u.path; if (!path) return;
+  // coupe au plus court dès que le point suivant est en vue dégagée : trajectoires droites, pas d'escalier
+  u.cutT = (u.cutT || 0) - dt;
+  if (u.cutT <= 0) { u.cutT = 0.2; const vh = u.kind === 'veh'; while (u.pi < path.length - 1) { const q = path[u.pi + 1]; if (dist2(u.x, u.y, q.x, q.y) > 250000 || !lineFree(u.x, u.y, q.x, q.y, vh)) break; u.pi++; } }
   const p = path[u.pi]; let dx = p.x - u.x, dy = p.y - u.y; const L = Math.hypot(dx, dy);
   const last = u.pi === path.length - 1, veh = u.kind === 'veh', tol = last ? (veh ? 9 : 4) : (veh ? 16 : 8);
   if (L <= tol) { u.pi++; if (u.pi >= path.length) pathDone(u); return; }

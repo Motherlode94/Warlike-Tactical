@@ -55,9 +55,9 @@ const UNITS = {
                    desc: 'Tir indirect très longue portée sur toute cible repérée par un allié.' },
   anti_air:      { name: 'DCA', kind: 'veh', sprite: 'anti_air', scale: 0.3, r: 21, hp: 400, armor: 2, speed: 85, turn: 2.0, vision: 480, cost: 230, pop: 3, time: 13, weapons: ['flak'], ammo: 800,
                    desc: 'Bitube anti-aérien : drones et hélicoptères. Efficace aussi au sol.' },
-  supply_truck:  { name: 'Camion de ravitaillement', kind: 'veh', sprite: 'supply_truck', scale: 0.3, r: 21, hp: 260, armor: 0, speed: 100, turn: 2.2, vision: 280, cost: 120, pop: 2, time: 9, weapons: [], ammo: 0, cargo: 900, supply: true,
+  supply_truck:  { name: 'Camion de ravitaillement', kind: 'veh', sprite: 'supply_truck', scale: 0.3, rear: true, r: 21, hp: 260, armor: 0, speed: 100, turn: 2.2, vision: 280, cost: 120, pop: 2, time: 9, weapons: [], ammo: 0, cargo: 900, supply: true,
                    desc: 'Réapprovisionne en munitions autour de lui, puis fait la navette avec le QG.' },
-  command_truck: { name: 'Camion radar', kind: 'veh', sprite: 'command_truck', scale: 0.3, r: 22, hp: 320, armor: 1, speed: 80, turn: 2.0, vision: 700, cost: 220, pop: 3, time: 14, weapons: [], ammo: 0, detector: true, command: true,
+  command_truck: { name: 'Camion radar', kind: 'veh', sprite: 'command_truck', scale: 0.3, rear: true, r: 22, hp: 320, armor: 1, speed: 80, turn: 2.0, vision: 700, cost: 220, pop: 3, time: 14, weapons: [], ammo: 0, detector: true, command: true,
                    desc: 'Radar mobile. Détecte les mines et permet de demander une frappe aérienne.' },
   // ---------- Aérien ----------
   drone:         { name: 'Drone FPV', kind: 'air', sprite: 'drone', scale: 0.2, r: 9, hp: 18, speed: 215, vision: 320, cost: 70, pop: 1, time: 6, weapons: [], ammo: 0, kamikaze: { dmg: 300, ap: 6, splash: 38 }, battery: 80,

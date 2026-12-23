@@ -118,10 +118,11 @@ function nearestFree(cx, cy, veh) {
 }
 function lineFree(ax, ay, bx, by, veh) {
   const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy), n = Math.ceil(d / 6); if (n === 0) return true;
-  const px = -dy / (d || 1) * 6, py = dx / (d || 1) * 6, b = World.block, v = World.vblock;
+  // couloir libre de la largeur de l'unité : 6 px de marge pour un soldat, une demi-caisse pour un véhicule
+  const hw = veh ? 17 : 6, px = -dy / (d || 1) * hw, py = dx / (d || 1) * hw, b = World.block;
   for (let s = 0; s <= n; s++) {
     const x = ax + dx * s / n, y = ay + dy * s / n;
-    for (let k = -1; k <= 1; k++) { const i = cellIdx(x + px * k, y + py * k); if (i < 0 || b[i] || (veh && v[i])) return false; }
+    for (let k = -1; k <= 1; k++) { const i = cellIdx(x + px * k, y + py * k); if (i < 0 || b[i]) return false; }
   }
   return true;
 }
@@ -162,7 +163,7 @@ function findPath(sx, sy, tx, ty, veh) {
   // lissage : on saute les points intermédiaires quand la ligne est dégagée
   const out = []; let i = 0;
   while (i < pts.length - 1) {
-    let j = Math.min(pts.length - 1, i + 24);
+    let j = Math.min(pts.length - 1, i + 40);
     while (j > i + 1 && !lineFree(pts[i].x, pts[i].y, pts[j].x, pts[j].y, veh)) j--;
     out.push(pts[j]); i = j;
   }
@@ -310,7 +311,7 @@ function paintTrench(cells) {
 }
 function paintWreck(name, team, x, y, ang, scale, bright) {
   const g = World.gctx, im = Assets.get(name, team); if (!g || !im) return;
-  g.save(); g.translate(x, y); g.rotate(ang + Math.PI / 2);
+  g.save(); g.translate(x, y); g.rotate(ang + Math.PI / 2 + (UNITS[name] && UNITS[name].rear ? Math.PI : 0));
   const w = im.width * scale, h = im.height * scale;
   try { g.filter = bright ? 'brightness(' + bright + ') saturate(0.5)' : 'brightness(0.32) saturate(0.25)'; } catch (e) { }
   g.drawImage(im, -w / 2, -h / 2, w, h); g.filter = 'none'; g.restore();

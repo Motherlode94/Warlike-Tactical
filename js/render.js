@@ -102,7 +102,7 @@ function drawUnit(ctx, u) {
   if (u.kind === 'inf') {
     if (u.down) { ctx.rotate(u.downAng); ctx.globalAlpha = 0.9; s *= 0.9; }
     else { ctx.rotate(u.ang - d.face); if (u.prone) s *= 0.88; }
-  } else if (u.kind === 'veh' || u.kind === 'air') ctx.rotate(u.ang + Math.PI / 2);
+  } else if (u.kind === 'veh' || u.kind === 'air') ctx.rotate(u.ang + Math.PI / 2 + (d.rear ? Math.PI : 0));   // rear : sprite dessiné l'avant vers le bas
   else if (u.type === 'turret') { if (Math.cos(u.ang) < 0) ctx.scale(-1, 1); }
   else if (u.type === 'cover') { if (Math.cos(u.ang) > 0) ctx.scale(-1, 1); }
   ctx.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
