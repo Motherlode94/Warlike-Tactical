@@ -21,12 +21,14 @@ function initGame(opts) {
   G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.condT = 0; G.cohT = 0; G.oq = []; G.oqN = 0; G.oqT = 0; G.orderLog = []; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
-  const mode = G.mode = opts.mode || 'classic', NT = mode === 'skirmish' ? 4 : 2;
+  const CU = opts.custom ? JSON.parse(JSON.stringify(opts.custom)) : null; G.custom = CU;   // bataille personnalisée : carte, armées et règles choisies par le joueur
+  const mode = G.mode = CU ? 'custom' : opts.mode || 'classic', NT = mode === 'skirmish' ? 4 : 2;
+  if (CU) { G.visMul = (CU.mist ? 0.8 : 1) * (CU.night ? 0.65 : 1); G.weather = CU.night ? 'night' : CU.mist ? 'mist' : 'clear'; }
   const MI = (typeof MISSIONS !== 'undefined' && MISSIONS[mode]) || null; G.mission = MI ? { id: mode, done: {}, ev: 0, hold: 0, lose: 0 } : null;
-  genMap(G.seed, NT, MI ? MI.map : undefined); World.decals = [];
+  genMap(G.seed, NT, MI ? MI.map : CU ? CU.map : undefined); World.decals = [];
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
   G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; if (NT > 2) G.teams.push(mkTeam(2, true, diff), mkTeam(3, true, diff));
-  G.teams.forEach((T, t) => { T.fac = (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });
+  G.teams.forEach((T, t) => { T.fac = CU ? (CU.armies[t].fac ? 1 : 0) : (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });
   if (opts.demo) G.teams[0].firstWave = 4;   // IA contre IA : les deux camps partent tout de suite
   for (let t = 1; t < NT; t++) G.teams[t].firstWave = opts.demo ? 4 : (mode === 'quick' ? 8 : ({ easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45) + (t - 1) * 12);
   if (mode === 'quick') { for (const T of G.teams) T.supply = 1400; G.limit = 480; } else G.limit = mode === 'skirmish' ? 900 : opts.demo ? 1500 : 0;   // combat rapide : gros moyens d'entrée, huit minutes
@@ -38,7 +40,7 @@ function initGame(opts) {
     let e = null, ed = 1e9; for (let k = 0; k < NT; k++) if (k !== t) { const o = World.hq[slot(k)], d = Math.hypot(o.cx - h.cx, o.cy - h.cy); if (d < ed) { ed = d; e = o; } }
     G.teams[t].front = { x: e.cx * CELL, y: e.cy * CELL };
     spawnUnit('bunker', t, hx - dir * 12, hy + 12, {}).everSeen = [true, true, true, true];
-    const start = MI && MI.army && t === 0 ? MI.army.slice() : [['rifleman', 150, -70], ['rifleman', 150, -30], ['rifleman', 150, 30], ['rifleman', 150, 70], ['rifleman', 185, 0], ['machinegunner', 185, -50], ['antiarmor', 185, 50],
+    const start = CU && customCount(CU.armies[t]) ? [] : MI && MI.army && t === 0 ? MI.army.slice() : [['rifleman', 150, -70], ['rifleman', 150, -30], ['rifleman', 150, 30], ['rifleman', 150, 70], ['rifleman', 185, 0], ['machinegunner', 185, -50], ['antiarmor', 185, 50],
       ['medic', 110, -90], ['engineer', 110, 90], ['supply_truck', 30, 130], ['scout', 215, 0]];
     if (mode === 'quick') start.push(['apc', 120, -140], ['tank', 150, 140], ['buggy', 250, -40], ['mortar', 90, 0], ['sniper', 230, 60], ['manpads', 140, 110], ['droneop', 100, 60]);
     const first = [];
@@ -50,6 +52,7 @@ function initGame(opts) {
     if (first.length >= 2) makeSquad(t, first);
   }
   G.cam = { x: World.hq[slot(0)].cx * CELL + G.teams[0].dir * 260, y: World.hq[slot(0)].cy * CELL, z: (typeof window !== 'undefined' && (window.innerHeight < 520 || window.innerWidth < 720)) ? 0.72 : 1 };
+  if (CU) customSetup(CU, slot);
   if (MI) { if (MI.noProd) { G.teams[0].noProd = true; G.teams[0].mult = 0; } rebuildHash(); if (MI.setup) MI.setup(); }
   rebuildHash(); updateVision();
 }
@@ -57,7 +60,7 @@ function initGame(opts) {
 function economy(dt) {
   for (const T of G.teams) {
     let pts = 0; for (const p of G.points) if (p.owner === T.id) pts++;
-    T.points = pts; T.income = (ECO.baseIncome + pts * ECO.pointIncome) * T.mult;
+    T.points = pts; T.income = T.noIncome ? 0 : (ECO.baseIncome + pts * ECO.pointIncome) * T.mult;
     // le ravitaillement n'apparaît plus tout seul : il s'accumule à l'arrière et arrive par camion
     T.pending = (T.pending || 0) + T.income * dt; T.convT = (T.convT === undefined ? ECO.convoy : T.convT) - dt;
     if (T.convT <= 0) { T.convT += ECO.convoy; const hq = teamHQ(T.id);
@@ -114,7 +117,8 @@ function simStep(dt) {
     for (const T of G.teams) if (T.alive) { const f = enemyHQ(T.id); if (f) { T.front.x = f.x; T.front.y = f.y; } }   // l'objectif suit les camps encore debout
     if (G.mission) { missionCheck(); return; }   // mission : ses propres conditions de victoire et d'échec
     // Capitulation : un camp mené par l'IA qui ne tient plus aucun point depuis trois minutes, avec moins de 40 % des forces du plus fort, dépose les armes
-    const sk = G.teams.length > 2;   // à quatre, on tranche plus tôt : capitulation dès la sixième minute, après deux minutes sans point, sous la moitié des forces du plus fort
+    if (G.custom && G.custom.rules.win === 'force' && !G.over) { const out = alive.filter(t => !G.units.some(u => !u.dead && !u.down && u.team === t && u.kind !== 'struct' && u.def.weapons && u.def.weapons.length && !u.abandoned)); if (out.length && out.length < alive.length) { const w = alive.find(t => !out.includes(t)); G.over = { winner: w, time: G.time, byForce: true }; return; } }   // règle « force détruite » : un camp sans plus aucun combattant a perdu
+    const sk = G.teams.length > 2 || !!(G.custom && G.custom.rules.win === 'dom');   // à quatre, on tranche plus tôt : capitulation dès la sixième minute, après deux minutes sans point, sous la moitié des forces du plus fort
     if (G.time > (sk ? 360 : 540) && alive.length > 1) {
       const str = {}; let top = 0; for (const t of alive) { let n = 0; for (const u of G.units) if (!u.dead && !u.down && u.team === t && u.kind !== 'struct' && u.def.weapons.length) n += u.kind === 'inf' ? 1 : 3; str[t] = n; top = Math.max(top, n); }
       for (const t of alive) { const T = G.teams[t]; if (G.points.some(p => p.owner === t)) { T.noPtT = 0; continue; } T.noPtT = (T.noPtT || 0) + 1;
@@ -272,7 +276,7 @@ function aiThink(T, dt) {
     if (d.medic) { if (!u.tent && !u.busy && !u.order && dist(u.x, u.y, anchor.x, anchor.y) > 170) orderMove(u, anchor.x + rand(-40, 40), anchor.y + rand(-40, 40)); }
     else if (d.supply) { if (!u.returning && !u.order && !u.job) { const x = anchor.x + Math.cos(bk) * 110, y = anchor.y + Math.sin(bk) * 110; if (dist(u.x, u.y, x, y) > 230) orderMove(u, x, y); } }
     else if (d.command) { if (!u.order) { const x = anchor.x + Math.cos(bk) * 230, y = anchor.y + Math.sin(bk) * 230; if (dist(u.x, u.y, x, y) > 260) orderMove(u, x, y); } }
-    else if (d.engineer && !d.digger) { if (!u.order && !u.working && !u.fixT) aiBuild(T, u, hq); }
+    else if (d.engineer && !d.digger) { if (!u.order && !u.working && !u.fixT && !(G.custom && G.custom.rules.build === false)) aiBuild(T, u, hq); }
     else if (d.kamikaze) {
       if (!u.order || u.order.type !== 'attack') {
         let best = null, bv = 60;

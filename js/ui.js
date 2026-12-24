@@ -491,7 +491,7 @@ function doAct(act, shift) {
     for (let i = 0; i < n; i++) if (queueUnit(b, type)) ok = true;
     if (!ok) { const T = G.teams[G.view], d = UNITS[type]; say(T.supply < d.cost ? 'Ravitaillement insuffisant' : T.pop + d.pop > T.popCap ? 'Effectif maximum atteint — capturez des points' : 'File de production pleine', 'bad'); } else Sfx.play('click', 0.6);
     UI.sig = '';
-  } else if (a === 'build') { if (type === 'trench') setMode('trench'); else setMode('place', type); }
+  } else if (a === 'build') { if (G.custom && G.custom.rules.build === false) { say('Construction interdite par les règles de cette bataille', 'bad'); return; } if (type === 'trench') setMode('trench'); else setMode('place', type); }
   else if (a === 'secure') setMode('secure');
   else if (a === 'form') setFormation(type);
   else if (a === 'squad') formSquad();

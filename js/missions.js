@@ -68,3 +68,20 @@ function missionHud() {
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; } el.classList.remove('hidden');
   if (!el.onclick) { el.onclick = () => el.classList.toggle('fold'); if (window.innerWidth < 720 || window.innerHeight < 520) el.classList.add('fold'); }   // petit écran : replié d'office, un toucher le déplie
 }
+
+// ---- Bataille personnalisée : armées et règles choisies dans le configurateur ----
+const CUSTOM_MAX = 150;
+function customCount(a) { let n = 0; for (const k in a.units) if (UNITS[k]) n += a.units[k] | 0; return n; }
+function customSetup(CU, slot) {
+  const R = CU.rules;
+  for (let t = 0; t < 2; t++) {
+    const T = G.teams[t], A = CU.armies[t], h = World.hq[slot(t)], dir = T.dir, inf = [], veh = [], air = []; let n = 0;
+    for (const k in A.units) { const d = UNITS[k]; if (!d || d.kind === 'struct' || d.strike || d.convoy) continue; for (let i = 0; i < (A.units[k] | 0) && n < CUSTOM_MAX; i++, n++) (d.kind === 'inf' ? inf : d.kind === 'veh' ? veh : air).push(k); }
+    const made = []; inf.forEach((k, i) => made.push(mSpawn(k, t, h.cx + dir * (7 + Math.floor(i / 8) * 1.4), h.cy - 6 + (i % 8) * 1.6)));
+    veh.forEach((k, i) => mSpawn(k, t, h.cx + dir * (13 + Math.floor(i / 5) * 3.2), h.cy - 8 + (i % 5) * 4)); air.forEach((k, i) => mSpawn(k, t, h.cx + dir * 4, h.cy - 10 + i * 3));
+    const fighters = made.filter(u => u.def.weapons.length && !u.def.medic && !u.def.engineer), medics = made.filter(u => u.def.medic);
+    for (let i = 0; i < fighters.length; i += 7) { const g = fighters.slice(i, i + 7); if (medics.length) g.push(medics.shift()); if (g.length >= 2) makeSquad(t, g); }
+    T.supply = R.supply === undefined ? ECO.start : +R.supply; if (R.prod === false) T.noProd = true; if (R.income === false) T.noIncome = true;
+  }
+  G.limit = R.limit ? +R.limit : 0; if (R.fog === false) G.reveal = true;
+}

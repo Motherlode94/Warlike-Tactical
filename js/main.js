@@ -26,13 +26,14 @@ function resumeGame(data) {
   if (!Main.running) { Main.running = true; Main.last = performance.now(); requestAnimationFrame(frame); }
   return true;
 }
-function saveLabel(i) { const t = Math.floor(i.time), d = new Date(i.when), md = { classic: 'classique', skirmish: 'escarmouche', quick: 'combat rapide' }[i.mode] || (MISSIONS[i.mode] ? 'mission « ' + MISSIONS[i.mode].name + ' »' : i.mode); return 'Reprendre la partie · ' + md + ' · ' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + ' de jeu · ' + (i.slot === 'auto' ? 'automatique' : 'manuelle') + ' du ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+function saveLabel(i) { const t = Math.floor(i.time), d = new Date(i.when), md = { classic: 'classique', skirmish: 'escarmouche', quick: 'combat rapide' }[i.mode] || (i.mode === 'custom' ? 'bataille personnalisée' : MISSIONS[i.mode] ? 'mission « ' + MISSIONS[i.mode].name + ' »' : i.mode); return 'Reprendre la partie · ' + md + ' · ' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + ' de jeu · ' + (i.slot === 'auto' ? 'automatique' : 'manuelle') + ' du ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
 function refreshResume() { const i = Save.latest(), b = $('b-resume'); b.classList.toggle('hidden', !i); if (i) b.textContent = saveLabel(i); }
 function saveNow() { if (!G.teams.length || G.over) return; const ok = Save.store('manuel'); say(ok ? 'Partie sauvegardée' : 'Sauvegarde impossible : mémoire du navigateur pleine ou refusée', ok ? 'good' : 'bad'); }
 function exportSave() { if (!G.teams.length) return; const blob = new Blob([JSON.stringify(Save.make())], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'warlike-partie.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 function importSave(file) { const r = new FileReader(); r.onload = () => { let d = null; try { d = JSON.parse(r.result); } catch (e) { } if (!d || !d.state) { alert('Ce fichier n’est pas une sauvegarde de Warlike Tactical.'); return; } Sfx.init(); if (!resumeGame(d)) alert('Sauvegarde illisible : elle vient d’une autre version du jeu.'); }; r.readAsText(file); }
 function startGame() {
-  const demo = params.has('demo') || !!Main.demo;
+  const CU = Main.custom || null; Main.custom = null; const demo = CU ? !!CU.rules.observer : params.has('demo') || !!Main.demo;
+  if (CU) initGame({ custom: CU, demo, reveal: demo || CU.rules.fog === false, diff: CU.rules.diff || 'normal', seed: +CU.seed || +params.get('seed') || 0, swap: CU.side === 1 }); else
   initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: (m => demo && MISSIONS[m] ? 'classic' : m)(params.get('mode') || Main.mode || 'classic'), weather: params.get('weather') || Main.weather || 'clear' });
   if (params.has('fps')) { UI.showFps = true; $('fps').classList.remove('hidden'); }
   $('wx').className = 'wx-' + G.weather; toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
@@ -42,7 +43,7 @@ function startGame() {
   $('b-speed').classList.remove('hidden'); $('obs').classList.toggle('hidden', !demo); $('b-speed').textContent = 'Vitesse ×' + Main.speed;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.remove('hidden');
   Main.ended = false; UI.sig = ''; R.miniT = 0; setMode(null);
-  if (!demo) { const F = FACTIONS[G.teams[G.view].fac], E = FACTIONS[G.teams[1].fac]; say(G.teams.length > 2 ? 'Escarmouche : quatre camps, chacun pour soi. Vous êtes les bleus.' : G.mode === 'quick' ? 'Combat rapide : huit minutes, le plus de points tenus l’emporte' : 'Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
+  if (!demo) { const F = FACTIONS[G.teams[G.view].fac], E = FACTIONS[G.teams[1].fac]; say(G.custom ? 'Bataille personnalisée : ' + FACTIONS[G.teams[0].fac].name + ' contre ' + FACTIONS[G.teams[1].fac].name : G.teams.length > 2 ? 'Escarmouche : quatre camps, chacun pour soi. Vous êtes les bleus.' : G.mode === 'quick' ? 'Combat rapide : huit minutes, le plus de points tenus l’emporte' : 'Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
   if (!Main.running) { Main.running = true; Main.last = performance.now(); requestAnimationFrame(frame); }
 }
 function frame(now) {

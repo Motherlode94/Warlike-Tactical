@@ -396,6 +396,29 @@ Part du temps passé dans chaque état (6 parties) : vigilant 56 %, engagé 16 %
 - Comptabilité vérifiée par un scénario : entrées = stocks + chargé + perdu ; dotation + chargé = à bord + livré + perdu. Écart nul, camions détruits et capturés compris.
 - Sur 40 parties, le stock n'a jamais manqué : les résultats sont identiques à ceux de la 0.12.0, au tir près.
 
+## Commandement (WT.06) — version 0.14.0
+
+Le joueur commande, les unités exécutent. Aucun contrôle direct, aucune conduite ni pilotage manuel.
+
+- **File d'ordres** : Maj + clic au clavier, bouton « File » au toucher. Douze étapes au plus, numérotées sur la carte. « Annuler file » abandonne la suite, « Stop » arrête tout.
+- **Patrouille** (touche T) : aller-retour en engageant ce qui se présente, jusqu'à nouvel ordre.
+- **Déposer** : un transport roule jusqu'au point, puis tout le monde descend.
+- **Escouades** : regrouper sur le chef (J), fusionner, scinder, nommer un chef, espacement serré, normal ou large.
+- **Formations** : ligne, colonne, échelon, en V, dispersée, défensive (en cercle).
+- **Panneau « Cmdt »** (K) : escouades avec composition, état, moral, cohésion, chef et ordre en cours ; équipages avec coque, carburant, munitions et passagers ; journal des vingt derniers ordres ; sélection par catégorie ; touches configurables.
+- **Caméra** : H centre sur la sélection, Espace va au QG, Retour arrière va à l'alerte.
+- Les files d'ordres, les chefs désignés et les groupes passent dans la sauvegarde.
+
+### Bataille personnalisée
+
+Bouton « Bataille personnalisée » à l'accueil. Présentation et vignettes propres au jeu.
+
+- **Terrain** : carte (rivière et ponts, aérodrome), météo, heure, zone de déploiement, graine.
+- **Armées** : deux panneaux, faction par camp, une carte par unité avec quantité et coût, sept catégories. Bilan en soldats, véhicules, hommes d'équipage et coût. Vider, copier l'autre armée. Les affrontements asymétriques sont permis.
+- **Règles** : construction, production, renforts par convoi, brouillard de guerre, Observer, ressources de départ, niveau de l'IA, durée, victoire (QG détruit, force détruite, domination). Trois réglages tout faits : guerre classique, opération tactique, domination territoriale.
+- **Compositions** : enregistrées dans le navigateur, export et import en fichier.
+- Sur téléphone, quatre onglets : terrain, mon armée, adversaire, règles.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

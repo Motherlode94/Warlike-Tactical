@@ -15,7 +15,7 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.04b | Ravitaillement manuel et autonome | Fait | 0.10.0 |
 | WT.04c | Interface logistique | Fait | 0.12.0 |
 | WT.05 | Endurance, fatigue, moral, stress, cohésion | Fait | 0.13.0 |
-| WT.06 | Contrôle direct (soldat, véhicules ; tactile, clavier-souris, manette) | Suivant | 0.14.0 |
+| WT.06 | Commandement : file d'ordres, patrouille, dépose, escouades, formations, panneau de commandement, touches configurables, configurateur de bataille | Fait (voir limites) | 0.14.0 |
 | WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | À faire | |
 | WT.11 | Vétérans persistants | À faire | |
@@ -29,11 +29,39 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.09 | Multijoueur hébergé par un joueur (WebRTC à l'étude) | À faire | |
 | WT.17 | Communauté (architecture seulement) | À faire | |
 
+## Direction de conception (24 décembre)
+
+WarLike Tactical est exclusivement un RTS militaire : **le joueur commande, les unités exécutent**. Aucun mode FPS ou TPS, aucun contrôle direct d'un soldat, aucune conduite ni pilotage manuel. Le chantier de contrôle direct est annulé.
+
+Références d'inspiration : Defilade, Ukrainian Warfare: Gostomel Heroes, Command & Conquer: Red Alert, Sudden Strike, Company of Heroes. On s'inspire de leurs mécaniques ; aucun asset, carte, interface ni contenu de ces jeux n'est repris. Cadre fictif.
+
+Trois familles de règles, réglables dans « Bataille personnalisée » : guerre classique (base, production, convois), opération tactique (force fixe, ni production ni construction), domination territoriale (points tenus).
+
+### Audit de l'existant face aux piliers (0.14.0)
+
+| Pilier | Déjà dans le jeu | Manque |
+|---|---|---|
+| Construction et production | QG, production d'unités et d'escouades, ouvrages du génie (sacs de sable, tranchées, tourelles, tente, radar, mines) | Bâtiments de production distincts, arbre de dépendances |
+| Économie et infrastructures | Ravitaillement par convois, revenu par point tenu, plafond d'effectifs | Infrastructures à capturer ou à bâtir, plusieurs ressources |
+| Logistique | Carburant, munitions, camions, missions, priorités, stock du QG, comptabilité | Dépôts avancés, transferts, lignes de ravitaillement coupables (WT.04d) |
+| Commandement | Sélection, groupes, file d'ordres, patrouille, formations, panneau de commandement | Secteurs de tir assignés, postures au choix, journal côté IA |
+| Escouades et équipages | Escouades, chef, fusion, division, équipages, abandon et reprise de véhicules | Remplacement d'équipage nominatif, affectation siège par siège |
+| Terrain et protections | Couverts orientés, bâtiments occupables, tranchées, blés, gués, fumigènes | Hauteurs, destruction avancée, routes qui accélèrent |
+| Capture territoriale | Cinq points, capitulation, domination | Zones et secteurs reliés, ressources par zone |
+| Vétérance et carrière | Grades et expérience dans une partie | Persistance entre parties (WT.11), profil (WT.10) |
+| Factions | Deux doctrines avec unités interdites | Unités, bonus et bâtiments propres à chacune |
+| Campagne persistante | Quatre missions indépendantes | Enchaînement, carte stratégique, effectifs reportés (WT.08) |
+| Missions à effectifs limités | Missions 3 et 4, règle « opération tactique » du configurateur | Davantage de missions, éditeur (WT.16) |
+
+Nouveaux lots issus de cette direction, à planifier après WT.10 à WT.12 : WT.18 bâtiments de production et arbre technologique ; WT.19 infrastructures et zones de capture reliées ; WT.20 factions différenciées.
+
 ## Points ouverts
 
 - **Aucune plateforme n'est certifiée.** Les essais tactiles sont émulés ; Firefox, Edge, Chrome Android et Samsung Internet n'ont pas été essayés.
 - **Mortalité à terre : 31,7 %** sur 90 parties. La cible de 25 % reste un objectif d'amélioration, à reprendre avec WT.13, sans réduire les dégâts.
 - **Équilibrage des missions** : mission 1 inchangée en attendant des essais humains. Mission 3, essai d'une garnison qui tient ses positions (30 graines, IA dans le camp du joueur) : 26 victoires sur 30 contre 25 sans, durée médiane 291 s contre 298 s. Pas de différence : le comportement actuel est conservé, l'essai reste disponible (`G.expGarrison`).
+- **WT.06, ce qui n'est pas fait** : rotation de la caméra (le rendu en vue de dessus fixe ne s'y prête pas), secteurs de surveillance assignés par le joueur, choix manuel de la posture, remplacement d'équipage nominatif, groupes de commandement numérotés au toucher (ils existent au clavier, Ctrl+chiffre).
+- **Configurateur** : deux cartes seulement ; les drones ne sont pas proposés (ils dépendent d'un opérateur) ; 150 unités au plus par armée.
 - **Dépôts** : le QG est le seul dépôt. Les dépôts avancés et les transferts entre dépôts sont le lot WT.04d.
 
 ## Certification de chaque version
