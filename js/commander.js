@@ -22,7 +22,8 @@ function initGame(opts) {
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
   const mode = G.mode = opts.mode || 'classic', NT = mode === 'skirmish' ? 4 : 2;
-  genMap(G.seed, NT); World.decals = [];
+  const MI = (typeof MISSIONS !== 'undefined' && MISSIONS[mode]) || null; G.mission = MI ? { id: mode, done: {}, ev: 0, hold: 0, lose: 0 } : null;
+  genMap(G.seed, NT, MI ? MI.map : undefined); World.decals = [];
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
   G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; if (NT > 2) G.teams.push(mkTeam(2, true, diff), mkTeam(3, true, diff));
   G.teams.forEach((T, t) => { T.fac = (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });
@@ -37,7 +38,7 @@ function initGame(opts) {
     let e = null, ed = 1e9; for (let k = 0; k < NT; k++) if (k !== t) { const o = World.hq[slot(k)], d = Math.hypot(o.cx - h.cx, o.cy - h.cy); if (d < ed) { ed = d; e = o; } }
     G.teams[t].front = { x: e.cx * CELL, y: e.cy * CELL };
     spawnUnit('bunker', t, hx - dir * 12, hy + 12, {}).everSeen = [true, true, true, true];
-    const start = [['rifleman', 150, -70], ['rifleman', 150, -30], ['rifleman', 150, 30], ['rifleman', 150, 70], ['rifleman', 185, 0], ['machinegunner', 185, -50], ['antiarmor', 185, 50],
+    const start = MI && MI.army && t === 0 ? MI.army.slice() : [['rifleman', 150, -70], ['rifleman', 150, -30], ['rifleman', 150, 30], ['rifleman', 150, 70], ['rifleman', 185, 0], ['machinegunner', 185, -50], ['antiarmor', 185, 50],
       ['medic', 110, -90], ['engineer', 110, 90], ['supply_truck', 30, 130], ['scout', 215, 0]];
     if (mode === 'quick') start.push(['apc', 120, -140], ['tank', 150, 140], ['buggy', 250, -40], ['mortar', 90, 0], ['sniper', 230, 60], ['manpads', 140, 110], ['droneop', 100, 60]);
     const first = [];
@@ -46,9 +47,10 @@ function initGame(opts) {
       const u = spawnUnit(type, t, cellX(f), cellY(f), {});
       if (['rifleman', 'machinegunner', 'antiarmor', 'medic'].includes(type)) first.push(u);
     }
-    makeSquad(t, first);
+    if (first.length >= 2) makeSquad(t, first);
   }
   G.cam = { x: World.hq[slot(0)].cx * CELL + G.teams[0].dir * 260, y: World.hq[slot(0)].cy * CELL, z: (typeof window !== 'undefined' && (window.innerHeight < 520 || window.innerWidth < 720)) ? 0.72 : 1 };
+  if (MI) { if (MI.noProd) { G.teams[0].noProd = true; G.teams[0].mult = 0; } rebuildHash(); if (MI.setup) MI.setup(); }
   rebuildHash(); updateVision();
 }
 
@@ -108,6 +110,7 @@ function simStep(dt) {
     G.winT = 1; const alive = [];
     for (const T of G.teams) { const h = teamHQ(T.id); if (h) alive.push(T.id); else if (T.alive) { T.alive = false; if (G.teams.length > 2 && !G.over) say('Le camp ' + TEAM_NAMES[T.id].toLowerCase() + ' est éliminé', T.id === G.view ? 'bad' : 'good'); } }
     for (const T of G.teams) if (T.alive) { const f = enemyHQ(T.id); if (f) { T.front.x = f.x; T.front.y = f.y; } }   // l'objectif suit les camps encore debout
+    if (G.mission) { missionCheck(); return; }   // mission : ses propres conditions de victoire et d'échec
     // Capitulation : un camp mené par l'IA qui ne tient plus aucun point depuis trois minutes, avec moins de 40 % des forces du plus fort, dépose les armes
     const sk = G.teams.length > 2;   // à quatre, on tranche plus tôt : capitulation dès la sixième minute, après deux minutes sans point, sous la moitié des forces du plus fort
     if (G.time > (sk ? 360 : 540) && alive.length > 1) {

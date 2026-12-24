@@ -460,6 +460,34 @@ WT.scenarios = [
     goDown(u); const net = !u.order && !u.target && !u.path && !u.want && !u.moving && !u.prone && u.treat === 0; const x0 = u.x, y0 = u.y; u.stab = true; WT.run(3); const immobile = dist(u.x, u.y, x0, y0) < 1;
     return { ok: enRoute && net && immobile, detail: `soldat en marche avec un ordre, une cible, couché, soins entamés ; il tombe : ${net ? 'ordre, cible, chemin, posture et soins remis à zéro' : 'ÉTAT CONSERVÉ'} ; stabilisé, il ${immobile ? 'ne bouge plus' : 'CONTINUE D’AVANCER'}` };
   } },
+  { id: 'missions_deux_familles', titre: 'Quatre missions : deux « autonomie », deux « opération », jamais mélangées', seed: 714, run() {
+    const out = [], runway = 80 + 48 * GW; let ok = true;
+    for (const id of ['m_def1', 'm_def2', 'm_op1', 'm_op2']) {
+      Math.random = mulberry32(714); initGame({ seed: WT.MAP_SEED, mode: id }); G.paused = false; const M = MISSIONS[id]; WT.run(20);
+      const prod = TRAIN_LIST.filter(k => !denied(0, k)).length, op = M.style === 'opération', aero = World.map === 'airfield', libre = !World.block[runway];
+      const bon = !!G.mission && !G.over && M.obj.length >= 2 && (op ? prod === 0 && aero && libre && G.teams[0].income === 0 : prod > 20 && !aero) && denied(1, 'rifleman') === false;
+      ok = ok && bon; out.push(`${M.name} (${M.style}) : ${op ? 'force fixe, ' + prod + ' unité à produire, aérodrome' : prod + ' unités à produire, carte classique'}${bon ? '' : ' — INCOHÉRENT'}`);
+    }
+    const n = s => Object.values(MISSIONS).filter(M => M.style === s).length;
+    return { ok: ok && n('autonomie') === 2 && n('opération') === 2, detail: out.join(' ; ') };
+  } },
+  { id: 'mission_victoire_echec', titre: 'Mission : objectifs remplis = victoire, condition d’échec = défaite', seed: 715, run() {
+    Math.random = mulberry32(715); initGame({ seed: WT.MAP_SEED, mode: 'm_op1' }); G.paused = false; G.cheat.freeze = true; for (const u of G.units) u.holdFire = true;
+    const tenir = () => { for (const i of [0, 1, 3]) mOwn(i, 0); }; let tW = -1; for (let s = 0; s < 80 && tW < 0; s++) { tenir(); WT.run(1); if (G.over) tW = Math.round(G.time); }
+    const gagne = !!G.over && G.over.winner === 0 && Object.keys(G.mission.done).length === 3;
+    Math.random = mulberry32(715); initGame({ seed: WT.MAP_SEED, mode: 'm_op2' }); G.paused = false; G.cheat.freeze = true; for (const u of G.units) u.holdFire = true;
+    let tL = -1; for (let s = 0; s < 110 && tL < 0; s++) { for (const i of [0, 1, 2]) mOwn(i, 1); WT.run(1); if (G.over) tL = Math.round(G.time); }
+    const perdu = !!G.over && G.over.winner === 1 && /90 s/.test(G.over.why || '');
+    return { ok: gagne && tW >= 60 && tW <= 64 && perdu && tL >= 90 && tL <= 93, detail: `Prise de l’aérodrome, les trois points tenus : ${gagne ? 'victoire' : 'PAS DE VICTOIRE'} à ${tW} s (une minute de tenue) ; Tenir la piste, les trois points perdus : ${perdu ? 'échec' : 'PAS D’ÉCHEC'} à ${tL} s (90 s de délai)` };
+  } },
+  { id: 'mission_sauvegarde', titre: 'Mission sauvegardée : carte, objectifs et renforts à l’horaire reviennent', seed: 716, run() {
+    Math.random = mulberry32(716); initGame({ seed: WT.MAP_SEED, mode: 'm_op2' }); G.paused = false; WT.run(100);
+    const json = JSON.stringify(Save.make()), n1 = () => G.units.filter(u => !u.dead && u.team === 1).length, av = n1();
+    Math.random = mulberry32(99); WT.run(20); const hA = WT.hash(), evA = G.mission.ev, apA = n1();
+    initGame({ seed: 5, mode: 'classic' }); Save.apply(JSON.parse(json)); const carte = World.map === 'airfield' && !World.block[80 + 48 * GW], etat = !!G.mission && G.mission.id === 'm_op2' && G.mission.ev === 0 && G.teams[0].noProd === true;
+    Math.random = mulberry32(99); WT.run(20); const hB = WT.hash(), evB = G.mission.ev;
+    return { ok: carte && etat && hA === hB && evA === 1 && evB === 1 && apA > av, detail: `sauvegarde à 100 s dans « Tenir la piste », rechargée depuis une autre partie : carte aérodrome ${carte ? 'retrouvée' : 'PERDUE'}, mission et force fixe ${etat ? 'retrouvées' : 'PERDUES'} ; le renfort ennemi de 110 s arrive une seule fois (${av} puis ${apA} unités) ; état identique 20 s plus tard : ${hA === hB ? 'oui' : 'NON'}` };
+  } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';
     try { draw(); } catch (e) { err = String(e); }

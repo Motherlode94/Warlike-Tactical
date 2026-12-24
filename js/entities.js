@@ -1050,7 +1050,8 @@ function aiSupport() {
     }
   }
 }
-function denied(team, type) { const F = FACTIONS[G.teams[team] ? G.teams[team].fac : team]; if (!F) return false; if (F.deny.includes(type)) return true; const d = UNITS[type]; return !!(d.members && d.members.some(k => F.deny.includes(k))); }
+function denied(team, type) { if (G.teams[team] && G.teams[team].noProd) return true;   // mission à force fixe : aucune production
+  const F = FACTIONS[G.teams[team] ? G.teams[team].fac : team]; if (!F) return false; if (F.deny.includes(type)) return true; const d = UNITS[type]; return !!(d.members && d.members.some(k => F.deny.includes(k))); }
 // Camion atelier et brouilleur : effets de zone, deux fois par seconde
 // Un drone a un pilote : l'opérateur le moins chargé (trois appareils au plus). Sans pilote, la liaison est perdue.
 function linkDrone(d) {

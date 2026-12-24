@@ -10,11 +10,12 @@
 <title>Warlike Tactical</title>
 <meta name="claude:search" content="Warlike Tactical est un jeu de stratégie temps réel 2D en vue de dessus, jouable au clavier et à la souris. Le joueur commande l’équipe bleue : infanterie qui se met à couvert seule, blindés, drones, hélicoptères, construction de défenses et ravitaillement, contre une IA rouge. Style cartoon militaire sur champ de bataille destructible. RTS tactique moderne dans l’esprit de Defilade.">
 <link rel="icon" href="assets/rts/tank.png">
-<link rel="stylesheet" href="css/style.css?v=12241535">
+<link rel="stylesheet" href="css/style.css?v=12241544">
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="wx"></div>
+<div id="obj" class="hidden"></div>
 
 <div id="hud" class="hidden">
   <div id="top">
@@ -68,6 +69,9 @@
     </ul>
     <div class="diff"><span>Mode</span>
       <button data-mode="classic" class="on">Classique</button><button data-mode="skirmish">Escarmouche · 4 camps</button><button data-mode="quick">Combat rapide</button>
+    </div>
+    <div class="diff"><span>Missions</span>
+      <button data-mode="m_def1">1 · Tête de pont</button><button data-mode="m_def2">2 · Ligne de défense</button><button data-mode="m_op1">3 · Prise de l’aérodrome</button><button data-mode="m_op2">4 · Tenir la piste</button>
     </div>
     <p id="mode-note" class="facnote" style="min-height:0"></p>
     <div class="diff"><span>Difficulté</span>
@@ -138,14 +142,15 @@
   </div>
 </div>
 
-<script src="js/defs.js?v=12241535"></script>
-<script src="js/util.js?v=12241535"></script>
-<script src="js/world.js?v=12241535"></script>
-<script src="js/entities.js?v=12241535"></script>
-<script src="js/commander.js?v=12241535"></script>
-<script src="js/render.js?v=12241535"></script>
-<script src="js/ui.js?v=12241535"></script>
-<script src="js/save.js?v=12241535"></script>
-<script src="js/main.js?v=12241535"></script>
+<script src="js/defs.js?v=12241544"></script>
+<script src="js/util.js?v=12241544"></script>
+<script src="js/world.js?v=12241544"></script>
+<script src="js/entities.js?v=12241544"></script>
+<script src="js/commander.js?v=12241544"></script>
+<script src="js/missions.js?v=12241544"></script>
+<script src="js/render.js?v=12241544"></script>
+<script src="js/ui.js?v=12241544"></script>
+<script src="js/save.js?v=12241544"></script>
+<script src="js/main.js?v=12241544"></script>
 </body>
 </html>

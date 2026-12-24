@@ -185,7 +185,8 @@ function findPath(sx, sy, tx, ty, veh) {
 // ============================================================
 //  Génération de la carte (symétrique gauche / droite)
 // ============================================================
-function genMap(seed, nTeams) {
+function genMap(seed, nTeams, kind) {
+  World.map = kind || 'classic'; if (kind === 'airfield') return genAirfield(seed);
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
   World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
   const M = cx => GW - 1 - cx;
@@ -298,6 +299,66 @@ function genMap(seed, nTeams) {
   for (const cells of oldTrench) both(m => { const cs = m ? cells.map(i => M(i % GW) + Math.floor(i / GW) * GW) : cells; for (const i of cs) { World.zone[i] = 0.72; World.trench[i] = 1; } paintTrench(cs); });
 }
 
+// ---------- Carte « aérodrome » : piste, hangars, tour, dépôt, village. Pas de rivière, pas de symétrie. ----------
+const AIRFIELD = { run: [34, 46, 126, 50], taxi: [50, 56, 118, 57], apron: [58, 35, 122, 45], links: [50, 84, 118] };
+function genAirfield(seed) {
+  const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
+  World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
+  for (let i = 0; i < World.riverHW.length; i++) World.riverHW[i] = 0;
+  World.hq = [{ cx: 14, cy: 84 }, { cx: GW - 16, cy: 16 }];
+  World.pts = [{ cx: 109, cy: 43, name: 'A' }, { cx: 80, cy: 40, name: 'B' }, { cx: 80, cy: 53, name: 'C' }, { cx: 114, cy: 66, name: 'D' }, { cx: 128, cy: 82, name: 'E' }];
+  World.roads = [[[2, 84], [14, 84], [40, 74], [80, 74], [112, 72], [128, 82], [158, 82]], [[80, 74], [80, 58]], [[GW - 16, 16], [126, 24], [112, 34]], [[GW - 16, 16], [150, 50], [128, 82]]];
+  const keep = World.keep, K = (x, y) => { if (inb(x, y)) keep[x + y * GW] = 1; };
+  const disc = (cx, cy, r) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (Math.hypot(x - cx, y - cy) <= r) K(x, y); };
+  const rect = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) K(x, y); };
+  for (const h of World.hq) disc(h.cx, h.cy, 11); for (const p of World.pts) disc(p.cx, p.cy, 2.6);
+  for (const rd of World.roads) for (let k = 0; k < rd.length - 1; k++) { const [ax, ay] = rd[k], [bx, by] = rd[k + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 2); for (let s = 0; s <= n; s++) disc(ax + (bx - ax) * s / n, ay + (by - ay) * s / n, 1.7); }
+  const A = AIRFIELD; rect(A.run[0], A.run[1], A.run[2], A.run[3]); rect(A.taxi[0], A.taxi[1], A.taxi[2], A.taxi[3]); rect(A.apron[0], A.apron[1], A.apron[2], A.apron[3]); for (const x of A.links) rect(x, A.run[3], x + 1, A.taxi[1]);
+  const freeAt = (cx, cy, w, h, m) => { for (let y = cy - m; y < cy + h + m; y++) for (let x = cx - m; x < cx + w + m; x++) { if (!inb(x, y)) return false; const i = x + y * GW; if (World.block[i]) return false; if (keep[i] && x >= cx && x < cx + w && y >= cy && y < cy + h) return false; } return true; };
+  const bld = (cx, cy, w, h, block, roof) => { if (!freeAt(cx, cy, w, h, 1)) return false; const cells = []; for (let y = cy; y < cy + h; y++) for (let x = cx; x < cx + w; x++) cells.push(x + y * GW); addObs('building', cells, { low: false, hp: block ? 1300 + w * h * 55 : 500 + w * h * 45, roof: roof || '#9b5d45', bx: cx, by: cy, bw: w, bh: h, cover: 0.3, block: !!block }); return true; };
+  const one = (type, cx, cy, o) => { if (cx < 1 || cx > GW - 2 || cy < 1 || cy > GH - 2 || !freeAt(cx, cy, 1, 1, 0)) return false; addObs(type, [cx + cy * GW], o); return true; };
+  // hangars au nord de l'aire de stationnement, tour et aérogare à l'est
+  for (const x of [60, 72, 86, 98]) bld(x, 28, 9, 5, true, '#8e9499');
+  bld(113, 37, 4, 4, true, '#a9aca6'); bld(112, 27, 10, 4, true, '#a3a5a0'); bld(52, 37, 4, 3, false, '#74797f'); bld(124, 40, 4, 3, false, '#74797f');
+  // dépôt de carburant au sud-est de la piste
+  bld(108, 61, 4, 3, false, '#5f6d73'); bld(118, 68, 5, 3, false, '#7d6f5c');
+  for (let t = 0; t < 26; t++) { const x = ri(106, 122), y = ri(60, 71); if (Rn() < 0.6) one('barrel', x, y); else one('crate', x, y, { spr: ['ammo', 'repair'][ri(0, 1)] }); }
+  // clôture d'enceinte, percée par endroits
+  for (let x = 30; x <= 130; x++) for (const y of [24, 72]) if (Rn() > 0.3) one('fence', x, y);
+  for (let y = 25; y < 72; y++) for (const x of [30, 130]) if (Rn() > 0.3) one('fence', x, y);
+  // village au sud-est, hameau à l'ouest
+  const roofs = ['#74797f', '#9b5d45', '#a18d6b', '#7d6f5c', '#5f6d73'], carCols = ['#b23a30', '#2d5f9a', '#d8d6cc', '#3b3d3f', '#c9a227'];
+  for (const v of [{ cx: 128, cy: 84, n: 9, r: 9 }, { cx: 42, cy: 14, n: 5, r: 7 }, { cx: 138, cy: 56, n: 3, r: 5 }]) {
+    let n = 0; for (let t = 0; t < 160 && n < v.n; t++) { const bw = ri(3, 5), bh = ri(3, 4); if (bld(Math.round(v.cx + rr(-v.r, v.r) - bw / 2), Math.round(v.cy + rr(-v.r, v.r) - bh / 2), bw, bh, false, roofs[ri(0, 4)])) n++; }
+    for (let t = 0; t < 14; t++) { const x = Math.round(v.cx + rr(-v.r, v.r)), y = Math.round(v.cy + rr(-v.r, v.r)); if (Rn() < 0.3) one('car', x, y, { col: carCols[ri(0, 4)], hz: Rn() < 0.6, burnt: Rn() < 0.3 }); else if (Rn() < 0.4) one('wall', x, y); }
+  }
+  // positions de sacs de sable autour de la tour, des hangars et du dépôt
+  for (const [px, py] of [[109, 43], [80, 40], [114, 66], [80, 53]]) for (let k = 0; k < 4; k++) { const a = rr(0, TAU), d = rr(4, 6), bx = Math.round(px + Math.cos(a) * d), by = Math.round(py + Math.sin(a) * d), hz = Rn() < 0.5; for (let q = 0; q < 3; q++) { const x = bx + (hz ? q : 0), y = by + (hz ? 0 : q); if (inb(x, y) && !World.block[x + y * GW] && !(y >= A.run[1] && y <= A.run[3])) addObs('sandbag', [x + y * GW]); } }
+  // bois : approche couverte depuis le sud-ouest, lisières au nord et au sud
+  const wood = (fx, fy, n, sp) => { const tone = Rn() < 0.3 ? 0 : ri(1, 3); for (let k = 0; k < n; k++) { const x = Math.round(fx + rr(-sp, sp)), y = Math.round(fy + rr(-sp, sp)); if (x > 1 && x < GW - 2 && y > 1 && y < GH - 2 && freeAt(x, y, 1, 1, 1)) addObs('tree', [x + y * GW], { rad: rr(20, 31), tone: Rn() < 0.7 ? tone : ri(0, 3) }); } };
+  for (const [x, y, n, sp] of [[30, 66, 16, 6], [24, 50, 14, 6], [44, 82, 14, 6], [60, 86, 16, 7], [84, 88, 14, 6], [104, 90, 12, 5], [20, 30, 14, 6], [60, 12, 14, 6], [90, 14, 14, 6], [146, 70, 10, 5], [150, 92, 10, 5], [12, 62, 10, 5], [70, 66, 8, 3], [96, 66, 8, 3], [140, 34, 8, 4]]) wood(x, y, n, sp);
+  for (let t = 0; t < 14; t++) { const dx = Rn() < 0.5 ? 1 : 0, dy = 1 - dx; let x = ri(8, 150), y = ri(76, 96); const len = ri(4, 9); for (let k = 0; k < len; k++) { if (Rn() > 0.12) one(Rn() < 0.5 ? 'hedge' : 'wall', x, y); x += dx; y += dy; } }
+  for (let t = 0; t < 16; t++) one('rock', ri(4, GW - 5), ri(3, GH - 4));
+  // champ de blé au sud de l'enceinte : on s'y dissimule pour approcher
+  for (const [fx, fy, fw, fh] of [[46, 76, 14, 7], [92, 76, 12, 6]]) { let ok = true; for (let y = fy; y < fy + fh && ok; y++) for (let x = fx; x < fx + fw; x++) if (World.block[x + y * GW] || keep[x + y * GW]) { ok = false; break; } if (!ok) continue; World.fields.push({ cx: fx, cy: fy, w: fw, h: fh, kind: 'wheat' }); for (let y = fy; y < fy + fh; y++) for (let x = fx; x < fx + fw; x++) World.conceal[x + y * GW] = 1; }
+  for (let x = 36; x <= 124; x += 8) World.deco.push({ type: 'pole', x: x * CELL, y: 44 * CELL + 12 });
+  World.navDirty = true;
+  paintGround(seed);
+}
+function paintAirfield(g) {
+  const A = AIRFIELD, R = (r, m) => [r[0] * CELL - m, r[1] * CELL - m, (r[2] - r[0] + 1) * CELL + 2 * m, (r[3] - r[1] + 1) * CELL + 2 * m];
+  g.globalAlpha = 1; g.fillStyle = '#8b8d86'; g.fillRect(...R(A.apron, 6));   // aire de stationnement en dalles de béton
+  g.strokeStyle = 'rgba(60,62,58,0.35)'; g.lineWidth = 1; for (let x = A.apron[0]; x <= A.apron[2] + 1; x += 3) { g.beginPath(); g.moveTo(x * CELL, A.apron[1] * CELL); g.lineTo(x * CELL, (A.apron[3] + 1) * CELL); g.stroke(); }
+  g.fillStyle = '#4b4d4f'; g.fillRect(...R(A.taxi, 4)); for (const x of A.links) g.fillRect(x * CELL - 4, A.run[3] * CELL, 2 * CELL + 8, (A.taxi[1] - A.run[3] + 1) * CELL);
+  g.fillStyle = '#3d3f42'; g.fillRect(...R(A.run, 8));
+  const y0 = A.run[1] * CELL, y1 = (A.run[3] + 1) * CELL, x0 = A.run[0] * CELL, x1 = (A.run[2] + 1) * CELL, ym = (y0 + y1) / 2;
+  g.strokeStyle = 'rgba(235,235,225,0.75)'; g.lineWidth = 3; g.setLineDash([46, 34]); g.beginPath(); g.moveTo(x0 + 120, ym); g.lineTo(x1 - 120, ym); g.stroke(); g.setLineDash([]);
+  g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 + 4); g.lineTo(x1, y0 + 4); g.moveTo(x0, y1 - 4); g.lineTo(x1, y1 - 4); g.stroke();
+  g.fillStyle = 'rgba(235,235,225,0.8)'; for (const xe of [x0 + 18, x1 - 78]) for (let k = 0; k < 6; k++) g.fillRect(xe, y0 + 14 + k * ((y1 - y0 - 28) / 5) - 4, 60, 8);   // seuils de piste
+  g.strokeStyle = 'rgba(214,180,60,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(A.taxi[0] * CELL, (A.taxi[1] + 1) * CELL); g.lineTo((A.taxi[2] + 1) * CELL, (A.taxi[1] + 1) * CELL); g.stroke();
+  g.fillStyle = 'rgba(20,20,20,0.25)'; for (let k = 0; k < 40; k++) g.fillRect(x0 + ((k * 977) % (x1 - x0 - 90)), y0 + 20 + ((k * 331) % (y1 - y0 - 40)), 60 + (k % 5) * 14, 3);   // traces de gomme
+}
+
 // ---------- Rendu du sol dans un canevas hors écran ----------
 function paintGround(seed) {
   const Rn = mulberry32(seed * 7 + 3), rr = (a, b) => a + Rn() * (b - a);
@@ -330,7 +391,7 @@ function paintGround(seed) {
     if (bd > 520 * 520) continue; const mx = (o.x + bx) / 2 + rr(-26, 26), my = (o.y + by) / 2 + rr(-26, 26);
     for (const ps of [[11, 'rgba(104,88,58,0.55)'], [6, 'rgba(140,121,84,0.6)']]) { g.lineWidth = ps[0]; g.strokeStyle = ps[1]; g.beginPath(); g.moveTo(o.x, o.y); g.quadraticCurveTo(mx, my, bx, by); g.stroke(); }
   }
-  // rivière
+  if (World.map !== 'airfield') {   // rivière, gués
   const edge = sgn => { const pts = []; for (let cy = 0; cy < GH; cy++) pts.push([WORLD_W / 2 + sgn * World.riverHW[cy] * CELL, cy * CELL + CELL / 2]); return pts; };
   const L = edge(-1), Rg = edge(1), trace = () => { g.beginPath(); g.moveTo(L[0][0], 0); for (let k = 0; k < L.length - 1; k++) g.quadraticCurveTo(L[k][0], L[k][1], (L[k][0] + L[k + 1][0]) / 2, (L[k][1] + L[k + 1][1]) / 2); g.lineTo(L[GH - 1][0], WORLD_H); g.lineTo(Rg[GH - 1][0], WORLD_H); for (let k = GH - 1; k > 0; k--) g.quadraticCurveTo(Rg[k][0], Rg[k][1], (Rg[k][0] + Rg[k - 1][0]) / 2, (Rg[k][1] + Rg[k - 1][1]) / 2); g.lineTo(Rg[0][0], 0); g.closePath(); };
   trace(); g.strokeStyle = '#4c5a32'; g.lineWidth = 16; g.stroke(); g.strokeStyle = '#6e6444'; g.lineWidth = 7; g.stroke();
@@ -349,6 +410,8 @@ function paintGround(seed) {
     g.strokeStyle = 'rgba(235,245,245,0.5)'; g.lineWidth = 1.5; for (let k = 0; k < 26; k++) { const x = xc + rr(-62, 62), y = rr(y0, y1); g.beginPath(); g.moveTo(x - 6, y); g.quadraticCurveTo(x, y + 3, x + 6, y); g.stroke(); }
     g.restore();
   }
+  }
+  if (World.map === 'airfield') paintAirfield(g);
   // routes
   for (const pass of [[40, '#6e5f43', 0.9], [32, '#927f5b', 1], [3, '#7c6b4a', 0.5]]) {
     g.lineWidth = pass[0]; g.strokeStyle = pass[1]; g.globalAlpha = pass[2];
@@ -356,7 +419,7 @@ function paintGround(seed) {
   }
   g.globalAlpha = 1; g.lineCap = 'butt';
   // ponts de bois
-  for (const by of [19, 50, 81]) {
+  for (const by of World.map === 'airfield' ? [] : [19, 50, 81]) {
     const x0 = WORLD_W / 2 - 3.6 * CELL, x1 = WORLD_W / 2 + 3.6 * CELL, y0 = (by - 1) * CELL - 2, y1 = (by + 2) * CELL + 2;
     g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x0 + 5, y0 + 8, x1 - x0, y1 - y0);
     g.fillStyle = '#8c6c44'; g.fillRect(x0, y0, x1 - x0, y1 - y0);

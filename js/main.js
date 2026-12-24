@@ -26,14 +26,14 @@ function resumeGame(data) {
   if (!Main.running) { Main.running = true; Main.last = performance.now(); requestAnimationFrame(frame); }
   return true;
 }
-function saveLabel(i) { const t = Math.floor(i.time), d = new Date(i.when), md = { classic: 'classique', skirmish: 'escarmouche', quick: 'combat rapide' }[i.mode] || i.mode; return 'Reprendre la partie · ' + md + ' · ' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + ' de jeu · ' + (i.slot === 'auto' ? 'automatique' : 'manuelle') + ' du ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+function saveLabel(i) { const t = Math.floor(i.time), d = new Date(i.when), md = { classic: 'classique', skirmish: 'escarmouche', quick: 'combat rapide' }[i.mode] || (MISSIONS[i.mode] ? 'mission « ' + MISSIONS[i.mode].name + ' »' : i.mode); return 'Reprendre la partie · ' + md + ' · ' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + ' de jeu · ' + (i.slot === 'auto' ? 'automatique' : 'manuelle') + ' du ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
 function refreshResume() { const i = Save.latest(), b = $('b-resume'); b.classList.toggle('hidden', !i); if (i) b.textContent = saveLabel(i); }
 function saveNow() { if (!G.teams.length || G.over) return; const ok = Save.store('manuel'); say(ok ? 'Partie sauvegardée' : 'Sauvegarde impossible : mémoire du navigateur pleine ou refusée', ok ? 'good' : 'bad'); }
 function exportSave() { if (!G.teams.length) return; const blob = new Blob([JSON.stringify(Save.make())], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'warlike-partie.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 function importSave(file) { const r = new FileReader(); r.onload = () => { let d = null; try { d = JSON.parse(r.result); } catch (e) { } if (!d || !d.state) { alert('Ce fichier n’est pas une sauvegarde de Warlike Tactical.'); return; } Sfx.init(); if (!resumeGame(d)) alert('Sauvegarde illisible : elle vient d’une autre version du jeu.'); }; r.readAsText(file); }
 function startGame() {
   const demo = params.has('demo') || !!Main.demo;
-  initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: params.get('mode') || Main.mode || 'classic', weather: params.get('weather') || Main.weather || 'clear' });
+  initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: (m => demo && MISSIONS[m] ? 'classic' : m)(params.get('mode') || Main.mode || 'classic'), weather: params.get('weather') || Main.weather || 'clear' });
   if (params.has('fps')) { UI.showFps = true; $('fps').classList.remove('hidden'); }
   $('wx').className = 'wx-' + G.weather; toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
   G.observer = demo;   // IA contre IA : le joueur regarde, il ne commande pas
@@ -67,6 +67,7 @@ window.addEventListener('load', () => {
   for (const b of document.querySelectorAll('.diff button[data-diff]')) b.onclick = () => { Main.diff = b.dataset.diff; for (const o of document.querySelectorAll('.diff button[data-diff]')) o.classList.toggle('on', o === b); };
   const facNote = () => { $('fac-note').textContent = FACTIONS[Main.fac || 0].desc; }; facNote();
   for (const [attr, key] of [['mode', 'mode'], ['wx', 'weather']]) for (const b of document.querySelectorAll('.diff button[data-' + attr + ']')) b.onclick = () => { Main[key] = b.dataset[attr]; for (const o of document.querySelectorAll('.diff button[data-' + attr + ']')) o.classList.toggle('on', o === b); if (attr === 'mode') $('mode-note').textContent = MODE_NOTES[Main.mode]; };
+  for (const k in MISSIONS) MODE_NOTES[k] = MISSIONS[k].brief;
   $('mode-note').textContent = MODE_NOTES.classic;
   for (const b of document.querySelectorAll('.diff button[data-fac]')) b.onclick = () => { Main.fac = +b.dataset.fac; for (const o of document.querySelectorAll('.diff button[data-fac]')) o.classList.toggle('on', o === b); facNote(); };
   $('b-resume').onclick = () => { const i = Save.latest(); if (!i) return; Sfx.init(); goFull(); if (!resumeGame(Save.read(i.slot))) { alert('Sauvegarde illisible : elle vient d’une autre version du jeu.'); Save.clear(i.slot); refreshResume(); } };

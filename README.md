@@ -317,6 +317,24 @@ L'objectif de 25 % n'est pas atteint (31,7 %, ou 29,6 % sans compter les retiré
 
 Interrupteurs de diagnostic (jamais actifs en jeu, à poser sur `G` dans un test) : `ablCrawl`, `ablWait`, `ablFails`, `ablGiveup`, `ablRelease`, `ablStrike`, `ablDown`, `ablSq`, `ablLog`. Chacun rétablit l'ancien comportement d'un seul changement.
 
+## Missions — version 0.11.0
+
+Quatre missions, en plus des quatre modes. Deux familles de jeu, jamais mélangées dans une même mission. Lieux et camps fictifs.
+
+| Mission | Famille | Carte | Règles |
+|---|---|---|---|
+| 1 · Tête de pont | autonomie | classique | Soldats autonomes, base, production, ravitaillement. Prendre le pont central, puis tenir trois points trois minutes. 20 min. |
+| 2 · Ligne de défense | autonomie | classique | Se retrancher et tenir le point A dix minutes sous les assauts ; le perdre plus d'une minute est un échec. |
+| 3 · Prise de l'aérodrome | opération | aérodrome | Force aéroportée fixe, aucune production. Prendre la tour et les hangars, puis tenir tour, hangars et dépôt une minute. Renforts à l'horaire des deux côtés. 18 min. |
+| 4 · Tenir la piste | opération | aérodrome | Force fixe, munitions comptées. Garder deux points sur trois jusqu'à la colonne de relève (7 min), puis tenir les trois après la 10ᵉ minute. |
+
+- Famille « autonomie » : on donne l'intention, les soldats se débrouillent ; on bâtit, on produit, on ravitaille.
+- Famille « opération » : pas de base ni de production, chaque perte est définitive, objectifs par phases, renforts scénarisés.
+- Carte « aérodrome » (`genAirfield` dans `js/world.js`) : piste, voie de circulation, aire de stationnement, quatre hangars, tour, dépôt de carburant, village, bois d'approche. Pas de rivière.
+- Objectifs affichés en haut à gauche (repliés sur téléphone, un toucher les déplie). L'état de la mission passe dans la sauvegarde.
+- Définitions dans `js/missions.js` : ajouter une mission, c'est ajouter une entrée à `MISSIONS`.
+- Difficulté sondée en laissant l'IA jouer le camp du joueur sur trois graines : missions 2, 3, 4 gagnées trois fois sur trois, mission 1 une fois sur trois. Aucune n'a été jouée à la main par un humain.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

@@ -630,6 +630,7 @@ function updateHud(dt) {
   if ((UI.logT = (UI.logT || 0) - dt) <= 0) { UI.logT = 0.6; const tr = G.units.filter(u => !u.dead && u.team === G.view && u.def.supply); let txt = '';
     if (tr.length) { const cargo = Math.round(100 * tr.reduce((n, u) => n + u.cargo / u.def.cargo, 0) / tr.length), jobs = tr.filter(u => u.job).length, dry = G.units.filter(u => !u.dead && u.team === G.view && u.dry).length; let wait = 0; for (const u of G.units) if (!u.dead && u.team === G.view && logNeed(u) && logNeed(u).p >= 100 && !logClaimed(G.view, u, u.kind === 'inf' ? u.sq : null, null)) wait++;
       txt = tr.length + ' camion' + (tr.length > 1 ? 's' : '') + ' · ' + cargo + ' %' + (jobs ? ' · ' + jobs + ' mission' + (jobs > 1 ? 's' : '') : '') + (wait ? ' · ' + wait + ' en attente' : '') + (dry ? ' · ' + dry + ' à sec' : ''); }
+    missionHud();
     const el = $('r-log'); if (el.textContent !== txt) { el.textContent = txt; el.style.color = /à sec/.test(txt) ? 'var(--bad)' : ''; } $('r-logw').classList.toggle('hidden', !txt || !!G.observer); }
   $('r-pts').innerHTML = G.points.map(p => `<span class="${p.owner >= 0 ? 't' + p.owner : ''}">${p.name}</span>`).join('');
   const t = G.limit && (G.mode === 'quick' || G.limit - G.time < 120) ? Math.max(0, Math.ceil(G.limit - G.time)) : Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
