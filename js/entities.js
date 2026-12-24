@@ -334,12 +334,12 @@ function goDown(t) {
   if (t.inB) leaveBuilding(t);   // ses camarades le sortent sur le pas de la porte
   releaseCover(t); t.downAng = rand(0, TAU);
   t.stab = false; t.aidId = 0; t.carrier = null; t.bearerId = 0; t.busy = false; t.healT = null; t.fetch = null;
-  if (t.aid) endAid(t); if (t.carry) { t.carry.carrier = null; t.carry = null; }
+  if (t.aid) { const c = t.aid.t; aidFailed(t, c && !c.stab ? c : null); } if (t.carry) { t.carry.carrier = null; t.carry = null; }
 }
 function revive(t) { t.down = false; t.stab = false; t.carrier = null; t.aidId = 0; t.inTent = null; t.hp = t.maxHp * 0.4; t.sup = 0.3; t.medicId = 0; addFx('text', t.x, t.y - 10, { life: 1, text: '+', color: '#7dff8a' }); G.teams[t.team].saved++; }
 function killUnit(u) {
   if (u.dead) return; u.dead = true; releaseCover(u); G.teams[u.team].lost++; G.teams[u.team].lostCost = (G.teams[u.team].lostCost || 0) + (u.def.cost || 0);
-  if (u.aid) endAid(u); if (u.carry) { u.carry.carrier = null; u.carry = null; }
+  if (u.aid) { const c = u.aid.t; aidFailed(u, c && !c.stab ? c : null); } if (u.carry) { u.carry.carrier = null; u.carry = null; }
   if (u.pax && u.pax.length) { const px = u.pax.slice(); unloadVehicle(u); for (const c of px) if (!c.dead) damage(c, u.kind === 'air' ? rand(70, 170) : rand(35, 120), null, true); }   // passagers éjectés de l'épave
   if (u.kind === 'inf') shockNear(u);
   if (u.kind === 'veh' && !u.abandoned && u.def.crew) bailCrew(u, 0.35, true);   // une partie de l'équipage s'extrait de l'épave
@@ -724,9 +724,54 @@ function fuelThink(u, dt) {
   else if (!u.lowSaid && u.fuel < d.fuel * FUEL.low) { u.lowSaid = true; if (u.team === G.view && !G.observer) say(d.name + ' : carburant bas (' + Math.round(100 * u.fuel / d.fuel) + ' %)', 'bad'); }
   else if (u.lowSaid && u.fuel > d.fuel * 0.5) u.lowSaid = false;
 }
+// ---- Logistique (WT.04b) : missions de ravitaillement des camions ----
+// Besoin d'une unité : panne sèche, carburant bas, munitions basses. Renvoie { p: priorité, why } ou null.
+function logNeed(e) {
+  if (e.dead || e.down || e.inV || e.inTent || e.abandoned || e.kind === 'air' || e.kind === 'struct' || e.def.supply || e.def.convoy) return null;
+  let p = 0, why = '';
+  if (e.def.fuel && e.fuel !== undefined) { const f = e.fuel / e.def.fuel; if (e.dry) { p = 300; why = 'panne sèche'; } else if (f < 0.25) { p = 150; why = 'carburant bas'; } else if (f < 0.4) { p = 40; why = 'carburant'; } }
+  if (e.def.ammo) { const a = e.ammo / e.def.ammo, q = a < 0.25 ? 120 + (e.kind === 'veh' ? 30 : 0) : a < 0.5 ? 50 : 0; if (q > p) { p = q; why = a < 0.25 ? 'munitions basses' : 'munitions'; } else if (q && p) why += ' et munitions'; }
+  return p ? { p, why } : null;
+}
+function logServed(e) { return (!e.def.fuel || e.fuel === undefined || e.fuel >= e.def.fuel * 0.85) && (!e.def.ammo || e.ammo >= e.def.ammo * 0.85); }
+// Cible d'une mission : une unité, ou une escouade (on sert alors tous ses membres)
+function logTargets(job) { return job.sq ? job.sq.members.filter(m => !m.dead && !m.down && !m.inV) : (job.u.dead ? [] : [job.u]); }
+function logDone(job) { const ts = logTargets(job); return !ts.length || ts.every(logServed); }
+function logPoint(job) { const ts = logTargets(job); if (!ts.length) return null; let x = 0, y = 0; for (const t of ts) { x += t.x; y += t.y; } return { x: x / ts.length, y: y / ts.length }; }
+function logClaimed(team, e, sq, me) { for (const o of G.units) if (!o.dead && o !== me && o.team === team && o.def.supply && o.job && (o.job.u === e || (sq && o.job.sq === sq))) return true; return false; }
+// Demande manuelle (bouton « Ravitailler ») : passe avant tout le reste
+function logRequest(team, units) {
+  const T = G.teams[team]; T.logReq = (T.logReq || []).filter(r => !r.u.dead && !logDone(r)); let n = 0; const seen = new Set();
+  for (const u of units) { if (u.dead || u.down || u.kind === 'air' || u.kind === 'struct' || u.def.supply) continue; const sq = u.sq && u.kind === 'inf' ? u.sq : null, key = sq || u; if (seen.has(key)) continue; seen.add(key);
+    if (T.logReq.some(r => (sq ? r.sq === sq : r.u === u))) continue;
+    const on = G.units.find(o => !o.dead && o.team === team && o.def.supply && o.job && (sq ? o.job.sq === sq : o.job.u === u)); if (on) { if (!on.job.manual) { on.job.manual = true; on.job.why = 'à la demande'; T.logReq.push(on.job); n++; } continue; }   // un camion y allait déjà de lui-même : sa mission devient une demande
+    const job = { u, sq, manual: true, t: G.time, why: 'à la demande' }; if (logDone(job)) continue; T.logReq.push(job); n++; }
+  return n;
+}
+function logCancelRequest(team, units) { const T = G.teams[team]; if (!T.logReq) return 0; const n0 = T.logReq.length; T.logReq = T.logReq.filter(r => !units.includes(r.u) && !(r.sq && units.some(u => u.sq === r.sq))); for (const o of G.units) if (!o.dead && o.team === team && o.job && o.job.manual && (units.includes(o.job.u) || (o.job.sq && units.some(u => u.sq === o.job.sq)))) logDrop(o, 0); return n0 - T.logReq.length; }
+// File d'attente d'un camp, par priorité : demandes d'abord, puis pannes sèches, carburant bas, munitions basses ; à priorité égale, le plus proche
+function logQueue(u) {
+  const T = G.teams[u.team], out = [];
+  for (const r of T.logReq || []) { if (r.u.dead && !r.sq) continue; if (logDone(r) || logClaimed(u.team, r.u, r.sq, u)) continue; const p = logPoint(r); if (p) out.push({ job: r, p: 1000 - dist(u.x, u.y, p.x, p.y) / 20 }); }
+  if (u.logAuto !== false) { const sqSeen = new Set();
+    for (const e of G.units) { if (e.team !== u.team) continue; const nd = logNeed(e); if (!nd) continue; const d = dist(u.x, u.y, e.x, e.y); if (d > 1500) continue;
+      const sq = e.kind === 'inf' && e.sq ? e.sq : null; if (sq) { if (sqSeen.has(sq)) continue; sqSeen.add(sq); }
+      if (G.time < (e.logSkipT || 0) || logClaimed(u.team, e, sq, u)) continue;
+      let near = false; for (const o of G.units) if (o !== u && !o.dead && o.team === u.team && o.def.supply && o.cargo > 5 && !o.returning && dist(o.x, o.y, e.x, e.y) < 135) { near = true; break; } if (near) continue;   // un autre camion est déjà sur place
+      out.push({ job: { u: e, sq, manual: false, t: G.time, why: nd.why }, p: nd.p - d / 20 }); } }
+  out.sort((a, b) => b.p - a.p); return out;
+}
+function logSay(u, txt, cls) { if (u.team === G.view && !G.observer) say('Ravitaillement : ' + txt, cls); }
+function logName(job) { return job.sq ? 'escouade ' + job.sq.name : job.u.def.name; }
+function logDrop(u, hold) { const T = G.teams[u.team], j = u.job; if (j && j.manual && T.logReq) T.logReq = T.logReq.filter(r => r !== j && !(r.u === j.u && r.sq === j.sq)); u.job = null; u.jobSt = null; if (hold) u.logHoldT = G.time + hold; }
+function logDanger(u) {
+  if (G.time - (u.lastHitT || -99) < 3) return true; let d = false;
+  forNear(u.x, u.y, 250, e => { if (!d && e.team !== u.team && !e.dead && !e.down && e.def.weapons && e.def.weapons.length && !e.def.strike && G.time - e.seenAt[u.team] < 1 && dist(u.x, u.y, e.x, e.y) < 240) d = true; });
+  return d;
+}
 function supplyThink(u, dt) {
   u.roleT -= dt; if (u.roleT > 0) return; u.roleT = 0.5;
-  const cap = u.def.cargo;
+  const cap = u.def.cargo, T = G.teams[u.team];
   if (u.cargo > 0) forNear(u.x, u.y, 135, e => {
     if (e.team !== u.team || e.dead || e.down || !e.def.ammo || e.ammo >= e.def.ammo || dist(u.x, u.y, e.x, e.y) > 135 || u.cargo <= 0) return;
     const give = Math.min(e.def.ammo - e.ammo, Math.max(10, e.def.ammo * 0.12), u.cargo); e.ammo += give; u.cargo -= give; e.resupT = G.time; restock(e);
@@ -735,9 +780,32 @@ function supplyThink(u, dt) {
   const dd = dist(u.x, u.y, depot.x, depot.y);
   if (dd < 190 && u.cargo < cap) {
     u.cargo = Math.min(cap, u.cargo + cap * 0.2);
-    if (u.cargo >= cap && u.returning) { u.returning = false; if (u.post) { const p = u.post; u.post = null; orderMove(u, p.x, p.y); } }
+    if (u.cargo >= cap && u.returning) { u.returning = false; if (u.job) { u.jobSt = 'go'; u.jobMoveT = 0; logSay(u, 'cargaison refaite, le camion repart vers ' + logName(u.job)); } else if (u.post) { const p = u.post; u.post = null; orderMove(u, p.x, p.y); } }
   }
-  if (u.cargo <= 0 && !u.returning && G.time > u.manualT) { u.post = { x: u.x, y: u.y }; u.returning = true; orderMove(u, depot.x, depot.y + 100); }
+  // réserves épuisées : retour au QG, la mission attend le plein
+  if (u.cargo <= 2 && !u.returning && G.time > u.manualT) { u.post = u.job ? null : { x: u.x, y: u.y }; u.returning = true; if (u.job) { u.jobSt = 'reload'; logSay(u, 'cargaison épuisée, retour au QG', 'bad'); } orderMove(u, depot.x, depot.y + 100); return; }
+  if (u.returning || u.dry || G.time < u.manualT) return;   // un ordre direct du joueur passe avant la mission
+  // danger immédiat : la mission est suspendue, le camion s'écarte ; elle reprend six secondes après la dernière menace
+  if (u.job && logDanger(u)) {
+    u.jobSafeT = G.time + 6;
+    if (u.jobSt !== 'danger') { u.jobSt = 'danger'; T.logPauses = (T.logPauses || 0) + 1; logSay(u, 'sous la menace, mission suspendue (' + logName(u.job) + ')', 'bad');
+      const th = threatPoint(u), a = Math.atan2(u.y - th.y, u.x - th.x), f = nearestFree(Math.floor((u.x + Math.cos(a) * 240) / CELL), Math.floor((u.y + Math.sin(a) * 240) / CELL), true); if (f >= 0) orderMove(u, cellX(f), cellY(f)); }
+    return;
+  }
+  if (u.job && u.jobSt === 'danger') { if (G.time < (u.jobSafeT || 0)) return; u.jobSt = 'go'; u.jobMoveT = 0; T.logResumes = (T.logResumes || 0) + 1; logSay(u, 'zone dégagée, mission reprise (' + logName(u.job) + ')', 'good'); }
+  // mission en cours
+  if (u.job) {
+    const j = u.job, p = logPoint(j);
+    if (!p || logDone(j)) { if (p) { T.logDone = (T.logDone || 0) + 1; logSay(u, logName(j) + ' ravitaillé' + (j.sq ? 'e' : ''), 'good'); } logDrop(u, 0); }
+    else { const d = dist(u.x, u.y, p.x, p.y);
+      if (d > 105) { u.jobSt = 'go'; if (G.time > (u.jobMoveT || 0)) { u.jobMoveT = G.time + 2.5; orderMove(u, p.x + (u.x - p.x) / d * 75, p.y + (u.y - p.y) / d * 75); } if (G.time - j.t > 150) { for (const t of logTargets(j)) t.logSkipT = G.time + 60; logDrop(u, 5); } }   // inatteignable : on passe au suivant
+      else { if (u.jobSt !== 'serve') { u.jobSt = 'serve'; u.jobServeT = G.time; u.path = null; u.want = null; u.order = null; } if (G.time - u.jobServeT > 45) { for (const t of logTargets(j)) t.logSkipT = G.time + 40; logDrop(u, 0); } } }
+    if (u.job) return;
+  }
+  // nouvelle mission : la première de la file
+  if (G.time < (u.logHoldT || 0) || u.cargo < cap * 0.08) return;
+  const q = logQueue(u); u.logWait = q.length;
+  if (q.length) { const j = q[0].job; j.t = G.time; u.job = j; u.jobSt = 'go'; u.jobMoveT = 0; u.logWait = q.length - 1; T.logJobs = (T.logJobs || 0) + 1; logSay(u, 'en route vers ' + logName(j) + ' (' + j.why + ')' + (q.length > 1 ? ', ' + (q.length - 1) + ' en attente' : '')); }
 }
 
 // ---------- Mise à jour d'une unité au sol ----------
@@ -1357,6 +1425,8 @@ function crawlDown(u, dt) {
   const d = dist(u.x, u.y, tx, ty) || 1, k = 5.5 * dt, nx = u.x + (tx - u.x) / d * k, ny = u.y + (ty - u.y) / d * k, ci = cellIdx(nx, ny);
   if (ci >= 0 && !World.block[ci]) { u.x = nx; u.y = ny; u.crawled = (u.crawled || 0) + k; u.downAng = Math.atan2(ty - u.y, tx - u.x); }
 }
+// Secours manqué : le sauveteur renonce (ou tombe) ; l'échec est noté sur le blessé pour ne pas renvoyer quelqu'un au même endroit aussitôt
+function aidFailed(u, t) { if (t) { t.aidFails = (t.aidFails || 0) + 1; t.aidFailT = G.time; G.teams[u.team].aidFails = (G.teams[u.team].aidFails || 0) + 1; } u.prone = u.sup > 0.5; endAid(u); u.aidCd = G.time + 8; }
 function medNear(t) { for (const e of G.units) if (!e.dead && !e.down && e.team === t.team && (e.def.medic || e.def.medevac || e.def.tent) && dist(e.x, e.y, t.x, t.y) < 420) return true; return false; }
 function aidThink(u, dt, scan) {
   const a = u.aid;
@@ -1371,6 +1441,7 @@ function aidThink(u, dt, scan) {
       if (e.medicId) { const m = G.byId.get(e.medicId); if (m && !m.dead && !m.down && m.healT === e && dist(m.x, m.y, e.x, e.y) < 110) return; }   // l'infirmier est là
       const d0 = dist(u.x, u.y, e.x, e.y), d = d0 - (u.sq && e.sq === u.sq ? 60 : 0); if (d >= bd || (d0 > 300 && !(u.sq && e.sq === u.sq))) return;   // au-delà de 300 px, seulement pour un homme de sa propre escouade
       // Sous le feu, on ne court pas à découvert : il faut une corde lancée depuis l'abri, un écran de fumée, ou un blessé déjà abrité
+      if (!e.stab && d0 > 30 && (e.aidFails || 0) >= 2 && G.time - (e.aidFailT || -99) < 15 && aidHot(u, e) && !(d0 <= 85 && u.inCover >= 0.4) && !aidScreened(e)) { G.teams[u.team].aidHeld = (G.teams[u.team].aidHeld || 0) + 1; return; }   // deux échecs coup sur coup : on n'y retourne pas sans écran ni corde
       if (!e.stab && d0 > 30 && aidHot(u, e) && !(d0 <= 85 && u.inCover >= 0.4) && !aidScreened(e) && !aidSmokeHolder(e)) { G.teams[u.team].aidHeld = (G.teams[u.team].aidHeld || 0) + 1; return; }
       bd = d; best = e;
     });
@@ -1379,7 +1450,7 @@ function aidThink(u, dt, scan) {
     // Les autres couvrent : feu nourri sur celui qui a touché le blessé, et un fumigène entre le blessé et la menace si l'on est sous le feu
     const foe = best.hitFrom && !best.hitFrom.dead ? best.hitFrom : null, th = foe || threatPoint(best), hot = G.time - (best.lastHitT || -99) < 12 || G.time - (best.fireT || -99) < 4;
     if (hot) { forNear(best.x, best.y, 230, e => { if (e.team === u.team && e !== u && e.kind === 'inf' && !e.dead && !e.down && !e.aid && !e.def.medic && dist(e.x, e.y, best.x, best.y) < 220) { e.supT = G.time + 12; e.supFoe = foe; } });
-      if (dist(best.x, best.y, th.x, th.y) > 70 && !aidScreened(best)) { const h = aidSmokeHolder(best); if (h) { h.smoke--; const dd = dist(best.x, best.y, th.x, th.y) || 1; G.smokes.push({ x: best.x + (th.x - best.x) / dd * 42, y: best.y + (th.y - best.y) / dd * 42, r: 58, t: 0, T: 16, team: u.team, seed: Math.random() }); G.teams[u.team].smokes = (G.teams[u.team].smokes || 0) + 1; G.teams[u.team].aidSmokes = (G.teams[u.team].aidSmokes || 0) + 1; } } }
+      if (dist(best.x, best.y, th.x, th.y) > 70 && !aidScreened(best)) { const h = aidSmokeHolder(best); if (h) { h.smoke--; const dd = dist(best.x, best.y, th.x, th.y) || 1; G.smokes.push({ x: best.x + (th.x - best.x) / dd * 42, y: best.y + (th.y - best.y) / dd * 42, r: 58, t: 0, T: 16, team: u.team, seed: Math.random() }); G.teams[u.team].smokes = (G.teams[u.team].smokes || 0) + 1; G.teams[u.team].aidSmokes = (G.teams[u.team].aidSmokes || 0) + 1; u.aid.wait = 1.3; } } }
     return;
   }
   const t = a.t;
@@ -1387,7 +1458,9 @@ function aidThink(u, dt, scan) {
   u.busy = true; const d = dist(u.x, u.y, t.x, t.y);
   if (a.phase === 'go') {
     a.T += dt; if (a.T > 25) { endAid(u); u.aidCd = G.time + 6; return; }
-    if (d > 40) { if (u.sup > 0.6) { a.pin = (a.pin || 0) + dt; if (a.pin > 4) { endAid(u); u.aidCd = G.time + 5; return; } } else a.pin = 0; }   // cloué en chemin : il renonce, un autre mieux placé pourra y aller
+    if (a.wait > 0) { a.wait -= dt; return; }   // le fumigène vient de partir : on laisse l'écran se former avant de sortir
+    u.prone = u.sup > 0.5 && d > 22;   // cloué par le feu, il continue en rampant plutôt que de rester debout ou de renoncer tout de suite
+    if (d > 60) { if (u.sup > 0.6) { a.pin = (a.pin || 0) + dt; if (a.pin > 8) { aidFailed(u, t); return; } } else a.pin = 0; }   // cloué en chemin : il renonce, un autre mieux placé pourra y aller
     if (!a.again && d > 17 && d <= 85 && u.inCover >= 0.4 && aidHot(u, t) && !aidScreened(t)) { a.phase = 'rope'; a.T = 0; u.path = null; u.want = null; t.carrier = u; G.teams[u.team].ropes = (G.teams[u.team].ropes || 0) + 1; return; }
     if (d > 17) { a.rep -= dt; if (a.rep <= 0 && !u.want) { a.rep = 1.5; u.want = { x: t.x, y: t.y }; } return; }
     u.path = null; u.want = null; a.T = 0;
@@ -1404,8 +1477,9 @@ function aidThink(u, dt, scan) {
     if (d > 15) { const k = Math.min(d - 14, 15 * dt), nx = t.x + (u.x - t.x) / d * k, ny = t.y + (u.y - t.y) / d * k, ci = cellIdx(nx, ny); if (ci >= 0 && !World.block[ci]) { t.x = nx; t.y = ny; } else a.T += dt * 3; }
     if (d <= 16 || a.T > 11) { t.carrier = null; if (d <= 30) { a.phase = 'treat'; a.T = 0; } else { endAid(u); u.aidCd = G.time + 4; } }
   } else if (a.phase === 'drag') {
+    u.prone = u.sup > 0.6;   // sous le feu, il tire le blessé en rampant
     a.T += dt; const k = Math.min(1, dt * 8); t.x += (u.x - Math.cos(u.ang) * 13 - t.x) * k; t.y += (u.y - Math.sin(u.ang) * 13 - t.y) * k;
-    if ((!u.path && !u.want) || a.T > 14) { u.path = null; u.want = null; t.carrier = null; a.phase = 'treat'; a.T = 0; }
+    if ((!u.path && !u.want) || a.T > (u.prone ? 26 : 14)) { u.prone = false; u.path = null; u.want = null; t.carrier = null; a.phase = 'treat'; a.T = 0; }
   } else {
     u.path = null; u.want = null; u.ang = Math.atan2(t.y - u.y, t.x - u.x); a.T += dt;
     if (!t.stab && a.T >= 3.5) {

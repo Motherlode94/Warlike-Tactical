@@ -272,3 +272,18 @@ Le jeu se joue au doigt, sans clavier ni souris.
 - Le plein se fait à l'arrêt près d'un camion de ravitaillement (qui y laisse de sa cargaison) ou du QG (payé sur le ravitaillement, pompe quatre fois plus rapide).
 - Sous 20 %, un véhicule sans ordre impératif et hors du feu rentre de lui-même vers le point de plein le plus proche. Vaut pour le joueur comme pour l'IA.
 - Triche : « Carburant infini ». Une sauvegarde d'avant le carburant se recharge avec les réservoirs pleins.
+
+## Logistique : missions de ravitaillement (WT.04b) — version 0.10.0
+
+- **Ravitailler** (groupe « Logistique » de la barre d'ordres) sur un véhicule ou une escouade : le camion libre le plus proche vient, avant ses missions automatiques. Le même bouton annule la demande.
+- **Carburant et munitions ensemble** : le camion sert les deux, et rend aussi fumigènes et grenades.
+- **Missions automatiques** : chaque camion repère les unités à servir jusqu'à 1 500 px et choisit par priorité — demande manuelle, panne sèche, carburant sous 25 %, munitions sous 25 %, munitions sous 50 % — puis au plus proche. Deux camions ne prennent pas la même unité.
+- **Danger** : ennemi armé en vue à moins de 240 px, ou camion touché → mission suspendue, le camion s'écarte ; reprise six secondes après la dernière menace.
+- **Cargaison épuisée** : retour au QG, rechargement, puis reprise de la mission.
+- **Pilotage** (camion sélectionné, groupe « Missions ») : « Auto » coupe ou rétablit les missions automatiques, « Annuler » arrête la mission en cours.
+- **Affichage** : barre du haut (camions, cargaison moyenne, missions, unités en attente, véhicules à sec), état du camion dans son panneau, pointillé vert du camion vers l'unité servie.
+- Tout l'état des missions est conservé par la sauvegarde ; une sauvegarde plus ancienne se recharge sans mission en cours.
+
+## Directive permanente (24 décembre)
+
+Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

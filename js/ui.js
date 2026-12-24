@@ -446,6 +446,22 @@ function initCheat() {
   });
   $('b-cheat').onclick = () => toggleCheat();
 }
+// Boutons de logistique : demande pour les unités à ravitailler, pilotage des missions pour un camion
+function logButtons() {
+  const us = myUnits(); if (!us.length) return ''; const T = G.teams[G.view], trucks = us.filter(u => u.def.supply), others = us.filter(u => !u.def.supply && u.kind !== 'air' && u.kind !== 'struct'); let c = '';
+  if (others.length) { const asked = (T.logReq || []).some(r => others.includes(r.u) || (r.sq && others.some(u => u.sq === r.sq)));
+    c += `<div class="cgrp"><span class="cl">Logistique</span>` + (asked ? `<button class="cmd txt on" data-act="resupply-x" data-tip="Annuler la demande|Le camion en route est libéré.">Annuler ravit.</button>` : `<button class="cmd txt" data-act="resupply" data-tip="Ravitailler|Carburant et munitions : le camion libre le plus proche vient, avant ses missions automatiques.">Ravitailler</button>`) + `</div>`; }
+  if (trucks.length) { const auto = !trucks.some(u => u.logAuto === false), job = trucks.some(u => u.job);
+    c += `<div class="cgrp"><span class="cl">Missions</span><button class="cmd txt${auto ? ' on' : ''}" data-act="log-auto" data-tip="Missions automatiques|Activé : le camion va de lui-même vers les unités en panne ou à court de munitions. Coupé : il ne bouge que sur demande.">Auto</button>` + (job ? `<button class="cmd txt" data-act="log-cancel" data-tip="Annuler la mission|Le camion s’arrête et ne reprend pas de mission automatique pendant 25 secondes.">Annuler</button>` : '') + `</div>`; }
+  return c;
+}
+function logText(u) {
+  const j = u.job, w = u.logWait ? ' · ' + u.logWait + ' en attente' : '', cargo = 'Cargaison ' + Math.round(100 * u.cargo / u.def.cargo) + ' %';
+  if (u.returning) return cargo + ' — retour au QG pour recharger' + (j ? ', puis ' + logName(j) : '');
+  if (!j) return cargo + (u.logAuto === false ? ' — missions automatiques coupées' : ' — en attente d’une unité à ravitailler');
+  const st = u.jobSt === 'danger' ? 'mission suspendue, menace proche' : u.jobSt === 'serve' ? 'ravitaille' : 'en route vers';
+  return cargo + ' — ' + st + ' ' + logName(j) + ' (' + j.why + ')' + w;
+}
 function togglePause() { if (G.over) return; G.paused = !G.paused; $('b-pause').textContent = G.paused ? 'Reprendre' : 'Pause'; }
 function toggleHelp(on) { $('help').classList.toggle('hidden', !on); G.paused = on; $('b-pause').textContent = on ? 'Reprendre' : 'Pause'; }
 function startStrike(kind) { if (G.observer) return; const S = STRIKES[kind] || STRIKES.bomb; UI.strikeKind = S === STRIKES.cas ? 'cas' : 'bomb'; const T = G.teams[G.view]; if (!T.hasCommand) { say('Frappe aérienne : il faut un camion radar ou un radar fixe', 'bad'); return; } if (T.strikeT > 0) { say('Frappe disponible dans ' + Math.ceil(T.strikeT) + ' s', 'bad'); return; } if (T.supply < S.cost) { say('Ravitaillement insuffisant (' + S.cost + ')', 'bad'); return; } setMode('strike'); }
@@ -469,6 +485,10 @@ function doAct(act, shift) {
   else if (a === 'holdfire') { const us = myUnits(), v = !us.some(u => u.holdFire); for (const u of us) { u.holdFire = v; if (v) u.target = null; } say(v ? 'Feu retenu : on ne tire que si l’on est touché' : 'Feu à volonté'); UI.sig = ''; }
   else if (a === 'holdpos') { const us = myUnits(), v = !us.some(u => u.holdPos); for (const u of us) u.holdPos = v; say(v ? 'On tient la position' : 'Initiative rendue'); UI.sig = ''; }
   else if (a === 'reinforce') { const q = selSquads()[0]; if (q) { const n = reinforceSquad(q); say(n ? n + ' renfort(s) en route pour ' + q.name : 'Ravitaillement insuffisant ou QG perdu', n ? 'good' : 'bad'); UI.sig = ''; } }
+  else if (a === 'resupply') { const us = myUnits(); if (!G.units.some(u => !u.dead && u.team === G.view && u.def.supply)) say('Aucun camion de ravitaillement', 'bad'); else { const n = logRequest(G.view, us); say(n ? 'Ravitaillement demandé (' + n + ') : le camion libre le plus proche s’en charge' : 'Rien à ravitailler : pleins faits', n ? 'good' : ''); } UI.sig = ''; }
+  else if (a === 'resupply-x') { const n = logCancelRequest(G.view, myUnits()); say(n ? 'Demande de ravitaillement annulée' : 'Aucune demande en cours'); UI.sig = ''; }
+  else if (a === 'log-cancel') { for (const u of myUnits()) if (u.def.supply && u.job) { logDrop(u, 25); u.path = null; u.want = null; u.order = null; } say('Mission annulée'); UI.sig = ''; }
+  else if (a === 'log-auto') { const ts = myUnits().filter(u => u.def.supply), v = ts.some(u => u.logAuto === false); for (const u of ts) { u.logAuto = v; if (!v && u.job && !u.job.manual) { logDrop(u, 0); u.path = null; u.want = null; u.order = null; } } say(v ? 'Missions automatiques activées' : 'Missions automatiques coupées : le camion n’ira que sur demande'); UI.sig = ''; }
   else if (a === 'stop') { for (const u of myUnits()) { orderStop(u); if (u.sq) u.sq.adv = null; } }
   else if (a === 'team') { const q = selTeamSquad(); if (q) selectTeam(q, +type); }
   else if (a === 'strike') startStrike();
@@ -520,7 +540,7 @@ function rebuildPanel() {
     if (hq && !mob) c += trainPanel();
     if (mob) c += `<div class="cgrp"><span class="cl">Ordres</span><button class="cmd txt${UI.mode === 'amove' ? ' on' : ''}" data-act="amove" data-tip="Attaque-déplacement|Avance vers le point et engage tout ennemi croisé. L’infanterie se met à couvert pour combattre.">Attaquer vers<kbd>${L.KeyQ}</kbd></button><button class="cmd txt" data-act="stop" data-tip="Halte|Annule l’ordre en cours.">Halte<kbd>X</kbd></button>` +
       `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser<kbd>V</kbd></button><button class="cmd txt" data-act="retreat" data-tip="Repli|Retour vers le QG, sans discuter : l’ordre est impératif.">Repli</button></div>` +
-      `<div class="cgrp"><span class="cl">Consignes</span><button class="cmd txt${myUnits().some(u => u.holdFire) ? ' on' : ''}" data-act="holdfire" data-tip="Feu retenu|Ne tire que si l’on vient d’être touché : embuscades, éclaireurs, tireurs d’élite.">Feu retenu</button><button class="cmd txt${myUnits().some(u => u.holdPos) ? ' on' : ''}" data-act="holdpos" data-tip="Tenir la position|Ne quitte pas son poste pour aller chercher le tir ou un meilleur abri.">Tenir</button></div>`;
+      `<div class="cgrp"><span class="cl">Consignes</span><button class="cmd txt${myUnits().some(u => u.holdFire) ? ' on' : ''}" data-act="holdfire" data-tip="Feu retenu|Ne tire que si l’on vient d’être touché : embuscades, éclaireurs, tireurs d’élite.">Feu retenu</button><button class="cmd txt${myUnits().some(u => u.holdPos) ? ' on' : ''}" data-act="holdpos" data-tip="Tenir la position|Ne quitte pas son poste pour aller chercher le tir ou un meilleur abri.">Tenir</button></div>` + logButtons();
     if (mob) {
       const cur = sq.length ? sq[0].formation : UI.formation, grd = sel.filter(u => u.kind === 'inf' || u.kind === 'veh').length;
       c += '<div class="cgrp"><span class="cl">Formation</span>' + Object.keys(FORMATIONS).map(f => `<button class="cmd txt sm${cur === f ? ' on' : ''}" data-act="form:${f}" data-tip="Formation : ${FORMATIONS[f]}|${{ line: 'De front : puissance de feu maximale vers l’avant.', column: 'En file : rapide sur route, vulnérable de face.', wedge: 'En pointe : bon compromis en terrain inconnu.', spread: 'Espacée : limite les pertes sous l’artillerie.' }[f]} Touche C pour changer."><i class="fi fi-${f}"></i>${FORMATIONS[f]}</button>`).join('') + '</div>';
@@ -554,11 +574,12 @@ function unitState(u) {
   if (u.kind === 'inf') { if (u.wade && u.moving) return 'Passe à gué — lent et exposé'; if (!u.moving && World.conceal[cellIdx(u.x, u.y)]) return 'Tapi dans les blés — difficile à repérer'; if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
   if (u.def.digger) return u.working ? 'Creuse' : u.order ? 'En route vers le chantier' : 'En attente d’un tracé de tranchée';
   if (u.def.ambulance) return (u.fetch ? 'Va chercher un blessé' : u.load.length ? 'Ramène les blessés au poste de secours' : 'En attente') + ' (' + u.load.length + '/' + u.def.seats + ')';
-  if (u.def.supply) return u.returning ? 'Retour au dépôt' : 'Ravitaille (' + Math.round(u.cargo) + '/' + u.def.cargo + ')';
+  if (u.def.supply) return u.dry ? 'Panne sèche — ' + logText(u) : logText(u);
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
   if (u.def.hq && u.patients.length && !u.queue.length) return 'Infirmerie : ' + u.patients.length + ' blessé(s) en soins';
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : (UI.isTouch ? 'Appui long : point de ralliement' : 'Clic droit : point de ralliement');
-  if (u.dry) return 'Panne sèche — amenez un camion de ravitaillement';
+  if (u.def.supply && !u.dry) return logText(u);
+  if (u.dry) return (G.teams[u.team].logReq || []).some(r => r.u === u) || G.units.some(o => !o.dead && o.job && o.job.u === u) ? 'Panne sèche — un camion est en route' : 'Panne sèche — demandez un ravitaillement';
   if (u.kind === 'veh' && !u.abandoned && (u.immob || u.engine || u.gunOut)) { const p = []; if (u.immob) p.push('immobilisé'); if (u.engine) p.push('moteur touché'); if (u.gunOut) p.push('armement hors service'); if (stNow(u) !== 'withdraw') return 'Avarie : ' + p.join(', ') + ' — à réparer'; }
   if (u.abandoned) return 'Abandonné — clic droit avec ' + crewNeed(u) + ' fantassins pour le reprendre';
   if (u.def.bridger) return u.bridgeUsed ? 'Pont posé' : 'Pont replié — à poser au bord de la rivière';
@@ -606,6 +627,10 @@ function updateHud(dt) {
   if (UI.hudT > 0) return; UI.hudT = 0.2;
   const T = G.teams[G.view];
   $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + Math.round(T.pending || 0) + ' dans ' + Math.max(0, Math.ceil(T.convT || 0)) + ' s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
+  if ((UI.logT = (UI.logT || 0) - dt) <= 0) { UI.logT = 0.6; const tr = G.units.filter(u => !u.dead && u.team === G.view && u.def.supply); let txt = '';
+    if (tr.length) { const cargo = Math.round(100 * tr.reduce((n, u) => n + u.cargo / u.def.cargo, 0) / tr.length), jobs = tr.filter(u => u.job).length, dry = G.units.filter(u => !u.dead && u.team === G.view && u.dry).length; let wait = 0; for (const u of G.units) if (!u.dead && u.team === G.view && logNeed(u) && logNeed(u).p >= 100 && !logClaimed(G.view, u, u.kind === 'inf' ? u.sq : null, null)) wait++;
+      txt = tr.length + ' camion' + (tr.length > 1 ? 's' : '') + ' · ' + cargo + ' %' + (jobs ? ' · ' + jobs + ' mission' + (jobs > 1 ? 's' : '') : '') + (wait ? ' · ' + wait + ' en attente' : '') + (dry ? ' · ' + dry + ' à sec' : ''); }
+    const el = $('r-log'); if (el.textContent !== txt) { el.textContent = txt; el.style.color = /à sec/.test(txt) ? 'var(--bad)' : ''; } $('r-logw').classList.toggle('hidden', !txt || !!G.observer); }
   $('r-pts').innerHTML = G.points.map(p => `<span class="${p.owner >= 0 ? 't' + p.owner : ''}">${p.name}</span>`).join('');
   const t = G.limit && (G.mode === 'quick' || G.limit - G.time < 120) ? Math.max(0, Math.ceil(G.limit - G.time)) : Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
   const sm = UI.isTouch || window.innerWidth < 1300;

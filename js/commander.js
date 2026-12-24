@@ -248,7 +248,7 @@ function aiThink(T, dt) {
   for (const u of mine) {
     const d = u.def; if (u.kind === 'struct') continue;
     if (d.medic) { if (!u.tent && !u.busy && !u.order && dist(u.x, u.y, anchor.x, anchor.y) > 170) orderMove(u, anchor.x + rand(-40, 40), anchor.y + rand(-40, 40)); }
-    else if (d.supply) { if (!u.returning && !u.order) { const x = anchor.x + Math.cos(bk) * 110, y = anchor.y + Math.sin(bk) * 110; if (dist(u.x, u.y, x, y) > 230) orderMove(u, x, y); } }
+    else if (d.supply) { if (!u.returning && !u.order && !u.job) { const x = anchor.x + Math.cos(bk) * 110, y = anchor.y + Math.sin(bk) * 110; if (dist(u.x, u.y, x, y) > 230) orderMove(u, x, y); } }
     else if (d.command) { if (!u.order) { const x = anchor.x + Math.cos(bk) * 230, y = anchor.y + Math.sin(bk) * 230; if (dist(u.x, u.y, x, y) > 260) orderMove(u, x, y); } }
     else if (d.engineer && !d.digger) { if (!u.order && !u.working && !u.fixT) aiBuild(T, u, hq); }
     else if (d.kamikaze) {

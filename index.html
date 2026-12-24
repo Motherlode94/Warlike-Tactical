@@ -10,7 +10,7 @@
 <title>Warlike Tactical</title>
 <meta name="claude:search" content="Warlike Tactical est un jeu de stratégie temps réel 2D en vue de dessus, jouable au clavier et à la souris. Le joueur commande l’équipe bleue : infanterie qui se met à couvert seule, blindés, drones, hélicoptères, construction de défenses et ravitaillement, contre une IA rouge. Style cartoon militaire sur champ de bataille destructible. RTS tactique moderne dans l’esprit de Defilade.">
 <link rel="icon" href="assets/rts/tank.png">
-<link rel="stylesheet" href="css/style.css?v=12241400">
+<link rel="stylesheet" href="css/style.css?v=12241432">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -22,6 +22,7 @@
     <div class="res"><span class="lbl">Effectifs</span><b id="r-pop">0</b></div>
     <div class="res"><span class="lbl">Points tenus</span><span id="r-pts"></span></div>
     <div class="res"><span class="lbl">Temps</span><b id="r-time">00:00</b></div>
+    <div class="res" id="r-logw" data-tip="Logistique|Camions de ravitaillement : cargaison moyenne, missions en cours, unités en attente, véhicules en panne sèche."><span class="lbl">Logistique</span><i id="r-log"></i></div>
     <div class="spacer"></div>
     <button id="b-strike" class="tb" data-tip="Bombardement (260)|Six bombes lourdes sur une zone : ouvrages, bâtiments, infanterie retranchée. Nécessite un camion radar ou un radar fixe.">Frappe aérienne</button>
     <button id="b-cas" class="tb" data-tip="Appui rapproché (180)|Un avion d’appui tire quatorze roquettes perforantes le long de son axe : colonnes de blindés. Même délai que le bombardement.">Appui rapproché</button>
@@ -79,6 +80,7 @@
     <div class="diff"><span>Météo</span>
       <button data-wx="clear" class="on">Clair</button><button data-wx="mist">Brume</button><button data-wx="night">Nuit</button>
     </div>
+    <p id="ver" class="facnote" style="min-height:0;margin:0 0 8px;text-align:right"></p>
     <button id="b-resume" class="big alt hidden"></button>
     <button id="b-watch" class="big alt" disabled>Observer : IA contre IA</button>
     <button id="b-start" class="big" disabled>Chargement…</button>
@@ -136,14 +138,14 @@
   </div>
 </div>
 
-<script src="js/defs.js?v=12241400"></script>
-<script src="js/util.js?v=12241400"></script>
-<script src="js/world.js?v=12241400"></script>
-<script src="js/entities.js?v=12241400"></script>
-<script src="js/commander.js?v=12241400"></script>
-<script src="js/render.js?v=12241400"></script>
-<script src="js/ui.js?v=12241400"></script>
-<script src="js/save.js?v=12241400"></script>
-<script src="js/main.js?v=12241400"></script>
+<script src="js/defs.js?v=12241432"></script>
+<script src="js/util.js?v=12241432"></script>
+<script src="js/world.js?v=12241432"></script>
+<script src="js/entities.js?v=12241432"></script>
+<script src="js/commander.js?v=12241432"></script>
+<script src="js/render.js?v=12241432"></script>
+<script src="js/ui.js?v=12241432"></script>
+<script src="js/save.js?v=12241432"></script>
+<script src="js/main.js?v=12241432"></script>
 </body>
 </html>

@@ -42,7 +42,7 @@ Save.unsnap = function (data) {
 Save.make = function () {
   const W = {}; for (const k in World) if (k !== 'ground' && k !== 'gctx') W[k] = World[k];
   const st = Save.snap({ G, W });
-  return { v: Save.VERSION, when: Date.now(), time: G.time, mode: G.mode, teams: G.teams.length, units: G.units.filter(u => !u.dead).length, observer: !!G.observer, speed: (typeof Main !== 'undefined' && Main.speed) || 1, state: st };
+  return { v: Save.VERSION, game: WT_VERSION, when: Date.now(), time: G.time, mode: G.mode, teams: G.teams.length, units: G.units.filter(u => !u.dead).length, observer: !!G.observer, speed: (typeof Main !== 'undefined' && Main.speed) || 1, state: st };
 };
 Save.apply = function (data) {
   if (!data || data.v !== Save.VERSION) throw new Error('Sauvegarde d’une autre version du jeu');
@@ -59,7 +59,7 @@ Save.apply = function (data) {
   return data;
 };
 Save.store = function (slot) { try { localStorage.setItem(Save.KEY + slot, JSON.stringify(Save.make())); return true; } catch (e) { return false; } };
-Save.info = function (slot) { try { const s = localStorage.getItem(Save.KEY + slot); if (!s) return null; const m = /^\{"v":(\d+),"when":(\d+),"time":([\d.]+),"mode":"([a-z]*)","teams":(\d+),"units":(\d+)/.exec(s.slice(0, 200)); return m && +m[1] === Save.VERSION ? { when: +m[2], time: +m[3], mode: m[4], teams: +m[5], units: +m[6], size: s.length } : null; } catch (e) { return null; } };
+Save.info = function (slot) { try { const s = localStorage.getItem(Save.KEY + slot); if (!s) return null; const m = /^\{"v":(\d+),(?:"game":"[^"]*",)?"when":(\d+),"time":([\d.]+),"mode":"([a-z]*)","teams":(\d+),"units":(\d+)/.exec(s.slice(0, 200)); return m && +m[1] === Save.VERSION ? { when: +m[2], time: +m[3], mode: m[4], teams: +m[5], units: +m[6], size: s.length } : null; } catch (e) { return null; } };
 Save.read = function (slot) { const s = localStorage.getItem(Save.KEY + slot); return s ? JSON.parse(s) : null; };
 Save.clear = function (slot) { try { localStorage.removeItem(Save.KEY + slot); } catch (e) { } };
 // La plus récente des deux : celle faite à la main, ou l'automatique
