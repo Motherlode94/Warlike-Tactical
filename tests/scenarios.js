@@ -9,7 +9,7 @@ const WT = { MAP_SEED: 7, results: [], done: false };
 WT.fresh = function (seed) {
   Math.random = mulberry32(seed);
   initGame({ seed: WT.MAP_SEED, demo: true, reveal: true });
-  G.paused = true; for (const T of G.teams) T.ai = false; G.ablCrew = false; G.ablMission = false;
+  G.paused = true; for (const T of G.teams) T.ai = false; G.ablCrew = false; G.ablMission = false; G.ablLogRoute = false; G.ablTriage = false; G.coord = [];
   for (const u of G.units) if (u.kind !== 'struct') u.dead = true;
   G.squads = []; G.projs.length = 0;
   WT.run(0.2);
@@ -783,9 +783,44 @@ WT.scenarios = [
   { id: 'ia_mission', titre: 'IA de mission : détruire puis se replier, escorter un convoi sans le distancer, comparaison sans directive', seed: 744, run() {
     const play = (m, seed, abl, sec) => { Math.random = mulberry32(seed); initGame({ seed, mode: m }); G.ablMission = !!abl; G.paused = false; G.teams[0].ai = true; G.teams[0].firstWave = 4; const tr = G.units.filter(u => u.evt === 1); let lead = 0; for (let i = 0; i < 30 * sec && !G.over; i++) { simStep(1 / 30); if (tr.length && i % 30 === 0 && i < 30 * 25) { const v = tr.filter(u => !u.dead), arm = G.units.filter(u => !u.dead && !u.down && u.team === 0 && u.kind === 'inf' && u.evt !== 1); for (const x of v) lead = Math.max(lead, Math.min(...arm.map(a => dist(a.x, a.y, x.x, x.y)))); } }
       return { won: !!G.over && G.over.winner === 0, done: Object.keys(G.mission.done).join('+'), t: Math.round(G.time), lead: Math.round(lead), alive: tr.filter(u => !u.dead).length, T: G.teams[0] }; };
-    const an = play('m_ev_an', 21, false, 400), an0 = play('m_ev_an', 21, true, 400), no = play('m_ev_noel', 7, false, 240), no0 = play('m_ev_noel', 7, true, 240), att = (no.T.halts || 0) + (no.T.waits || 0); G.ablMission = false;
+    const an = play('m_ev_an', 21, false, 400), an0 = play('m_ev_an', 21, true, 400), no = play('m_ev_noel', 41, false, 240), no0 = play('m_ev_noel', 41, true, 240), att = (no.T.halts || 0) + (no.T.waits || 0); G.ablMission = false;
     const ok = an.won && an.done === 'radar+retour' && !an0.won && no.won && no.alive >= 2 && att >= 1;
     return { ok, detail: `« Minuit moins une » jouée par l’IA : ${an.won ? 'gagnée' : 'PERDUE'} en ${an.t} s (${an.done}) ; sans directive de mission : ${an0.won ? 'GAGNÉE' : 'non gagnée'} en ${an0.t} s (${an0.done || 'aucun objectif'}) ; « Convoi de Noël » : ${no.won ? 'gagnée' : 'PERDUE'} en ${no.t} s, ${no.alive}/3 camions, ${att} arrêt(s) pour attendre l’escorte ou laisser passer une menace, ${no.T.reroutes || 0} changement(s) d’itinéraire ; sans directive : ${no0.won ? 'gagnée aussi' : 'non gagnée'} en ${no0.t} s, ${no0.alive}/3 camions` };
+  } },
+  { id: 'triage_poste_avance', titre: 'Triage (urgent, grave, stabilisé), infirmier qui reprend son ordre, poste de secours avancé', seed: 745, run() {
+    const L = WT.openLine(520) || WT.openLine(400); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; G.cheat.freeze = true;
+    const w = (x, y, bleed, stab) => { const u = WT.spawn('rifleman', 0, x, y, true); goDown(u); u.bleed = bleed; u.stab = !!stab; return u; };
+    const A = w(L.x + 300, L.y - 40, 500, true), B = w(L.x + 300, L.y, 100, false), C = w(L.x + 300, L.y + 40, 25, false), cls = [A, B, C].map(medTriage).join('');
+    const poids = [A, B, C].map(e => medPrio(e, true)).join('/');
+    const amb = WT.spawn('ambulance', 0, L.x + 180, L.y); amb.roleT = 0; WT.run(0.7); const premier = amb.fetch === C ? 'urgent' : amb.fetch === B ? 'grave' : amb.fetch === A ? 'stabilisé' : 'aucun';
+    amb.dead = true; for (const u of [A, B, C]) u.dead = true; WT.run(0.2);
+    // l'infirmier en route s'arrête pour un blessé, puis reprend sa route
+    const dest = { x: L.x + 480, y: L.y }, med = WT.spawn('medic', 0, L.x + 40, L.y, true), bl = w(L.x + 200, L.y + 30, 300, false); orderMove(med, dest.x, dest.y, 'move'); med.manualT = 0; let soigne = false, t = 0; while (t < 60 && !(soigne && dist(med.x, med.y, dest.x, dest.y) < 40)) { WT.run(0.5); t += 0.5; if (!bl.down || bl.stab) soigne = true; }
+    const repris = soigne && dist(med.x, med.y, dest.x, dest.y) < 60; med.dead = true; bl.dead = true; WT.run(0.2);
+    // l'infirmier à son poste va soigner, puis revient à son poste
+    const med2 = WT.spawn('medic', 0, L.x + 60, L.y - 80, true), P = { x: med2.x, y: med2.y }, bl2 = w(L.x + 220, L.y - 80, 300, false); med2.manualT = 0; let loin = 0; t = 0; while (t < 60 && !(!bl2.down && !med2.healT && dist(med2.x, med2.y, P.x, P.y) < 40)) { WT.run(0.5); t += 0.5; loin = Math.max(loin, dist(med2.x, med2.y, P.x, P.y)); if (!bl2.down && bl2.hp < bl2.maxHp) bl2.hp = bl2.maxHp; }
+    const retour = !bl2.down && loin > 100 && dist(med2.x, med2.y, P.x, P.y) < 40 && (med2.medResumed || 0) >= 1; med2.dead = true; bl2.dead = true; WT.run(0.2);
+    // poste de secours avancé : l'ambulance arrêtée reçoit le blessé qu'une autre ambulance lui amène, et le remet sur pied
+    const post = WT.spawn('ambulance', 0, L.x + 420, L.y), on = aidPostSet(post, true), amb2 = WT.spawn('ambulance', 0, L.x + 330, L.y + 60), b2 = w(L.x + 300, L.y - 30, 200, false), plusProche = nearestAid(amb2) === post; amb2.roleT = 0;
+    t = 0; let admis = false; while (t < 80 && b2.down && !b2.dead) { WT.run(0.5); t += 0.5; if (b2.inTent === post) admis = true; } const debout = !b2.dead && !b2.down, tSoin = t;
+    const b3 = w(post.x + 30, post.y + 30, 300, false); b3.inTent = post; post.patients.push({ u: b3, t: 0 }); orderMove(post, L.x + 200, L.y, 'move'); WT.run(1.5); const leve = !post.aidPost && b3.inTent === null && b3.stab && !post.patients.length;
+    const ok = cls === '210' && premier === 'urgent' && repris && retour && on && plusProche && admis && debout && leve;
+    return { ok, detail: `classes de triage ${cls} (0 urgent, 1 grave, 2 stabilisé), poids pour un véhicule sanitaire ${poids} ; trois blessés à la même distance : l’ambulance part vers le ${premier} ; infirmier en route : soigne ${soigne ? 'oui' : 'NON'}, reprend sa route jusqu’au bout ${repris ? 'oui' : 'NON'} ; infirmier à son poste : s’éloigne de ${Math.round(loin)} px pour soigner, revient ${retour ? 'oui' : 'NON (à ' + Math.round(dist(med2.x, med2.y, P.x, P.y)) + ' px, ' + (med2.medResumed || 0) + ' reprise, blessé ' + (bl2.down ? 'à terre' : 'debout') + ', ' + t + ' s)'} ; poste avancé : choisi par l’autre ambulance ${plusProche ? 'oui' : 'NON'}, blessé admis ${admis ? 'oui' : 'NON'}, sur pied en ${tSoin} s ${debout ? 'oui' : 'NON'} ; ordre de mouvement : poste levé, blessé laissé stabilisé ${leve ? 'oui' : 'NON'}` };
+  } },
+  { id: 'logistique_itineraire', titre: 'Convoi logistique : détour si la route est menacée, unité isolée prioritaire, escorte et colonne de l’IA', seed: 746, run() {
+    const L = WT.openLine(620) || WT.openLine(520); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; G.cheat.freeze = true;
+    const go = abl => { G.ablLogRoute = abl; const tr = WT.spawn('supply_truck', 0, L.x, L.y), dst = WT.spawn('rifleman', 0, L.x + 760, L.y, true); dst.holdFire = true; dst.ammo = 0; tr.holdFire = true;
+      const foes = [0, 1, 2].map(k => { const e = WT.spawn('rifleman', 1, L.x + 380, L.y - 20 + k * 20, true); e.holdFire = true; e.manualT = 1e9; e.seenAt[0] = G.time + 999; e.everSeen[0] = true; return e; });
+      logSend(tr, dst); let dmin = 1e9, t = 0; const T = G.teams[0], r0 = T.logReroutes || 0; while (t < 40 && dist(tr.x, tr.y, dst.x, dst.y) > 150) { WT.run(0.5); t += 0.5; for (const e of foes) dmin = Math.min(dmin, dist(tr.x, tr.y, e.x, e.y)); }
+      const out = { dmin: Math.round(dmin), rer: (T.logReroutes || 0) - r0, t, arr: dist(tr.x, tr.y, dst.x, dst.y) <= 150 }; for (const u of [tr, dst].concat(foes)) u.dead = true; WT.run(0.2); G.ablLogRoute = false; return out; };
+    const avec = go(false), sans = go(true);
+    const seul = WT.spawn('rifleman', 0, L.x + 300, L.y + 300, true), iso1 = logIsolated(seul), ami = WT.spawn('rifleman', 0, L.x + 340, L.y + 300, true); WT.run(0.1); const iso2 = logIsolated(seul); seul.dead = ami.dead = true; WT.run(0.2);
+    // IA : deux camions partent du même côté, des fantassins libres les escortent, le second suit le premier
+    const T1 = G.teams[1], t1 = WT.spawn('supply_truck', 1, L.x, L.y - 40), t2 = WT.spawn('supply_truck', 1, L.x - 60, L.y + 40), d1 = WT.spawn('rifleman', 1, L.x + 900, L.y - 40), d2 = WT.spawn('rifleman', 1, L.x + 900, L.y + 60), libres = [0, 1, 2, 3].map(k => WT.spawn('rifleman', 1, L.x - 40 + k * 16, L.y + 100, true));
+    logSend(t1, d1); logSend(t2, d2); const e0 = T1.logEscorts || 0, c0 = T1.logConvoys || 0; aiLogConvoy(T1); const esc = libres.filter(u => u.support === t1 || u.support === t2).length, nEsc = (T1.logEscorts || 0) - e0, col = (T1.logConvoys || 0) - c0, suit = t2.convLead === t1.id;
+    logDrop(t1, 0); logDrop(t2, 0); aiLogConvoy(T1); const releve = libres.every(u => !u.support && !u.logEsc);
+    const ok = avec.rer >= 1 && sans.rer === 0 && avec.arr && !sans.arr && avec.dmin > 240 && iso1 && !iso2 && nEsc === 2 && esc === 4 && col === 1 && suit && releve;
+    return { ok, detail: `trois ennemis repérés sur la route directe : ${avec.rer} détour, le camion passe à ${avec.dmin} px d’eux au plus près et ${avec.arr ? 'arrive en ' + avec.t + ' s' : 'N’ARRIVE PAS'} (sans le calcul d’itinéraire : ${sans.rer} détour, il s’approche à ${sans.dmin} px, se met à l’abri et ${sans.arr ? 'ARRIVE' : 'n’arrive pas en 40 s'}) ; unité seule : isolée ${iso1 ? 'oui' : 'NON'}, avec un camarade à 40 px ${iso2 ? 'OUI' : 'non'} ; IA : ${nEsc} escortes formées (${esc} fantassins libres), ${col} mise en colonne, le second camion suit le premier ${suit ? 'oui' : 'NON'} ; mission finie : escortes relevées ${releve ? 'oui' : 'NON'}` };
   } },
   { id: 'missions_evenements', titre: 'Six missions d’événement : terrain et météo propres, objectifs jouables, victoire et échec', seed: 735, run() {
     const go = id => { Math.random = mulberry32(735); initGame({ seed: WT.MAP_SEED, mode: id }); G.paused = false; G.cheat.freeze = true; for (const u of G.units) if (u.kind !== 'struct') u.holdFire = true; WT.run(2); }, out = []; let ok = true; const note = (n, v, d) => { ok = ok && v; out.push(n + ' : ' + (v ? d : 'ÉCHEC (' + d + ')')); };

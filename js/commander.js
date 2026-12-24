@@ -212,7 +212,7 @@ function aiStrikeTarget(team) {
 // L'IA règle sa priorité logistique sur ce qui manque le plus (mêmes règles et mêmes camions que le joueur)
 function aiLogPrio(T) { let dry = 0, fuel = 0, ammo = 0; for (const u of G.units) { if (u.dead || u.team !== T.id) continue; if (u.dry) dry++; const nd = logNeed(u); if (!nd) continue; if (/carburant|panne/.test(nd.why)) fuel++; if (/munitions/.test(nd.why)) ammo++; } T.logPrio = dry || fuel > ammo ? 'fuel' : ammo > fuel + 2 ? 'ammo' : 'equil'; }
 function aiThink(T, dt) {
-  T.logPrioT = (T.logPrioT || 0) - dt; if (T.logPrioT <= 0) { T.logPrioT = 5; aiLogPrio(T); if (!G.ablSupport) aiSquadSupport(T); if (!G.ablAiCover) aiTakeCover(T); }
+  T.logPrioT = (T.logPrioT || 0) - dt; if (T.logPrioT <= 0) { T.logPrioT = 5; aiLogPrio(T); aiLogConvoy(T); if (!G.ablSupport) aiSquadSupport(T); if (!G.ablAiCover) aiTakeCover(T); }
   T.aiT -= dt; if (T.aiT > 0) return; T.aiT = 1.2;
   const team = T.id, hq = teamHQ(team); if (!hq) return; const ehq = enemyHQ(team), dir = T.dir;
   const cnt = {}, mine = [];

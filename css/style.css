@@ -330,3 +330,11 @@ body.fx-low #wx { animation: none !important; }
 /* barre du haut sur téléphone en paysage : tout doit tenir sans défilement */
 @media (max-height: 520px) and (max-width: 1000px) { #top { gap: 3px; padding: 0 4px; } #top .tb { padding: 0 5px; font-size: 11px; letter-spacing: 0; } #top .res { padding: 0 5px; font-size: 12px; } #b-snd, #b-speed { display: none !important; } #r-pts { display: none; } }
 #tbar button.on { border-color: var(--accent); color: var(--accent); }
+
+/* 0.20 — interface adaptative : taille des commandes réglable, groupes repliables */
+body.ui-s .cmd { width: 38px; height: 38px; } body.ui-s .cmd.txt { width: auto; font-size: 11.5px; padding: 0 7px; } body.ui-s .cmd.txt.sm { height: 30px; } body.ui-s .cmd.card { width: 108px; height: 58px; }
+body.ui-l .cmd { width: 58px; height: 58px; } body.ui-l .cmd.txt { width: auto; font-size: 15px; padding: 0 14px; } body.ui-l .cmd.txt.sm { height: 44px; font-size: 14px; } body.ui-l .cmd.card { width: 140px; height: 74px; }
+body.ui-l #tbar button { min-width: 54px; min-height: 54px; font-size: 15px; } body.ui-s #tbar button { min-width: 36px; min-height: 36px; font-size: 11.5px; }
+.cgrp .cl[data-fold] { cursor: pointer; } .cgrp .cl[data-fold]::after { content: ' ▾'; opacity: 0.7; } .cgrp.fold .cl[data-fold]::after { content: ' ▸'; } .cgrp.fold .cmd { display: none; }
+#cmdp .lact button.bad { border-color: #c8553d; color: #ffb4a4; }
+.cgrp.fold { min-width: 92px; min-height: 30px; } .cgrp .cl[data-fold]::before { content: ''; position: absolute; left: -4px; right: -10px; top: -6px; bottom: -12px; }

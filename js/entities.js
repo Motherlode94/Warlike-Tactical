@@ -703,14 +703,14 @@ function medicThink(u, dt) {
       let best = null, bs = 1e9;
       forNear(u.x, u.y, 650, e => {
         if (e.team !== u.team || e.dead || e === u || e.kind !== 'inf' || e.inTent || (e.carrier && e.carrier.tent)) return;
-        const d = dist(u.x, u.y, e.x, e.y) + (e.stab ? 160 : 0);   // ceux qui saignent encore d'abord
+        const d = dist(u.x, u.y, e.x, e.y) + (e.down ? (G.ablTriage ? (e.stab ? 160 : 0) : medPrio(e, false)) : 0);   // triage : urgents, puis graves, puis stabilisés
         if (e.down) { if (d > 620) return; const m = e.medicId && G.byId.get(e.medicId); if (m && !m.dead && !m.down && m !== u && m.healT === e) return; if (d - 300 < bs) { bs = d - 300; best = e; } }
         else if (e.hp < e.maxHp * 0.65 && d < 200 && d < bs) { bs = d; best = e; }
       });
-      if (best) { u.healT = best; if (best.down) best.medicId = u.id; u.healRep = 0; }
+      if (best) { u.healT = best; if (best.down) best.medicId = u.id; if (!u.medBack) medSave(u); u.healRep = 0; }
     }
   }
-  const t = u.healT; if (!t) { u.busy = false; return; }
+  const t = u.healT; if (!t) { u.busy = false; if (u.medBack) medResume(u); return; }
   if (t.dead || t.inTent || (t.carrier && t.carrier.tent) || (!t.down && t.hp >= t.maxHp * 0.98)) { u.healT = null; u.busy = false; return; }
   u.busy = true; const d = dist(u.x, u.y, t.x, t.y);
   if (d > 20) { u.healRep -= dt; if (u.healRep <= 0 && !u.want) { u.healRep = t.down ? 2.5 : 0.9; releaseCover(u); u.want = { x: t.x, y: t.y }; } }
@@ -818,7 +818,7 @@ function logQueue(u) {
       const sq = e.kind === 'inf' && e.sq ? e.sq : null; if (u.logFor && sq !== u.logFor) continue; if (sq) { if (sqSeen.has(sq)) continue; sqSeen.add(sq); }
       if (G.time < (e.logSkipT || 0) || logClaimed(u.team, e, sq, u)) continue;
       let near = false; for (const o of G.units) if (o !== u && !o.dead && o.team === u.team && o.def.supply && o.cargo > 5 && !o.returning && dist(o.x, o.y, e.x, e.y) < 135) { near = true; break; } if (near) continue;   // un autre camion est déjà sur place
-      out.push({ job: { u: e, sq, manual: false, t: G.time, why: nd.why }, p: nd.p * logWeight(T, e, nd) - d / 20 }); } }
+      out.push({ job: { u: e, sq, manual: false, t: G.time, why: nd.why }, p: nd.p * logWeight(T, e, nd) * (!G.ablLogRoute && logIsolated(e) ? 1.3 : 1) - d / 20 }); } }
   out.sort((a, b) => b.p - a.p); return out;
 }
 // Priorité choisie par le camp : ce qui compte le plus passe devant (les demandes manuelles restent en tête)
@@ -888,7 +888,7 @@ function supplyThink(u, dt) {
     const j = u.job, p = logPoint(j);
     if (!p || logDone(j)) { if (p) { T.logDone = (T.logDone || 0) + 1; (T.logHist = T.logHist || []).unshift({ t: Math.round(G.time), to: logName(j), why: j.why, manual: !!j.manual, ammo: Math.round(j.ammo || 0), fuel: Math.round(j.fuel || 0) }); if (T.logHist.length > 12) T.logHist.length = 12; logSay(u, logName(j) + ' ravitaillé' + (j.sq ? 'e' : ''), 'good'); } logDrop(u, 0); }
     else { const d = dist(u.x, u.y, p.x, p.y);
-      if (d > 105) { u.jobSt = 'go'; if (G.time > (u.jobMoveT || 0)) { u.jobMoveT = G.time + 2.5; orderMove(u, p.x + (u.x - p.x) / d * 75, p.y + (u.y - p.y) / d * 75); } if (G.time - j.t > 150) { for (const t of logTargets(j)) t.logSkipT = G.time + 60; logDrop(u, 5); } }   // inatteignable : on passe au suivant
+      if (d > 105) { u.jobSt = 'go'; if (G.time > (u.jobMoveT || 0)) { u.jobMoveT = G.time + 2.5; const w = logRoute(u, j, p), dw = dist(u.x, u.y, w.x, w.y) || 1; if (w === p) orderMove(u, p.x + (u.x - p.x) / d * 75, p.y + (u.y - p.y) / d * 75); else if (!w.follow || dw > 110) orderMove(u, w.x + (u.x - w.x) / dw * (w.follow ? 80 : 0), w.y + (u.y - w.y) / dw * (w.follow ? 80 : 0)); } if (G.time - j.t > 150) { for (const t of logTargets(j)) t.logSkipT = G.time + 60; logDrop(u, 5); } }   // inatteignable : on passe au suivant
       else { if (u.jobSt !== 'serve') { u.jobSt = 'serve'; u.jobServeT = G.time; u.path = null; u.want = null; u.order = null; } if (G.time - u.jobServeT > 45) { for (const t of logTargets(j)) t.logSkipT = G.time + 40; logDrop(u, 0); } } }
     if (u.job) return;
   }
@@ -1643,11 +1643,12 @@ function treatPatients(u, need) {
 }
 function nearestAid(u) {   // tente médicale la plus proche, sinon le QG
   let best = null, bd = 1e12;
-  for (const e of G.units) { if (e.dead || e.team !== u.team || !(e.def.tent || e.def.hq)) continue; const d = dist2(u.x, u.y, e.x, e.y) + (e.def.hq ? 9e5 : 0); if (d < bd) { bd = d; best = e; } }
+  for (const e of G.units) { if (e.dead || e.team !== u.team || e === u || !(e.def.tent || e.def.hq || (e.aidPost && e.patients.length < MED.postCap))) continue; const d = dist2(u.x, u.y, e.x, e.y) + (e.def.hq ? 9e5 : e.aidPost ? 2e5 : 0); if (d < bd) { bd = d; best = e; } }
   return best;
 }
 // Ambulance : ramasse jusqu'à trois blessés puis les dépose au poste de secours.
 function ambThink(u, dt) {
+  if (u.aidPost) { u.roleT -= dt; if (u.roleT <= 0) { u.roleT = 0.5; aidPostTick(u); } return; }
   const home = nearestAid(u); if (!home) return;
   const seats = u.def.seats, hd = dist(u.x, u.y, home.x, home.y);
   if (u.load.length && hd < Math.min(home.r, 60) + 62) {
@@ -1660,7 +1661,7 @@ function ambThink(u, dt) {
     u.fetchT += dt;
     if (dist(u.x, u.y, f.x, f.y) < u.r + 40) {   // à portée : on charge
       u.path = null; u.want = null; u.order = null; u.loadT = (u.loadT || 0) + dt;
-      if (u.loadT >= 1.6) { if (f.carrier && f.carrier.aid) endAid(f.carrier); f.carrier = null; f.aidId = 0; f.stab = true; f.inTent = u; u.load.push(f); u.fetch = null; u.loadT = 0; Sfx.at('click', u.x, u.y); }
+      if (u.loadT >= 1.6) { if (f.carrier && f.carrier.aid) endAid(f.carrier); f.carrier = null; f.aidId = 0; f.stab = true; f.inTent = u; u.load.push(f); u.fetch = null; u.loadT = 0; G.teams[u.team].ambLoads = (G.teams[u.team].ambLoads || 0) + 1; Sfx.at('click', u.x, u.y); }
     } else if (u.fetchT > 28) { f.ambSkip = G.time + 25; u.fetch = null; }   // inaccessible : on laisse les brancardiers s'en charger
     else if (!u.order && !u.path && !u.want) { orderMove(u, f.x, f.y); u.order.amb = true; u.fetch = f; }
     return;
@@ -1670,7 +1671,7 @@ function ambThink(u, dt) {
   if (u.load.length < seats) for (const e of G.units) {
     if (e.team !== u.team || !e.down || e.dead || e.inTent || (e.carrier && e.carrier.tent) || G.time < (e.ambSkip || 0)) continue;
     if (e.bearerId && e.bearerId !== u.id) { const o = G.byId.get(e.bearerId); if (o && !o.dead && !o.down && o.fetch === e) continue; }
-    const s = dist(u.x, u.y, e.x, e.y) + (e.stab ? 300 : 0); if (s < bs && s < 1500) { bs = s; best = e; }
+    const s = dist(u.x, u.y, e.x, e.y) + (G.ablTriage ? (e.stab ? 300 : 0) : medPrio(e, true)); if (s < bs && s < 1500) { bs = s; best = e; }
   }
   if (best) { orderMove(u, best.x, best.y); u.order.amb = true; u.fetch = best; best.bearerId = u.id; u.fetchT = 0; u.loadT = 0; u.homing = false; }
   else if ((u.load.length || hd > 280) && !u.homing) { u.homing = true; orderMove(u, home.x + rand(-30, 30), home.y + (home.def.fh || 2) * CELL / 2 + 46); u.order.amb = true; }

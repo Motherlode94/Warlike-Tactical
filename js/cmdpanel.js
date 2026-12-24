@@ -23,7 +23,8 @@ function cmdPanelDraw(force) {
   const sqs = G.squads.filter(q => q.team === G.view && q.members.some(m => !m.dead)), vehs = G.units.filter(u => !u.dead && u.team === G.view && u.kind === 'veh' && !u.def.convoy), log = G.orderLog || [];
   let h = '<h4>Commandement <span><button data-ca="close">✕</button></span></h4><div class="lrow"><span>Sélection</span>' + Object.keys(CMD_CATS).map(k => '<button data-ca="cat" data-k="' + k + '">' + CMD_CATS[k][0] + '</button>').join('') + '</div>';
   h += '<div class="lrow"><span>Groupes</span>' + [1, 2, 3, 4, 5].map(n => { const g = (G.groups[n] || []).filter(u => !u.dead); return '<button data-ca="grp" data-k="' + n + '" class="' + (g.length ? 'on' : '') + '">' + n + (g.length ? ' (' + g.length + ')' : '') + '</button><button data-ca="grp-set" data-k="' + n + '" title="Affecter la sélection au groupe ' + n + '">＝</button>'; }).join('') + '</div>';
-  h += '<div class="ltabs">' + [['squads', 'Escouades (' + sqs.length + ')'], ['crews', 'Équipages (' + vehs.length + ')'], ['log', 'Ordres (' + log.length + ')'], ['keys', 'Touches']].map(([k, l]) => '<button data-ca="tab" data-k="' + k + '" class="' + (CmdP.tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><div class="llist">';
+  { const mt = medText(G.view), cp = (G.coord || []).filter(p => p.team === G.view); if (mt) h += '<div class="lrow"><span>Santé</span>' + mt + '</div>'; for (const p of cp) h += '<div class="lrow"><span>Plan</span>' + coordText(p) + ' <button data-ca="coordx" data-k="' + p.id + '">Annuler</button></div>'; }
+  h += '<div class="ltabs">' + [['squads', 'Escouades (' + sqs.length + ')'], ['crews', 'Équipages (' + vehs.length + ')'], ['log', 'Ordres (' + log.length + ')'], ['keys', 'Réglages']].map(([k, l]) => '<button data-ca="tab" data-k="' + k + '" class="' + (CmdP.tab === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><div class="llist">';
   if (CmdP.tab === 'squads') {
     if (!sqs.length) h += '<p>Aucune escouade. Sélectionnez des unités puis « Former escouade ».</p>';
     for (const q of sqs) { const all = q.members.filter(m => !m.dead), live = all.filter(m => !m.down), g = condGroup(q.members), cnt = {}; for (const m of all) cnt[m.def.short || m.def.name] = (cnt[m.def.short || m.def.name] || 0) + 1;
@@ -37,6 +38,7 @@ function cmdPanelDraw(force) {
   } else if (CmdP.tab === 'log') {
     if (!log.length) h += '<p>Aucun ordre donné pour l’instant.</p>'; for (const r of log) h += '<div class="lh"><i>' + mm(r.t) + '</i> ' + r.txt + '</div>';
   } else {
+    h += '<div class="lrow"><span>Taille des commandes</span>' + [['auto', 'Auto'], ['s', 'Petite'], ['m', 'Normale'], ['l', 'Grande']].map(([k, l]) => '<button data-ca="uisize" data-k="' + k + '" class="' + (UiPref.size === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><p class="lhint">Dans le bandeau d’ordres, touchez le nom d’un groupe (Posture, Secteur, Coordination…) pour le replier ou le déplier.</p>';
     h += '<p class="lhint">Touchez une action puis appuyez sur la touche voulue (Échap pour renoncer). Réglage gardé dans ce navigateur.</p>';
     for (const a in KEY_ACTIONS) h += '<div class="lh"><button data-ca="key" data-k="' + a + '" class="' + (KeyMap.waiting === a ? 'on' : '') + '">' + (KeyMap.waiting === a ? 'appuyez…' : keyName(KeyMap.map[a] || a)) + '</button> ' + KEY_ACTIONS[a] + '</div>';
     h += '<div class="lact"><button data-ca="keys-reset">Touches d’origine</button></div>';
@@ -63,6 +65,8 @@ function cmdPanelAct(b) {
     if (!x || !x.s) say('Siège vide : « Compléter » y envoie un fantassin', ''); else if (x.s === 1 && w && crewTransfer(u, i, w)) { say(SEAT_NAMES[x.r] + ' transféré vers ' + (w.def.short || w.def.name), 'good'); ordLog((u.def.short || u.def.name) + ' : transfert d’équipage'); } else { const hurt = x.s === 2; seatOut(u, i); say(hurt ? 'Blessé sorti du véhicule : il attend les soins' : SEAT_NAMES[x.r] + ' descendu du véhicule', hurt ? 'good' : ''); } }
   else if (a === 'crewfill' && u && !u.dead) { const n = crewFill(u); say(n ? n + ' fantassin' + (n > 1 ? 's rejoignent' : ' rejoint') + ' l’équipage' : 'Aucun fantassin libre à moins de 700 px', n ? 'good' : 'bad'); }
   else if (a === 'crewauto' && u) { u.crewAuto = u.crewAuto === false; say('Affectation des postes : ' + (u.crewAuto === false ? 'manuelle' : 'automatique')); }
+  else if (a === 'uisize') { UiPref.size = b.dataset.k; UiPref.save(); UiPref.apply(); UI.sig = ''; }
+  else if (a === 'coordx') { const p = (G.coord || []).find(x => x.id === +b.dataset.k); if (p) { coordCancel(p); say('Coordination annulée'); } }
   else if (a === 'crew' && u && !u.dead) { const n = crewSend(u); say(n ? n + ' soldat' + (n > 1 ? 's vont' : ' va') + ' reprendre le véhicule' : 'Aucun fantassin libre à moins de 700 px', n ? 'good' : 'bad'); if (n) ordLog((u.def.short || u.def.name) + ' : équipage de remplacement'); }
   else if (a === 'unload' && u && !u.dead) { unloadVehicle(u); ordLog((u.def.short || u.def.name) + ' : débarquement'); }
   CmdP.t = 0; cmdPanelDraw(true);

@@ -12,15 +12,17 @@ function aiMissionDir(T) { const S = G.mission, M = S && MISSIONS[S.id]; if (!M 
 function aiSeen(team, r, x, y) { let n = 0; for (const e of G.units) { if (e.dead || e.down || e.team === team || e.kind === 'struct' && !e.def.weapons.length || e.abandoned || !e.def.weapons || !e.def.weapons.length) continue; if (!(visibleTo(e, team) || (e.everSeen[team] && G.time - e.seenAt[team] < 40))) continue; if (dist(e.x, e.y, x, y) < r) n++; } return n; }
 // Itinéraire : direct ou par un point de passage (les points de contrôle), le moins long et le moins menacé d'après ce que le camp a vu.
 function aiRoute(team, from, to, veh) {
-  const vias = [null].concat(G.points.map(p => ({ x: p.x, y: p.y, name: p.name }))); let best = null;
+  const vias = [null].concat(G.points.map(p => ({ x: p.x, y: p.y, name: p.name }))); let best = null, direct = 0;
+  { const L = dist(from.x, from.y, to.x, to.y) || 1, px = -(to.y - from.y) / L, py = (to.x - from.x) / L, mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2, off = clamp(L * 0.55, 300, 520);   // deux détours par les flancs, en plus des points de contrôle
+    for (const k of [-1, 1]) { const f = nearestFree(Math.floor(clamp(mx + px * off * k, 60, WORLD_W - 60) / CELL), Math.floor(clamp(my + py * off * k, 60, WORLD_H - 60) / CELL), veh); if (f >= 0) vias.push({ x: cellX(f), y: cellY(f), name: k < 0 ? 'le flanc gauche' : 'le flanc droit' }); } }
   for (const v of vias) {
     if (v && (dist(v.x, v.y, to.x, to.y) < 220 || dist(v.x, v.y, from.x, from.y) < 220)) continue;
     const a = findPath(from.x, from.y, v ? v.x : to.x, v ? v.y : to.y, veh), b = v ? findPath(v.x, v.y, to.x, to.y, veh) : []; if (!a || !b) continue;
-    const pts = a.concat(b); let len = 0, danger = 0; for (let i = 1; i < pts.length; i++) len += dist(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
-    for (let i = 0; i < pts.length; i += 6) danger = Math.max(danger, aiSeen(team, 300, pts[i].x, pts[i].y));
-    const score = len + danger * 700; if (!best || score < best.score) best = { via: v, len, danger, score };
+    const pts = [{ x: from.x, y: from.y }].concat(a, b); let len = 0, danger = 0;   // le chemin est fait de longs segments : on l'échantillonne tous les 140 px
+    for (let i = 1; i < pts.length; i++) { const A = pts[i - 1], B = pts[i], l = dist(A.x, A.y, B.x, B.y), n = Math.max(1, Math.ceil(l / 140)); len += l; for (let k = 1; k <= n; k++) danger = Math.max(danger, aiSeen(team, 300, A.x + (B.x - A.x) * k / n, A.y + (B.y - A.y) * k / n)); }
+    const score = len + danger * 700; if (!v) direct = danger; if (!best || score < best.score) best = { via: v, len, danger, score }; if (!v && !danger) break;   // route directe sans menace connue : inutile de chercher un détour
   }
-  return best;
+  if (best) best.direct = direct; return best;
 }
 function aiMissionObj(T, D, s, si, cx, cy) {
   const team = T.id, S = G.mission, A = S.ai || (S.ai = {}), hq = teamHQ(team);

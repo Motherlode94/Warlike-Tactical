@@ -432,7 +432,8 @@ function initInput() {
   $('b-pause').onclick = togglePause; $('b-help').onclick = () => toggleHelp(true); $('b-help-close').onclick = () => toggleHelp(false);
   $('b-snd').onclick = () => { Sfx.init(); Sfx.muted = !Sfx.muted; $('b-snd').textContent = 'Son : ' + (Sfx.muted ? 'non' : 'oui'); };
   $('b-strike').onclick = () => startStrike('bomb'); $('b-cas').onclick = () => startStrike('cas');
-  $('cmds').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) doAct(b.dataset.act, e.shiftKey); });
+  $('cmds').addEventListener('click', e => { const f = e.target.closest('[data-fold]'); if (f) { UiPref.toggle(f.dataset.fold); return; } const b = e.target.closest('[data-act]'); if (b) doAct(b.dataset.act, e.shiftKey); });
+  UiPref.load(); window.addEventListener('resize', () => UiPref.apply());
   // survol d'un bouton de formation : aperçu des places autour de l'escouade, sans rien ordonner
   $('cmds').addEventListener('mouseover', e => { if (UI.isTouch) return; const b = e.target.closest('[data-act^="form:"]'); UI.hoverForm = b ? b.dataset.act.split(':')[1] : null; });
   $('cmds').addEventListener('mouseleave', () => { UI.hoverForm = null; });
@@ -520,6 +521,7 @@ function doAct(act, shift) {
   else if (a === 'watch') setMode('watch');
   else if (a === 'watch-x') { setWatch(myUnits(), null); say('Secteur de surveillance levé'); UI.sig = ''; }
   else if (a === 'convoy') setMode('convoy');
+  else if (a === 'aidpost') { const am = myUnits().filter(m => m.def.ambulance), on = !am.some(m => m.aidPost); let n = 0; for (const m of am) if (aidPostSet(m, on)) n++; say(on ? n + ' poste' + (n > 1 ? 's' : '') + ' de secours avancé' + (n > 1 ? 's' : '') + ' en place' : 'Poste de secours levé : les blessés restent sur place, stabilisés', on ? 'good' : ''); UI.sig = ''; }
   else if (a === 'csync' || a === 'cbounds' || a === 'cback') setMode(a);
   else if (a === 'coord-x') { const ps = []; for (const m of myUnits()) { const p = coordOf(m); if (p && !ps.includes(p)) ps.push(p); } for (const p of ps) coordCancel(p); say(ps.length ? 'Coordination annulée : tout le monde s’arrête' : 'Aucune coordination en cours'); UI.sig = ''; }
   else if (a === 'support') setMode('support');
@@ -614,9 +616,20 @@ function rebuildPanel() {
     const sapper = sel.some(u => u.def.engineer && !u.def.digger);
     if (eng) c += '<span class="cmdsep"></span>' + BUILD_LIST.filter(t => sapper || t === 'trench' || t === 'plank').map(t => cmdBtn('build:' + t, BUILD_ICON[t], UNITS[t]).replace('class="cmd"', 'class="cmd' + ((UI.mode === 'place' && UI.placeType === t) || (UI.mode === 'trench' && t === 'trench') ? ' on' : '') + '"')).join('');
   }
-  info.innerHTML = h; cmds.innerHTML = c;
+  info.innerHTML = h; cmds.innerHTML = UiPref.html(c);
 }
-function unitState(u) {
+// Réglages d'interface gardés dans ce navigateur : taille des commandes tactiles, groupes de commandes repliés.
+const UiPref = { size: 'auto', fold: {}, small: ['Posture', 'Secteur', 'Coordination'],
+  load() { try { const o = JSON.parse(localStorage.getItem('warlike.ui') || '{}'); if (['auto', 's', 'm', 'l'].includes(o.size)) this.size = o.size; if (o.fold && typeof o.fold === 'object') this.fold = o.fold; } catch (e) { } this.apply(); },
+  save() { try { localStorage.setItem('warlike.ui', JSON.stringify({ size: this.size, fold: this.fold })); } catch (e) { } },
+  eff() { return this.size !== 'auto' ? this.size : Math.min(window.innerWidth, window.innerHeight) < 380 ? 's' : 'm'; },
+  apply() { if (typeof document === 'undefined') return; const b = document.body.classList, e = this.eff(); b.toggle('ui-s', e === 's'); b.toggle('ui-l', e === 'l'); },
+  folded(name) { return name in this.fold ? !!this.fold[name] : this.small.includes(name) && Math.min(window.innerWidth, window.innerHeight) < 520; },
+  html(c) { return c.replace(/<div class="cgrp"><span class="cl">([^<]+)<\/span>/g, (m, n) => '<div class="cgrp' + (this.folded(n) ? ' fold' : '') + '"><span class="cl" data-fold="' + n + '">' + n + '</span>'); },
+  toggle(name) { this.fold[name] = !this.folded(name); this.save(); UI.sig = ''; } };
+function unitCtx(u) { const a = []; if (u.kind === 'veh' && u.def.crew && !u.abandoned) a.push(crewText(u)); if (World.relief) a.push(reliefText(u)); const p = coordOf(u); if (p) a.push(coordText(p)); return a.length ? ' · ' + a.join(' · ') : ''; }
+function unitState(u) { return unitStateA(u) + unitCtx(u); }
+function unitStateA(u) {
   if (u.support && !u.support.dead && !u.down && !u.aid) return (u.def.medic ? 'Soutien médical : ' : u.def.supply ? 'Soutien logistique : ' : 'Soutient ') + (u.support.sq ? 'l’escouade ' + u.support.sq.name : u.support.def.name.toLowerCase()) + (u.supFoe ? ' — engage son agresseur' : '') + ' — ' + unitState0(u);
   { const c = u.oqId ? oqOf(u) : null; if (c && !u.down && !u.aid) { const s = unitState0(u); return (c.loop ? 'Patrouille' : 'File d’ordres : étape ' + Math.max(1, c.i + 1) + ' sur ' + c.pts.length) + ' — ' + s; } } return unitState0(u);
 }
@@ -632,6 +645,7 @@ function unitState1(u) {
   if (u.order && u.order.type === 'enter') return 'Va occuper un bâtiment'; if (u.order && u.order.type === 'board') return 'Va embarquer'; if (u.order && u.order.type === 'escort') return 'Progresse derrière le blindé';
   if (u.kind === 'inf') { if (u.wade && u.moving) return 'Passe à gué — lent et exposé'; if (!u.moving && World.conceal[cellIdx(u.x, u.y)]) return 'Tapi dans les blés — difficile à repérer'; if (u.prone) return 'Cloué au sol'; if (u.working) return 'Au travail'; if (u.busy) return 'Porte secours'; if (u.moving) return 'En mouvement'; if (u.inCover >= 0.4) return 'À couvert (' + Math.round(u.inCover * 100) + ' %)'; return u.target ? 'Engage — à découvert !' : 'À découvert'; }
   if (u.def.digger) return u.working ? 'Creuse' : u.order ? 'En route vers le chantier' : 'En attente d’un tracé de tranchée';
+  if (u.def.ambulance && u.aidPost) return 'Poste de secours avancé (' + u.patients.length + '/' + MED.postCap + ' blessés en soins)';
   if (u.def.ambulance) return (u.fetch ? 'Va chercher un blessé' : u.load.length ? 'Ramène les blessés au poste de secours' : 'En attente') + ' (' + u.load.length + '/' + u.def.seats + ')';
   if (u.def.supply) return u.dry ? 'Panne sèche — ' + logText(u) : logText(u);
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
@@ -761,7 +775,7 @@ function orderButtons() {
     (tr ? `<button class="cmd txt${UI.mode === 'drop' ? ' on' : ''}" data-act="drop" data-tip="Déposer|Le transport roule jusqu’au point choisi, puis tout le monde descend.">Déposer</button>` : '') + '</div>';
   { const inf = us.filter(m => m.kind === 'inf'), st = inf.length ? inf[0].stance || 'auto' : '', same = inf.every(m => (m.stance || 'auto') === st);
     if (inf.length) c += '<div class="cgrp"><span class="cl">Posture</span>' + [['auto', 'Auto'], ['stand', 'Debout'], ['crouch', 'Accroupi'], ['prone', 'Couché']].map(([v, l]) => `<button class="cmd txt sm${same && st === v ? ' on' : ''}" data-act="stance:${v}" data-tip="Posture ${l.toLowerCase()}|Auto : le soldat choisit. Accroupi : cible plus petite, allure × 0,7. Couché : cible encore plus petite, on rampe. Aucune posture ne protège comme un abri.">${l}</button>`).join('') + '</div>';
-    c += `<div class="cgrp"><span class="cl">Secteur</span><button class="cmd txt${UI.mode === 'watch' ? ' on' : ''}" data-act="watch" data-tip="Secteur de surveillance|Touchez ensuite un point : la sélection se tourne vers lui et choisit ses abris face à lui.">Surveiller</button>` + (us.some(m => m.watch) ? `<button class="cmd txt" data-act="watch-x" data-tip="Lever le secteur|Les unités reprennent leur surveillance habituelle.">Lever</button>` : '') + (us.some(m => m.kind === 'veh') ? `<button class="cmd txt${UI.mode === 'convoy' ? ' on' : ''}" data-act="convoy" data-tip="Convoi|Les véhicules sélectionnés roulent en colonne à l’allure du plus lent ; l’infanterie sélectionnée les escorte. Les véhicules immobilisés restent sur place.">Convoi</button>` : '') + '</div>';
+    c += `<div class="cgrp"><span class="cl">Secteur</span><button class="cmd txt${UI.mode === 'watch' ? ' on' : ''}" data-act="watch" data-tip="Secteur de surveillance|Touchez ensuite un point : la sélection se tourne vers lui et choisit ses abris face à lui.">Surveiller</button>` + (us.some(m => m.watch) ? `<button class="cmd txt" data-act="watch-x" data-tip="Lever le secteur|Les unités reprennent leur surveillance habituelle.">Lever</button>` : '') + (us.some(m => m.kind === 'veh') ? `<button class="cmd txt${UI.mode === 'convoy' ? ' on' : ''}" data-act="convoy" data-tip="Convoi|Les véhicules sélectionnés roulent en colonne à l’allure du plus lent ; l’infanterie sélectionnée les escorte. Les véhicules immobilisés restent sur place.">Convoi</button>` : '') + (us.some(m => m.def.ambulance) ? `<button class="cmd txt${us.some(m => m.aidPost) ? ' on' : ''}" data-act="aidpost" data-tip="Poste de secours avancé|L’ambulance s’arrête et devient un poste de secours : brancardiers et autres ambulances y déposent les blessés, soignés sur place (six au plus, plus lentement qu’une tente). Un ordre de mouvement lève le poste.">Poste avancé</button>` : '') + '</div>';
     c += `<div class="cgrp"><span class="cl">Coordination</span><button class="cmd txt${UI.mode === 'csync' ? ' on' : ''}" data-act="csync" data-tip="Assaut synchronisé|Touchez l’objectif : chaque groupe gagne un point de rassemblement à distance d’assaut, attend les autres, puis tous partent ensemble. Un groupe immobilisé ou détruit n’est plus attendu.">Synchro</button><button class="cmd txt${UI.mode === 'cbounds' ? ' on' : ''}" data-act="cbounds" data-tip="Progression par bonds|Un groupe avance d’un bond pendant que les autres s’abritent et l’appuient, puis on alterne jusqu’à l’objectif.">Bonds</button><button class="cmd txt${UI.mode === 'cback' ? ' on' : ''}" data-act="cback" data-tip="Retrait coordonné|Vers le point touché : un groupe décroche pendant que les autres tiennent, puis on alterne.">Repli</button>` + (us.some(m => m.coordId) ? `<button class="cmd txt" data-act="coord-x" data-tip="Annuler la coordination|Tout le plan s’arrête. Pour retirer un seul groupe, donnez-lui simplement un autre ordre.">Annuler</button>` : '') + '</div>'; }
   if (sq.length || (one && one.sq)) { c += '<div class="cgrp"><span class="cl">Escouade</span>';
     if (sq.length) c += `<button class="cmd txt" data-act="regroup" data-tip="Regrouper|L’escouade se reforme autour de son chef, dans sa formation.">Regrouper</button>`;
