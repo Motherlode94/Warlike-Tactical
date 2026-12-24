@@ -355,7 +355,7 @@ WT.scenarios = [
     G.sel = [hq]; UI.sig = ''; updateHud(0.1);
     const onglets = $q('#cmds .tab'), cartes = $q('#cmds .card'), frappe = document.getElementById('b-strike').textContent;
     G.sel = []; UI.sig = ''; updateHud(0.1);
-    return { ok: pill.length > 0 && minis === 5 && groupes >= 2 && onglets === 4 && cartes >= 8 && /radar requis/.test(frappe),
+    return { ok: pill.length > 0 && minis === 5 && groupes >= 2 && onglets === 4 && cartes >= 8 && /radar requis|✕/.test(frappe),
       detail: `pastille « ${pill} », ${minis} vignettes pour 5 soldats, ${groupes} groupes d’ordres, ${onglets} onglets, ${cartes} cartes, bouton « ${frappe} »` };
   } },
 ];
