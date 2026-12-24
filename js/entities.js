@@ -1338,7 +1338,7 @@ function aidThink(u, dt, scan) {
     if (calm) bd = 420;
     forNear(u.x, u.y, calm ? 450 : 240, e => {
       if (e.team !== u.team || !e.down || e.dead || e.carrier || e.inTent) return;
-      if (e.stab && (G.time - (e.fireT || -99) < 6 || G.time - (u.fireT || -99) < 4 || medNear(e))) return;   // stabilisé : on n'y retourne que si aucun infirmier ne viendra et que le coin est calme
+      if (e.stab && (G.time - (e.fireT || -99) < 6 || G.time - (u.fireT || -99) < 4 || (medNear(e) && G.time - (e.stabT || 0) < 25))) return;   // l'infirmier attendu n'est pas venu en 25 s : un camarade s'en charge   // stabilisé : on n'y retourne que si aucun infirmier ne viendra et que le coin est calme
       if (e.aidId) { const o = G.byId.get(e.aidId); if (o && !o.dead && !o.down && o.aid && o.aid.t === e) { if (!(o.aid.phase === 'go' && dist(o.x, o.y, e.x, e.y) > 110 && dist(u.x, u.y, e.x, e.y) < 70)) return; endAid(o); o.aidCd = G.time + 4; } }   // un camarade bien plus proche prend le relais d'un sauveteur encore loin
       if (e.medicId) { const m = G.byId.get(e.medicId); if (m && !m.dead && !m.down && m.healT === e && dist(m.x, m.y, e.x, e.y) < 110) return; }   // l'infirmier est là
       const d0 = dist(u.x, u.y, e.x, e.y), d = d0 - (u.sq && e.sq === u.sq ? 60 : 0); if (d >= bd || (d0 > 300 && !(u.sq && e.sq === u.sq))) return;   // au-delà de 300 px, seulement pour un homme de sa propre escouade
@@ -1381,7 +1381,7 @@ function aidThink(u, dt, scan) {
   } else {
     u.path = null; u.want = null; u.ang = Math.atan2(t.y - u.y, t.x - u.x); a.T += dt;
     if (!t.stab && a.T >= 3.5) {
-      t.stab = true; t.treat = 0; addFx('text', t.x, t.y - 10, { life: 1.2, text: 'stabilisé', color: '#ffe9a8' });
+      t.stab = true; t.stabT = G.time; t.treat = 0; addFx('text', t.x, t.y - 10, { life: 1.2, text: 'stabilisé', color: '#ffe9a8' });
       // Pas d'infirmier ni de tente à portée : le camarade continue les soins lui-même, deux fois plus lentement qu'un infirmier
       if (medNear(t) || G.time - (u.fireT || -99) < 2.5) { t.aidId = 0; endAid(u); u.aidCd = G.time + 1; } else a.phase = 'tend';
     }
