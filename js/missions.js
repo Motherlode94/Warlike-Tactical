@@ -72,16 +72,20 @@ function missionHud() {
 // ---- Bataille personnalisée : armées et règles choisies dans le configurateur ----
 const CUSTOM_MAX = 150;
 function customCount(a) { let n = 0; for (const k in a.units) if (UNITS[k]) n += a.units[k] | 0; return n; }
+function customSpawn(t, units, slot) {   // déploiement automatique d'une armée devant son QG, par rangs, avec ses escouades
+  const T = G.teams[t], h = World.hq[slot(t)], dir = T.dir, inf = [], veh = [], air = []; let n = 0;
+  for (const k in units) { const d = UNITS[k]; if (!d || d.kind === 'struct' || d.strike || d.convoy) continue; for (let i = 0; i < (units[k] | 0) && n < CUSTOM_MAX; i++, n++) (d.kind === 'inf' ? inf : d.kind === 'veh' ? veh : air).push(k); }
+  const made = []; inf.forEach((k, i) => made.push(mSpawn(k, t, h.cx + dir * (7 + Math.floor(i / 8) * 1.4), h.cy - 6 + (i % 8) * 1.6)));
+  veh.forEach((k, i) => mSpawn(k, t, h.cx + dir * (13 + Math.floor(i / 5) * 3.2), h.cy - 8 + (i % 5) * 4)); air.forEach((k, i) => mSpawn(k, t, h.cx + dir * 4, h.cy - 10 + i * 3));
+  const fighters = made.filter(u => u.def.weapons.length && !u.def.medic && !u.def.engineer), medics = made.filter(u => u.def.medic);
+  for (let i = 0; i < fighters.length; i += 7) { const g = fighters.slice(i, i + 7); if (medics.length) g.push(medics.shift()); if (g.length >= 2) makeSquad(t, g); }
+  return n;
+}
 function customSetup(CU, slot) {
-  const R = CU.rules;
-  for (let t = 0; t < 2; t++) {
-    const T = G.teams[t], A = CU.armies[t], h = World.hq[slot(t)], dir = T.dir, inf = [], veh = [], air = []; let n = 0;
-    for (const k in A.units) { const d = UNITS[k]; if (!d || d.kind === 'struct' || d.strike || d.convoy) continue; for (let i = 0; i < (A.units[k] | 0) && n < CUSTOM_MAX; i++, n++) (d.kind === 'inf' ? inf : d.kind === 'veh' ? veh : air).push(k); }
-    const made = []; inf.forEach((k, i) => made.push(mSpawn(k, t, h.cx + dir * (7 + Math.floor(i / 8) * 1.4), h.cy - 6 + (i % 8) * 1.6)));
-    veh.forEach((k, i) => mSpawn(k, t, h.cx + dir * (13 + Math.floor(i / 5) * 3.2), h.cy - 8 + (i % 5) * 4)); air.forEach((k, i) => mSpawn(k, t, h.cx + dir * 4, h.cy - 10 + i * 3));
-    const fighters = made.filter(u => u.def.weapons.length && !u.def.medic && !u.def.engineer), medics = made.filter(u => u.def.medic);
-    for (let i = 0; i < fighters.length; i += 7) { const g = fighters.slice(i, i + 7); if (medics.length) g.push(medics.shift()); if (g.length >= 2) makeSquad(t, g); }
-    T.supply = R.supply === undefined ? ECO.start : +R.supply; if (R.prod === false) T.noProd = true; if (R.income === false) T.noIncome = true;
-  }
+  const R = CU.rules, dep = CU.deploy === 'manual' || CU.deploy === 'sandbox' ? CU.deploy : 'auto'; G.slotSwap = slot(0) === 1;
+  for (let t = 0; t < 2; t++) { const T = G.teams[t];
+    if (dep === 'auto' || (dep === 'manual' && (t === 1 || T.ai))) customSpawn(t, CU.armies[t].units, slot);   // en déploiement manuel, seule l'armée du joueur attend d'être placée
+    T.supply = R.supply === undefined ? ECO.start : +R.supply; if (R.prod === false) T.noProd = true; if (R.income === false) T.noIncome = true; }
   G.limit = R.limit ? +R.limit : 0; if (R.fog === false) G.reveal = true;
+  if (dep !== 'auto' && !G.teams[0].ai) deployStart(dep, CU);
 }

@@ -56,12 +56,12 @@ function frame(now) {
   if (m.in && !fingers && document.hasFocus() && !UI.drag && !UI.pan && !params.has('noedge')) { if (m.x < 5) mx--; else if (m.x > R.w - 5) mx++; if (m.y < 5) my--; else if (m.y > R.h - 5) my++; }
   c.x += mx * sp; c.y += my * sp;
   let n = 0, simMs = 0;
-  if (!G.paused && !Main.testing) { Main.acc += dt * Main.speed; const cap = Math.max(8, Main.speed * 3), t0 = performance.now(); while (Main.acc >= STEP && n < cap) { simStep(STEP); Main.acc -= STEP; n++; } if (n === cap) Main.acc = 0; simMs = performance.now() - t0; }
+  if (!G.paused && !G.deploy && !Main.testing) { Main.acc += dt * Main.speed; const cap = Math.max(8, Main.speed * 3), t0 = performance.now(); while (Main.acc >= STEP && n < cap) { simStep(STEP); Main.acc -= STEP; n++; } if (n === cap) Main.acc = 0; simMs = performance.now() - t0; }
   perfFrame(dt * 1000, simMs, n);
   draw(); drawMini(dt); updateHud(dt);
   if (G.over && !Main.ended) { Main.ended = true; setTimeout(showEnd, 1800); Save.clear('auto'); }
   // sauvegarde automatique : toutes les 40 s de jeu réel, pour reprendre après une fermeture
-  if (!Main.testing && G.teams.length && !G.over && !G.paused && !params.has('nosave')) { Save.autoT += dt; if (Save.autoT >= 40) { Save.autoT = 0; Save.store('auto'); } }
+  if (!Main.testing && G.teams.length && !G.over && !G.paused && !G.deploy && !params.has('nosave')) { Save.autoT += dt; if (Save.autoT >= 40) { Save.autoT = 0; Save.store('auto'); } }
 }
 window.addEventListener('load', () => {
   initRender(); initInput();

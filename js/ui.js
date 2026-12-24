@@ -132,6 +132,7 @@ function queueOn() { return !!(UI.queueMode || UI.keys.ShiftLeft || UI.keys.Shif
 function ordLog(txt) { (G.orderLog = G.orderLog || []).unshift({ t: Math.round(G.time), txt }); if (G.orderLog.length > 20) G.orderLog.length = 20; }
 function ordWho(us) { const q = [...new Set(us.map(m => m.sq).filter(Boolean))]; return q.length && us.every(m => m.sq) ? q.map(s => s.name).join(', ') : us.length === 1 ? us[0].def.name : us.length + ' unités'; }
 function modeClick(w) {   // ordres qui attendent un point sur la carte
+  if (G.deploy && !UI.mode && Dep.type) return depTap(w);
   const us = myUnits().filter(u => u.kind !== 'struct' && !u.down);
   if (UI.mode === 'amove') { if (queueOn() && us.length) { const c = oqAdd(us, { x: w.x, y: w.y, type: 'amove' }, { f: UI.formation }); marker('amove', w.x, w.y); if (c) ordLog(ordWho(us) + ' : attaque ajoutée à la file'); } else groupMove(myUnits(), w.x, w.y, 'amove'); }
   else if (UI.mode === 'patrol') { manualFlags(us); const c = oqPatrol(us, w.x, w.y, UI.formation); marker('amove', w.x, w.y); if (c) { say('Patrouille : aller-retour jusqu’à nouvel ordre', 'good'); ordLog(ordWho(us) + ' : patrouille'); } }
@@ -143,6 +144,7 @@ function contextOrder(w) {
   const sel = myUnits(); if (!sel.length) return;
   if (sel.every(u => u.kind === 'struct')) { for (const u of sel) if (u.def.hq) u.rally = { x: w.x, y: w.y }; marker('move', w.x, w.y); return; }
   const mob = sel.filter(u => u.kind !== 'struct' && !u.down), t = pickUnit(w.x, w.y, false);
+  if (G.deploy && mob.length && depContext(w, mob)) return;   // phase de déploiement : on place, on n'ordonne pas (sauf « Ordres initiaux »)
   { let forced = false; for (const u of mob) if (G.time - (u.refT || -99) < 12 || stNow(u) === 'withdraw') { u.forceT = G.time + 25; u.st = null; if (u.sq) u.sq.holdT = 0; u.refT = -99; u.shock = 0; forced = true; } if (forced) say('Ordre impératif : ils y vont', 'bad'); }
   if (t && t.abandoned && !t.dead && (t.team === G.view || mob.some(u => u.kind === 'inf'))) {   // véhicule abandonné, ami ou ennemi : on y envoie de quoi le remettre en service
     const foot0 = mob.filter(u => u.kind === 'inf'); if (!foot0.length) { say('Il faut de l’infanterie pour reprendre un véhicule abandonné', 'bad'); return; }
@@ -659,7 +661,7 @@ function updateHud(dt) {
   if (UI.hudT > 0) return; UI.hudT = 0.2;
   const T = G.teams[G.view];
   $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + Math.round(T.pending || 0) + ' dans ' + Math.max(0, Math.ceil(T.convT || 0)) + ' s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
-  logPanelTick(dt); cmdPanelTick(dt);
+  logPanelTick(dt); cmdPanelTick(dt); depTick(dt);
   if ((UI.logT = (UI.logT || 0) - dt) <= 0) { UI.logT = 0.6; const tr = G.units.filter(u => !u.dead && u.team === G.view && u.def.supply); let txt = '';
     if (tr.length) { const cargo = Math.round(100 * tr.reduce((n, u) => n + u.cargo / u.def.cargo, 0) / tr.length), jobs = tr.filter(u => u.job).length, dry = G.units.filter(u => !u.dead && u.team === G.view && u.dry).length; let wait = 0; for (const u of G.units) if (!u.dead && u.team === G.view && logNeed(u) && logNeed(u).p >= 100 && !logClaimed(G.view, u, u.kind === 'inf' ? u.sq : null, null)) wait++;
       txt = tr.length + ' camion' + (tr.length > 1 ? 's' : '') + ' · ' + cargo + ' %' + (jobs ? ' · ' + jobs + ' mission' + (jobs > 1 ? 's' : '') : '') + (wait ? ' · ' + wait + ' en attente' : '') + (dry ? ' · ' + dry + ' à sec' : ''); }

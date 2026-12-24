@@ -18,7 +18,7 @@ function initGame(opts) {
   opts = opts || {};
   G.parts = []; G.fires = []; G.squads = []; G.nextSq = 1; G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
   G.lastMin = false; G.cheat = { used: false }; G.alert = null; G.visMul = { clear: 1, mist: 0.8, night: 0.65 }[opts.weather] || 1; G.weather = opts.weather || 'clear';
-  G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.condT = 0; G.cohT = 0; G.oq = []; G.oqN = 0; G.oqT = 0; G.orderLog = []; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
+  G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.condT = 0; G.cohT = 0; G.oq = []; G.oqN = 0; G.oqT = 0; G.orderLog = []; G.deploy = null; G.sandbox = false; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
   const CU = opts.custom ? JSON.parse(JSON.stringify(opts.custom)) : null; G.custom = CU;   // bataille personnalisée : carte, armées et règles choisies par le joueur
@@ -40,7 +40,7 @@ function initGame(opts) {
     let e = null, ed = 1e9; for (let k = 0; k < NT; k++) if (k !== t) { const o = World.hq[slot(k)], d = Math.hypot(o.cx - h.cx, o.cy - h.cy); if (d < ed) { ed = d; e = o; } }
     G.teams[t].front = { x: e.cx * CELL, y: e.cy * CELL };
     spawnUnit('bunker', t, hx - dir * 12, hy + 12, {}).everSeen = [true, true, true, true];
-    const start = CU && customCount(CU.armies[t]) ? [] : MI && MI.army && t === 0 ? MI.army.slice() : [['rifleman', 150, -70], ['rifleman', 150, -30], ['rifleman', 150, 30], ['rifleman', 150, 70], ['rifleman', 185, 0], ['machinegunner', 185, -50], ['antiarmor', 185, 50],
+    const start = CU && (customCount(CU.armies[t]) || (CU.deploy && CU.deploy !== 'auto')) ? [] : MI && MI.army && t === 0 ? MI.army.slice() : [['rifleman', 150, -70], ['rifleman', 150, -30], ['rifleman', 150, 30], ['rifleman', 150, 70], ['rifleman', 185, 0], ['machinegunner', 185, -50], ['antiarmor', 185, 50],
       ['medic', 110, -90], ['engineer', 110, 90], ['supply_truck', 30, 130], ['scout', 215, 0]];
     if (mode === 'quick') start.push(['apc', 120, -140], ['tank', 150, 140], ['buggy', 250, -40], ['mortar', 90, 0], ['sniper', 230, 60], ['manpads', 140, 110], ['droneop', 100, 60]);
     const first = [];
@@ -80,6 +80,7 @@ function economy(dt) {
 }
 
 function simStep(dt) {
+  if (G.deploy) return;   // phase de déploiement : la simulation attend « Lancer la bataille »
   if (G.over) { updateFx(dt); return; }
   G.time += dt; G.pathBudget = 12; rebuildHash();
   G.visT -= dt; if (G.visT <= 0) { G.visT = 0.25; updateVision(); }

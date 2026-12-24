@@ -16,7 +16,11 @@ with sync_playwright() as p:
     res = pg.evaluate('WT.runAll()'); b.close()
 srv.shutdown(); bad = 0
 import subprocess
-if subprocess.call([sys.executable, os.path.join(root, 'tools', 'check_comments.py')], cwd=root): bad += 1   # un commentaire qui avale du code fait échouer la suite
+if subprocess.call([sys.executable, os.path.join(root, 'tools', 'check_comments.py')], cwd=root): bad += 1
+import glob, shutil
+if shutil.which('node'):
+    for f in sorted(glob.glob(os.path.join(root, 'js', '*.js'))):
+        if subprocess.call(['node', '--check', f]): bad += 1; print('ERREUR DE SYNTAXE :', f)   # un commentaire qui avale du code fait échouer la suite
 for r in res:
     print(('OK   ' if r['ok'] else 'ECHEC') + ' ' + r['id'] + (' [reproductible]' if r['repro'] else '') + ' : ' + r['detail']); bad += 0 if r['ok'] else 1
 for e in errs: print('ERREUR PAGE :', e)
