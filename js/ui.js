@@ -594,7 +594,7 @@ function updateHud(dt) {
   const T = G.teams[G.view];
   $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + Math.round(T.pending || 0) + ' dans ' + Math.max(0, Math.ceil(T.convT || 0)) + ' s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
   $('r-pts').innerHTML = G.points.map(p => `<span class="${p.owner >= 0 ? 't' + p.owner : ''}">${p.name}</span>`).join('');
-  const t = G.limit ? Math.max(0, Math.ceil(G.limit - G.time)) : Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  const t = G.limit && (G.mode === 'quick' || G.limit - G.time < 120) ? Math.max(0, Math.ceil(G.limit - G.time)) : Math.floor(G.time); $('r-time').textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
   const sm = UI.isTouch || window.innerWidth < 1300;
   const bc = $('b-cas'); bc.textContent = !T.hasCommand ? (sm ? 'Appui ✕' : 'Appui (radar requis)') : T.strikeT > 0 ? 'Appui ' + Math.ceil(T.strikeT) + ' s' : (sm ? 'Appui' : 'Appui rapproché [Maj+F]'); bc.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= STRIKES.cas.cost);
   const bs = $('b-strike'); bs.textContent = !T.hasCommand ? (sm ? 'Frappe ✕' : 'Frappe (radar requis)') : T.strikeT > 0 ? 'Frappe ' + Math.ceil(T.strikeT) + ' s' : (sm ? 'Frappe' : 'Frappe aérienne [F]'); bs.classList.toggle('ready', T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost);

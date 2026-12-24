@@ -17,7 +17,7 @@ function mkTeam(t, ai, mult) {
 function initGame(opts) {
   opts = opts || {};
   G.parts = []; G.fires = []; G.squads = []; G.nextSq = 1; G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
-  G.cheat = { used: false }; G.alert = null; G.visMul = { clear: 1, mist: 0.8, night: 0.65 }[opts.weather] || 1; G.weather = opts.weather || 'clear';
+  G.lastMin = false; G.cheat = { used: false }; G.alert = null; G.visMul = { clear: 1, mist: 0.8, night: 0.65 }[opts.weather] || 1; G.weather = opts.weather || 'clear';
   G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
@@ -28,7 +28,7 @@ function initGame(opts) {
   G.teams.forEach((T, t) => { T.fac = (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });
   if (opts.demo) G.teams[0].firstWave = 4;   // IA contre IA : les deux camps partent tout de suite
   for (let t = 1; t < NT; t++) G.teams[t].firstWave = opts.demo ? 4 : (mode === 'quick' ? 8 : ({ easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45) + (t - 1) * 12);
-  if (mode === 'quick') { for (const T of G.teams) T.supply = 1400; G.limit = 480; } else G.limit = 0;   // combat rapide : gros moyens d'entrée, huit minutes
+  if (mode === 'quick') { for (const T of G.teams) T.supply = 1400; G.limit = 480; } else G.limit = mode === 'skirmish' ? 1500 : opts.demo ? 1500 : 0;   // combat rapide : gros moyens d'entrée, huit minutes
   G.points = World.pts.map(p => ({ x: p.cx * CELL, y: p.cy * CELL, name: p.name, v: 0, owner: -1, n0: 0, n1: 0 }));
   const sw = !!opts.swap && NT === 2, slot = t => t < 2 ? (sw ? 1 - t : t) : t;
   for (let t = 0; t < NT; t++) G.teams[t].dir = World.hq[slot(t)].cx > GW / 2 ? -1 : 1;
@@ -107,8 +107,15 @@ function simStep(dt) {
     G.winT = 1; const alive = [];
     for (const T of G.teams) { const h = teamHQ(T.id); if (h) alive.push(T.id); else if (T.alive) { T.alive = false; if (G.teams.length > 2 && !G.over) say('Le camp ' + TEAM_NAMES[T.id].toLowerCase() + ' est éliminé', T.id === G.view ? 'bad' : 'good'); } }
     for (const T of G.teams) if (T.alive) { const f = enemyHQ(T.id); if (f) { T.front.x = f.x; T.front.y = f.y; } }   // l'objectif suit les camps encore debout
+    // Capitulation : un camp mené par l'IA qui ne tient plus aucun point depuis trois minutes, avec moins de 40 % des forces du plus fort, dépose les armes
+    if (G.time > 540 && alive.length > 1) {
+      const str = {}; let top = 0; for (const t of alive) { let n = 0; for (const u of G.units) if (!u.dead && !u.down && u.team === t && u.kind !== 'struct' && u.def.weapons.length) n += u.kind === 'inf' ? 1 : 3; str[t] = n; top = Math.max(top, n); }
+      for (const t of alive) { const T = G.teams[t]; if (G.points.some(p => p.owner === t)) { T.noPtT = 0; continue; } T.noPtT = (T.noPtT || 0) + 1;
+        if (T.ai && T.noPtT >= 180 && str[t] < top * 0.4) { const h = teamHQ(t); T.gaveUp = true; say('Le camp ' + TEAM_NAMES[t].toLowerCase() + ' capitule', t === G.view ? 'bad' : 'good'); for (const u of G.units) if (!u.dead && u.team === t && u.kind !== 'struct') { if (u.kind === 'veh' && typeof abandonVehicle === 'function' && u.def.crew) abandonVehicle(u); else killUnit(u); } if (h) killUnit(h); G.winT = 0; return; } }
+    }
     if (alive.length <= 1) G.over = { winner: alive.length ? alive[0] : 1, time: G.time };
     else if (!G.observer && !alive.includes(G.view)) G.over = { winner: alive[0], time: G.time };
+    else if (G.limit && G.time >= G.limit - 60 && !G.lastMin) { G.lastMin = true; say('Dernière minute : le plus de points tenus l’emportera', 'bad'); }
     else if (G.limit && G.time >= G.limit) {   // combat rapide : au gong, le plus de points tenus l'emporte, puis le moins de pertes
       let w = alive[0], ws = -1e9; for (const t of alive) { const sc = G.points.filter(p => p.owner === t).length * 1000 + G.teams[t].kills * 3 - G.teams[t].lost * 3; if (sc > ws) { ws = sc; w = t; } }
       G.over = { winner: w, time: G.time, byTime: true };

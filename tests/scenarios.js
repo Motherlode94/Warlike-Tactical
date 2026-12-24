@@ -328,8 +328,7 @@ WT.scenarios = [
     const types = q.members.map(m => m.type).sort().join(','), voulu = UNITS.team_fire.members.slice().sort().join(','), loin = Math.round(Math.max(...q.members.map(m => dist(m.x, m.y, ms[1].x, ms[1].y))));
     return { ok: n === 2 && paye === prix && types === voulu && squadMissing(q).length === 0, detail: `manquaient : ${manque} ; ${n} renforts pour ${paye} (prix ${prix}) ; l’escouade retrouve sa dotation ; le plus éloigné est à ${loin} px après 10 s` };
   } },
-  // sansRejeu : deux exécutions donnent le même verdict mais pas les mêmes positions au pixel près (cause non trouvée, à creuser)
-  { id: 'quatre_camps', titre: 'Escarmouche : quatre camps, drapeaux et élimination', seed: 704, sansRejeu: true, run() {
+  { id: 'quatre_camps', titre: 'Escarmouche : quatre camps, drapeaux et élimination', seed: 704, run() {
     Math.random = mulberry32(704); initGame({ seed: WT.MAP_SEED, demo: true, reveal: true, mode: 'skirmish' }); G.paused = true; for (const T of G.teams) T.ai = false;
     const qg = G.teams.map(T => !!teamHQ(T.id)).filter(Boolean).length, ecart = Math.round(Math.min(...G.teams.flatMap(A => G.teams.filter(B => B.id > A.id).map(B => dist(teamHQ(A.id).x, teamHQ(A.id).y, teamHQ(B.id).x, teamHQ(B.id).y)))));
     const p = G.points[2]; for (const u of G.units) if (u.kind !== 'struct') u.dead = true; G.squads = []; WT.run(0.2);
@@ -340,6 +339,13 @@ WT.scenarios = [
     killUnit(teamHQ(1)); WT.run(2.5); const elim = !G.teams[1].alive && !G.over;
     killUnit(teamHQ(2)); killUnit(teamHQ(3)); WT.run(2.5);
     return { ok: qg === 4 && o1 === 2 && o2 === 3 && elim && G.over && G.over.winner === 0, detail: `4 QG, les plus proches à ${ecart} px ; point C pris par le camp ${TEAM_NAMES[o1] || o1} (3 contre 1), puis repris par ${TEAM_NAMES[o2] || o2} ; rouge éliminé sans finir la partie ; dernier debout : ${TEAM_NAMES[G.over ? G.over.winner : 0]}` };
+  } },
+  { id: 'capitulation', titre: 'Un camp IA sans point et surclassé capitule ; à forces égales, non', seed: 706, run() {
+    const hq = teamHQ(0); for (let i = 0; i < 10; i++) WT.spawn('rifleman', 0, hq.x + 200 + i * 14, hq.y); for (let i = 0; i < 9; i++) WT.spawn('rifleman', 1, teamHQ(1).x - 200 - i * 14, teamHQ(1).y);
+    for (const p of G.points) { p.owner = 0; p.cap = 0; p.prog = 1; } G.teams[1].ai = true; G.teams[1].firstWave = 1e9; G.cheat.freeze = true;
+    G.time = 560; WT.run(200); const tient = !!teamHQ(1) && !G.over;   // 9 contre 10 : il se bat encore
+    for (const u of G.units.filter(u => u.team === 1 && u.kind === 'inf').slice(0, 7)) killUnit(u); WT.run(4);
+    return { ok: tient && G.teams[1].gaveUp && G.over && G.over.winner === 0, detail: `sans aucun point depuis plus de trois minutes : à 9 contre 10 le camp rouge continue ; réduit à 2 contre 10, il capitule et la partie se termine (vainqueur : ${G.over ? TEAM_NAMES[G.over.winner] : 'aucun'})` };
   } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';

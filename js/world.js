@@ -115,6 +115,7 @@ function findCover(u, cx, cy, rad, thx, thy, hide) {
 const PF = { g: new Float32Array(NCELL), par: new Int32Array(NCELL), open: new Uint32Array(NCELL), closed: new Uint32Array(NCELL), cur: 0, heap: new MinHeap() };
 function nearestFree(cx, cy, veh) {
   cx = clamp(cx, 0, GW - 1); cy = clamp(cy, 0, GH - 1);
+  if (World.navDirty) rebuildNav();   // sinon la grille des véhicules est encore celle de la carte précédente
   const b = World.block, v = World.vblock;
   for (let r = 0; r <= 10; r++) {
     let best = -1, bd = 1e9;
