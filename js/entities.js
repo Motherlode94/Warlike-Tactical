@@ -118,6 +118,7 @@ function wOK(w, e) {
 function rangeVs(u, t) { let r = 0; for (const n of u.def.weapons) { const w = WEAPONS[n]; if (wOK(w, t)) { r = w.range; break; } } return r; }
 function acquire(u) {
   const ws = u.def.weapons; if (!ws.length) { u.target = null; return; }
+  if (u.noGun) return;   // plus de tireur valide à bord
   if (u.holdFire && G.time - u.lastHitT > 4) { u.target = null; return; }   // feu retenu : on ne tire que si l'on vient d'être touché
   const w0 = WEAPONS[ws[0]]; let maxR = 0; for (const n of ws) maxR = Math.max(maxR, WEAPONS[n].range);
   const indirect = !!w0.indirect, R = indirect ? maxR : Math.max(maxR, Math.min(u.def.vision || 0, maxR + 90));
@@ -290,7 +291,7 @@ function hitZone(t, src, from, noTurret) {
   return zone(t.ang);
 }
 function sysHit(t, zone, amt) {
-  if (amt < t.maxHp * 0.07 || t.def.convoy) return; const r = Math.random(), T = G.teams[t.team];
+  if (amt < t.maxHp * 0.07 || t.def.convoy) return; const r = Math.random(), T = G.teams[t.team]; if (t.kind === 'veh') crewHit(t, amt);
   let what = null;
   if (zone === 'belly') { if (r < 0.6) what = 'immob'; else if (r < 0.75) what = 'engine'; }
   else if (zone[0] === 't' && zone !== 'top') { if (r < (zone === 'tfront' ? 0.2 : 0.3) && t.def.weapons.length) what = 'gunOut'; }
@@ -370,6 +371,7 @@ function updateFx(dt) {
 function blockedAt(x, y, u) {
   const i = cellIdx(x, y); if (i < 0) return true;
   if (u.kind === 'veh' && World.trench[i]) { const c = cellIdx(u.x, u.y); if (c < 0 || !World.trench[c]) return true; }   // un véhicule ne franchit pas une tranchée (mais peut en sortir)
+  if (World.steep[i] > (u.kind === 'veh' ? 0 : 1)) { const c = cellIdx(u.x, u.y); if (c < 0 || World.steep[c] <= (u.kind === 'veh' ? 0 : 1)) return true; }   // talus ou à-pic (on peut en sortir si on y est)
   const id = World.block[i]; return id !== 0 && id !== u.obsId;
 }
 function pathDone(u) {
@@ -395,7 +397,7 @@ function moveGround(u, dt) {
   const last = u.pi === path.length - 1, veh = u.kind === 'veh', tol = last ? (veh ? 9 : 4) : (veh ? 16 : 8);
   if (L <= tol) { u.pi++; if (u.pi >= path.length) pathDone(u); return; }
   let sp = u.def.speed;
-  if (u.immob || u.dry) sp = 0; else if (u.engine) sp *= 0.5;
+  if (u.immob || u.dry || u.noDrv) sp = 0; else if (u.engine) sp *= 0.5;
   if (u.escT > G.time) { sp = Math.min(sp, u.escSpd * 0.9); if (u.escLagT > G.time) sp *= 0.5; }   // le blindé règle son allure sur les soldats qui le suivent
   if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; u.sprinting = G.time < (u.sprintT || 0) && condCanSprint(u); if (u.sprinting) sp *= 1.7; u.walking = false; if (u.order && u.order.spd && !u.coverGo && u.order.spd < sp) { u.walking = u.order.spd < u.def.speed * 0.85; sp = u.order.spd; } if (u.prone) { sp *= 0.4; u.walking = true; } else { if (u.crouch) sp *= 0.7; if (u.sup > 0.3) sp *= 0.8; } sp *= condSpeed(u); } else if (u.kind === 'veh') { sp *= (G.envVeh || 1); if (u.order && u.order.convoy && u.order.spd < sp) sp = u.order.spd; }
   const want = Math.atan2(dy, dx);
@@ -404,10 +406,11 @@ function moveGround(u, dt) {
     if (df > 0.75) sp = 0; else sp *= 1 - df * 0.6; dx = Math.cos(u.ang); dy = Math.sin(u.ang);
   } else { u.ang = turnToward(u.ang, want, 12 * dt); dx /= L; dy /= L; }
   { const wi = cellIdx(u.x, u.y), fd = wi >= 0 && World.ford[wi]; u.wade = wi >= 0 && (fd || World.trench[wi] === 2); if (u.wade) sp *= veh ? 0.42 : fd ? 0.7 : 0.5; }   // traversée de la rivière : lent et à découvert
+  let slope = 1; if (World.relief && sp > 0) { const gr = gradeAt(u.x, u.y, dx, dy); u.grade = gr; if (gr > 0.15) { slope = 1 + gr * RELIEF.fat * 0.25; sp /= 1 + gr * (veh ? RELIEF.upVeh : RELIEF.upInf) * 0.25; } }   // montée : plus lent, plus fatigant
   const step = Math.min(sp * dt, L);
   let nx = u.x + dx * step, ny = u.y + dy * step;
   if (blockedAt(nx, ny, u)) { if (!blockedAt(nx, u.y, u)) ny = u.y; else if (!blockedAt(u.x, ny, u)) nx = u.x; else { nx = u.x; ny = u.y; } }
-  const moved = Math.hypot(nx - u.x, ny - u.y); u.x = nx; u.y = ny; u.moving = true; if (!veh) condMove(u, moved, u.sprinting, u.walking);
+  const moved = Math.hypot(nx - u.x, ny - u.y); u.x = nx; u.y = ny; u.moving = true; if (!veh) condMove(u, moved * slope, u.sprinting, u.walking);
   if (veh && u.def.fuel && !(G.cheat && G.cheat.fuel && u.team === G.view)) { if (u.fuel === undefined) u.fuel = u.def.fuel; u.fuel = Math.max(0, u.fuel - moved * (u.engine ? 1.3 : 1)); }   // un moteur touché consomme plus
   if (veh) { if (u.tkx === undefined) { u.tkx = u.x; u.tky = u.y; } else if (dist2(u.x, u.y, u.tkx, u.tky) > 196) { if (fxOn(u.x, u.y)) paintTrack(u.tkx, u.tky, u.x, u.y, u.r * 0.48); u.tkx = u.x; u.tky = u.y; } }
   if (sp > 0 && moved < sp * dt * 0.3) {
@@ -963,8 +966,8 @@ function updateGround(u, dt) {
       }
     } else if (o.type === 'board') {
       const v = o.v;
-      if (!v || v.dead || !(v.pax || v.abandoned)) u.order = null;
-      else if (dist(u.x, u.y, v.x, v.y) < Math.min(v.r, 30) + 18) { if (v.abandoned) captureVehicle(u, v); else if (!v.pax) u.order = null; else if (livePax(v).length < v.def.carry) boardVehicle(u, v); else u.order = null; }
+      if (!v || v.dead || !(v.pax || v.abandoned || (v.kind === 'veh' && v.team === u.team && crewVacant(v)))) u.order = null;
+      else if (dist(u.x, u.y, v.x, v.y) < Math.min(v.r, 30) + 18) { if (v.abandoned) captureVehicle(u, v); else if (v.team === u.team && v.kind === 'veh' && crewVacant(v) && (o.crew || !v.pax || u.type === 'crewman')) { if (!seatTake(u, v)) u.order = null; } else if (!v.pax) u.order = null; else if (livePax(v).length < v.def.carry) boardVehicle(u, v); else u.order = null; }
       else { u.repT -= dt; if (u.repT <= 0 && !u.want) { u.repT = 1; u.want = { x: v.x, y: v.y }; } }
     } else if (o.type === 'attack') {
       const t = o.target;
@@ -1081,13 +1084,13 @@ function completeSite(s) {
 function crewNeed(v) { return Math.min(2, v.def.crew || 1); }
 function bailCrew(v, p, hurt) {
   const out = [];
-  for (let k = 0; k < (v.def.crew || 0); k++) { if (Math.random() > p) continue; const a = rand(0, TAU), f = nearestFree(Math.floor((v.x + Math.cos(a) * (v.r + 12)) / CELL), Math.floor((v.y + Math.sin(a) * (v.r + 12)) / CELL), false);
+  for (let k = 0, kn = v.seats ? v.seats.filter(x => x.s === 1).length : (v.def.crew || 0); k < kn; k++) { if (Math.random() > p) continue; const a = rand(0, TAU), f = nearestFree(Math.floor((v.x + Math.cos(a) * (v.r + 12)) / CELL), Math.floor((v.y + Math.sin(a) * (v.r + 12)) / CELL), false);
     const c = spawnUnit('crewman', v.team, cellX(f), cellY(f), {}); if (hurt) c.hp = rand(25, 60); c.sup = 0.5; out.push(c); }
   return out;
 }
 function abandonVehicle(v) {
   if (v.pax && v.pax.length) unloadVehicle(v);
-  const crew = bailCrew(v, 1, false); const hq = teamHQ(v.team); if (hq && G.teams[v.team].ai) { const a = Math.atan2(hq.y - v.y, hq.x - v.x); for (const c of crew) orderMove(c, v.x + Math.cos(a) * 150 + rand(-30, 30), v.y + Math.sin(a) * 150 + rand(-30, 30), 'move'); }   // l'équipage se replie d'une centaine de mètres et attend
+  if (typeof crewEvac === 'function') crewEvac(v); const crew = bailCrew(v, 1, false); if (v.seats) for (const x of v.seats) x.s = 0; const hq = teamHQ(v.team); if (hq && G.teams[v.team].ai) { const a = Math.atan2(hq.y - v.y, hq.x - v.x); for (const c of crew) orderMove(c, v.x + Math.cos(a) * 150 + rand(-30, 30), v.y + Math.sin(a) * 150 + rand(-30, 30), 'move'); }   // l'équipage se replie d'une centaine de mètres et attend
   if (v.sq) leaveSquad(v);
   G.teams[v.team].abandons = (G.teams[v.team].abandons || 0) + 1; v.abandoned = true; v.capTeam = -1; v.crewIn = 0; v.order = null; v.path = null; v.want = null; v.target = null; v.moving = false; v.escT = 0;
   G.sel = G.sel.filter(u => u !== v);
@@ -1099,7 +1102,7 @@ function captureVehicle(u, v) {
   v.crewIn++; releaseCover(u); if (u.sq) leaveSquad(u); u.dead = true; G.sel = G.sel.filter(x => x !== u);
   if (v.crewIn < crewNeed(v)) return;
   const was = v.team; G.teams[u.team].captures = (G.teams[u.team].captures || 0) + (was !== u.team ? 1 : 0); if (was !== u.team && v.def.supply && v.cargo > 0) { logLed(was).lost += v.cargo; logLed(u.team).spawn += v.cargo; if (v.job) logDrop(v, 0); v.logFor = null; }   // camion capturé : sa cargaison change de comptes
-  v.team = u.team; v.abandoned = false; v.target = null; v.order = null; v.seenAt = [G.time, G.time, G.time, G.time]; if (v.cd) v.cd = v.cd.map(() => 2);
+  v.team = u.team; v.abandoned = false; { const S = crewSeats(v); let k = v.crewIn; for (const x of S) { x.s = k-- > 0 ? 1 : 0; } crewAuto(v); crewEval(v); } v.target = null; v.order = null; v.seenAt = [G.time, G.time, G.time, G.time]; if (v.cd) v.cd = v.cd.map(() => 2);
   if (u.team === G.view) say(was === u.team ? v.def.name + ' remis en service' : v.def.name + ' ennemi capturé !', 'good'); else if (was === G.view) say('L’ennemi a capturé votre ' + v.def.name, 'bad');
   Sfx.at('click', v.x, v.y);
 }
@@ -1254,14 +1257,15 @@ function updateStruct(u, dt) {
 function updateVision() {
   for (const u of G.units) {
     if (u.dead || u.down || u.inV || u.abandoned || !u.def.vision) continue;
-    const V = u.def.vision * (u.inB && u.inB.block ? 1.2 : 1) * (G.visMul || 1), team = u.team, eng = u.def.engineer, det = u.def.detector, air = u.kind === 'air';
-    forNear(u.x, u.y, V, e => {
+    const V = u.def.vision * (u.inB && u.inB.block ? 1.2 : 1) * (G.visMul || 1) * (u.noCmd ? 0.8 : 1), team = u.team, eng = u.def.engineer, det = u.def.detector, air = u.kind === 'air';
+    forNear(u.x, u.y, World.relief ? V * (1 + RELIEF.seeMax) : V, e => {
       if (e.team === team || e.dead || e.inV) return;
       const d = dist(u.x, u.y, e.x, e.y); let r = V;
       if (e.inB && d > 130 && G.time - (e.shotT || -9) > 4) return;   // invisible derrière les murs tant qu'il ne tire pas
       if (e.def.hidden) { if (!(det || (eng && d < 100) || d < 26)) return; }
       else if (e.kind === 'inf' && !air && !det) { const ci = cellIdx(e.x, e.y); if (ci >= 0 && World.conceal[ci] && !e.moving && G.time - (e.shotT || -9) > 2) r *= 0.6;   // tapi dans les blés
         if (e.def.stealth && !e.moving) r *= 0.55; else if (e.prone || (e.inCover > 0.5 && !e.moving && G.time - (e.shotT || -9) > 2)) r *= 0.8; }
+      if (World.relief && !air) r *= 1 + clamp((elevAt(u.x, u.y) - elevAt(e.x, e.y)) * RELIEF.seeK, -0.1, RELIEF.seeMax);   // on voit plus loin d'en haut, moins bien d'en bas
       if (d <= r + Math.min(e.r, 40)) {
         if (!air && !det && e.kind !== 'air' && d > 70 && ray(u.x, u.y, e.x, e.y, u.obsId, e.obsId).blocked) return;   // même règle que pour le tir : ce qu'on ne peut pas viser, on ne le voit pas
         if (e.seenAt[team] < G.time) e.seenAt[team] = G.time; e.everSeen[team] = true; }   // sans écourter une révélation en cours (départ de roquette)
@@ -1850,7 +1854,7 @@ function segPt(x1, y1, x2, y2, px, py) {
   return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
 }
 function orderBoard(u, v) {
-  if (u.kind !== 'inf' || u.inV || u.down || !(v.pax || v.abandoned)) return;
+  if (u.kind !== 'inf' || u.inV || u.down || !(v.pax || v.abandoned || (v.kind === 'veh' && v.team === u.team && crewVacant(v)))) return;
   orderMove(u, v.x, v.y, 'move'); u.order.type = 'board'; u.order.v = v; u.repT = 0;
 }
 function boardVehicle(u, v) {

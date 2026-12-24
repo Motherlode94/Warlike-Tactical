@@ -47,7 +47,7 @@ function previewSlots(units, x, y, ang, form) {
 }
 function groupMove(units, x, y, type, ang) {
   { const stuck = units.filter(m => m.kind === 'veh' && !m.abandoned && (m.dry || m.immob)); if (stuck.length && stuck.length < units.length) { units = units.filter(m => !stuck.includes(m)); say(stuck.length + ' véhicule' + (stuck.length > 1 ? 's immobilisés restent' : ' immobilisé reste') + ' sur place : ' + stuck.map(m => (m.def.short || m.def.name) + (m.dry ? ' (panne sèche)' : ' (train roulant)')).join(', '), 'bad'); } }
-  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead); if (!units.length) return;
+  units = units.filter(u => u.kind !== 'struct' && !u.down && !u.dead); if (!units.length) return; coordLeave(units);
   const set = new Set(units), squads = [], loose = [];
   for (const u of units) { const q = u.sq; if (q && q.members.every(m => m.dead || m.down || set.has(m))) { if (!squads.includes(q)) squads.push(q); } else loose.push(u); }
   let cx = 0, cy = 0; for (const u of units) { cx += u.x; cy += u.y; } cx /= units.length; cy /= units.length;
@@ -136,6 +136,9 @@ function modeClick(w) {   // ordres qui attendent un point sur la carte
   if (G.deploy && !UI.mode && Dep.type) return depTap(w);
   const us = myUnits().filter(u => u.kind !== 'struct' && !u.down);
   if (UI.mode === 'watch') { const n = setWatch(us, w.x, w.y); say(n + ' en surveillance de ce secteur', 'good'); ordLog(ordWho(us) + ' : secteur de surveillance'); marker('amove', w.x, w.y); }
+  else if (UI.mode === 'csync' || UI.mode === 'cbounds' || UI.mode === 'cback') { const kind = UI.mode.slice(1), p = coordStart(us, w.x, w.y, kind);
+    if (!p || !p.groups) say(p && p.stuck ? 'Tous les véhicules sélectionnés sont immobilisés' : 'Aucune unité à coordonner', 'bad');
+    else { const n = p.groups.length; say(COORD.names[kind] + ' : ' + n + ' groupe' + (n > 1 ? 's' : '') + (kind === 'sync' ? (n > 1 ? ' ; chacun gagne son point de rassemblement, départ quand tous y sont' : ' ; un seul groupe, il part directement') : n > 1 ? ' ; un groupe bouge, les autres appuient' : ' ; un seul groupe, il avance par bonds') + (p.stuck ? ' ; ' + p.stuck + ' véhicule' + (p.stuck > 1 ? 's immobilisés restent' : ' immobilisé reste') + ' sur place' : ''), p.stuck ? '' : 'good'); ordLog(ordWho(us) + ' : ' + COORD.names[kind].toLowerCase()); marker(kind === 'back' ? 'move' : 'amove', w.x, w.y); } }
   else if (UI.mode === 'convoy') { const r = convoyMove(us, w.x, w.y); if (!r.n) say(r.stuck ? 'Tous les véhicules sélectionnés sont immobilisés' : 'Aucun véhicule sélectionné', 'bad'); else { say('Convoi : ' + r.n + ' véhicule' + (r.n > 1 ? 's' : '') + ' en colonne à l’allure du plus lent' + (r.esc ? ', ' + r.esc + ' en escorte' : '') + (r.stuck ? ' ; ' + r.stuck + ' immobilisé' + (r.stuck > 1 ? 's restent' : ' reste') + ' sur place' : ''), r.stuck ? '' : 'good'); ordLog(ordWho(us) + ' : convoi'); marker('move', w.x, w.y); } }
   else if (UI.mode === 'support') { const a = pickUnit(w.x, w.y, true); if (!a || a.team !== G.view || a.kind === 'struct') say('Touchez l’unité alliée à soutenir', 'bad'); else { const n = orderSupport(us, a); say(n ? n + ' en soutien de ' + (a.sq ? 'l’escouade ' + a.sq.name : a.def.name.toLowerCase()) : 'Aucune unité armée à envoyer en soutien', n ? 'good' : 'bad'); if (n) ordLog(ordWho(us) + ' : soutien de ' + (a.sq ? a.sq.name : a.def.name)); } }
   else if (UI.mode === 'amove') { if (queueOn() && us.length) { const c = oqAdd(us, { x: w.x, y: w.y, type: 'amove' }, { f: UI.formation }); marker('amove', w.x, w.y); if (c) ordLog(ordWho(us) + ' : attaque ajoutée à la file'); } else groupMove(myUnits(), w.x, w.y, 'amove'); }
@@ -394,7 +397,7 @@ function initInput() {
     else if (code === 'F9') { e.preventDefault(); const i = Save.latest(); if (i) resumeGame(Save.read(i.slot)); else say('Aucune sauvegarde', 'bad'); }
     else if (code === 'Backspace') { if (G.alert) { G.cam.x = G.alert.x; G.cam.y = G.alert.y; } }
     else if (code === 'KeyQ') { if (myUnits().some(u => u.kind !== 'struct')) setMode('amove'); }
-    else if (code === 'KeyX') { oqClear(myUnits()); for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }
+    else if (code === 'KeyX') { oqClear(myUnits()); coordLeave(myUnits()); for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }
     else if (code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
     else if (code === 'KeyK') cmdPanelToggle();
     else if (code === 'KeyE') doAct('cover');
@@ -517,6 +520,8 @@ function doAct(act, shift) {
   else if (a === 'watch') setMode('watch');
   else if (a === 'watch-x') { setWatch(myUnits(), null); say('Secteur de surveillance levé'); UI.sig = ''; }
   else if (a === 'convoy') setMode('convoy');
+  else if (a === 'csync' || a === 'cbounds' || a === 'cback') setMode(a);
+  else if (a === 'coord-x') { const ps = []; for (const m of myUnits()) { const p = coordOf(m); if (p && !ps.includes(p)) ps.push(p); } for (const p of ps) coordCancel(p); say(ps.length ? 'Coordination annulée : tout le monde s’arrête' : 'Aucune coordination en cours'); UI.sig = ''; }
   else if (a === 'support') setMode('support');
   else if (a === 'support-x') { supportClear(myUnits()); say('Fin du soutien : ordre précédent repris'); UI.sig = ''; }
   else if (a === 'patrol') setMode('patrol');
@@ -675,7 +680,7 @@ function updateHud(dt) {
     const cells = UI.stroke ? UI.stroke.cells : [cellIdx(w.x, w.y)].filter(i => i >= 0), pend = pendingTrench(), ok = new Set(cells.filter(i => trenchCellOK(i, pend)));
     R.trench = { cells, ok, cost: ok.size * UNITS.trench.cost, afford: G.teams[G.view].supply >= ok.size * UNITS.trench.cost };
   } else R.trench = null;
-  if ((UI.mode === 'amove' || UI.mode === 'patrol' || UI.mode === 'drop' || UI.mode === 'support' || UI.mode === 'watch' || UI.mode === 'convoy') && !myUnits().some(u => u.kind !== 'struct')) setMode(null);
+  if ((UI.mode === 'amove' || UI.mode === 'patrol' || UI.mode === 'drop' || UI.mode === 'support' || UI.mode === 'watch' || UI.mode === 'convoy' || UI.mode === 'csync' || UI.mode === 'cbounds' || UI.mode === 'cback') && !myUnits().some(u => u.kind !== 'struct')) setMode(null);
   R.strikeAim = UI.mode === 'strike' ? w : null;
   R.cv.style.cursor = UI.mode ? 'cell' : 'crosshair';
   if (UI.hudT > 0) return; UI.hudT = 0.2;
@@ -756,7 +761,8 @@ function orderButtons() {
     (tr ? `<button class="cmd txt${UI.mode === 'drop' ? ' on' : ''}" data-act="drop" data-tip="Déposer|Le transport roule jusqu’au point choisi, puis tout le monde descend.">Déposer</button>` : '') + '</div>';
   { const inf = us.filter(m => m.kind === 'inf'), st = inf.length ? inf[0].stance || 'auto' : '', same = inf.every(m => (m.stance || 'auto') === st);
     if (inf.length) c += '<div class="cgrp"><span class="cl">Posture</span>' + [['auto', 'Auto'], ['stand', 'Debout'], ['crouch', 'Accroupi'], ['prone', 'Couché']].map(([v, l]) => `<button class="cmd txt sm${same && st === v ? ' on' : ''}" data-act="stance:${v}" data-tip="Posture ${l.toLowerCase()}|Auto : le soldat choisit. Accroupi : cible plus petite, allure × 0,7. Couché : cible encore plus petite, on rampe. Aucune posture ne protège comme un abri.">${l}</button>`).join('') + '</div>';
-    c += `<div class="cgrp"><span class="cl">Secteur</span><button class="cmd txt${UI.mode === 'watch' ? ' on' : ''}" data-act="watch" data-tip="Secteur de surveillance|Touchez ensuite un point : la sélection se tourne vers lui et choisit ses abris face à lui.">Surveiller</button>` + (us.some(m => m.watch) ? `<button class="cmd txt" data-act="watch-x" data-tip="Lever le secteur|Les unités reprennent leur surveillance habituelle.">Lever</button>` : '') + (us.some(m => m.kind === 'veh') ? `<button class="cmd txt${UI.mode === 'convoy' ? ' on' : ''}" data-act="convoy" data-tip="Convoi|Les véhicules sélectionnés roulent en colonne à l’allure du plus lent ; l’infanterie sélectionnée les escorte. Les véhicules immobilisés restent sur place.">Convoi</button>` : '') + '</div>'; }
+    c += `<div class="cgrp"><span class="cl">Secteur</span><button class="cmd txt${UI.mode === 'watch' ? ' on' : ''}" data-act="watch" data-tip="Secteur de surveillance|Touchez ensuite un point : la sélection se tourne vers lui et choisit ses abris face à lui.">Surveiller</button>` + (us.some(m => m.watch) ? `<button class="cmd txt" data-act="watch-x" data-tip="Lever le secteur|Les unités reprennent leur surveillance habituelle.">Lever</button>` : '') + (us.some(m => m.kind === 'veh') ? `<button class="cmd txt${UI.mode === 'convoy' ? ' on' : ''}" data-act="convoy" data-tip="Convoi|Les véhicules sélectionnés roulent en colonne à l’allure du plus lent ; l’infanterie sélectionnée les escorte. Les véhicules immobilisés restent sur place.">Convoi</button>` : '') + '</div>';
+    c += `<div class="cgrp"><span class="cl">Coordination</span><button class="cmd txt${UI.mode === 'csync' ? ' on' : ''}" data-act="csync" data-tip="Assaut synchronisé|Touchez l’objectif : chaque groupe gagne un point de rassemblement à distance d’assaut, attend les autres, puis tous partent ensemble. Un groupe immobilisé ou détruit n’est plus attendu.">Synchro</button><button class="cmd txt${UI.mode === 'cbounds' ? ' on' : ''}" data-act="cbounds" data-tip="Progression par bonds|Un groupe avance d’un bond pendant que les autres s’abritent et l’appuient, puis on alterne jusqu’à l’objectif.">Bonds</button><button class="cmd txt${UI.mode === 'cback' ? ' on' : ''}" data-act="cback" data-tip="Retrait coordonné|Vers le point touché : un groupe décroche pendant que les autres tiennent, puis on alterne.">Repli</button>` + (us.some(m => m.coordId) ? `<button class="cmd txt" data-act="coord-x" data-tip="Annuler la coordination|Tout le plan s’arrête. Pour retirer un seul groupe, donnez-lui simplement un autre ordre.">Annuler</button>` : '') + '</div>'; }
   if (sq.length || (one && one.sq)) { c += '<div class="cgrp"><span class="cl">Escouade</span>';
     if (sq.length) c += `<button class="cmd txt" data-act="regroup" data-tip="Regrouper|L’escouade se reforme autour de son chef, dans sa formation.">Regrouper</button>`;
     if (sq.length >= 2) c += `<button class="cmd txt" data-act="merge" data-tip="Fusionner|Les escouades sélectionnées n’en font plus qu’une, sous le nom de la plus nombreuse.">Fusionner</button>`;

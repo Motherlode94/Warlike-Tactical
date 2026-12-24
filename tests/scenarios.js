@@ -9,7 +9,7 @@ const WT = { MAP_SEED: 7, results: [], done: false };
 WT.fresh = function (seed) {
   Math.random = mulberry32(seed);
   initGame({ seed: WT.MAP_SEED, demo: true, reveal: true });
-  G.paused = true; for (const T of G.teams) T.ai = false;
+  G.paused = true; for (const T of G.teams) T.ai = false; G.ablCrew = false; G.ablMission = false;
   for (const u of G.units) if (u.kind !== 'struct') u.dead = true;
   G.squads = []; G.projs.length = 0;
   WT.run(0.2);
@@ -211,7 +211,7 @@ WT.scenarios = [
     return { ok: esq >= 1 && !(T.refused > 0) && av > 120, detail: `${esq} esquive(s) sous ordre impératif, ${T.refused || 0} refus, ${us.filter(WT.out).length}/4 hors de combat, le plus avancé a progressé de ${av} px vers le but` };
   } },
   { id: 'vehicule_se_replie', titre: 'Un blindé très touché se replie, sauf ordre impératif', seed: 304, run() {
-    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; const r = [];
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; const r = []; G.ablCrew = true;   // on mesure la décision de repli, pas les pertes d'équipage (scénario « equipage_sieges »)
     const tr = WT.spawn('repair_truck', 0, L.x, L.y, true), f2 = WT.spawn('machinegunner', 1, L.x + 200, L.y, true); f2.manualT = 1e9; f2.hp = f2.maxHp = 9e5; tr.hp = tr.maxHp = 9e4; let camion = 0, replis = 0; const w0 = G.teams[0].vehWd || 0;
     for (let i = 0; i < 240; i++) { simStep(1 / 30); f2.path = null; f2.want = null; f2.coverGo = false; camion = Math.max(camion, Math.round(dist(tr.x, tr.y, f2.x, f2.y) - 200)); } replis = (G.teams[0].vehWd || 0) - w0;
     tr.dead = true; f2.dead = true; WT.run(0.3);
@@ -719,6 +719,73 @@ WT.scenarios = [
     // véhicule abandonné : on demande un équipage, les fantassins libres les plus proches le reprennent
     const ab = WT.spawn('apc', 0, L.x + 200, L.y + 140); ab.abandoned = true; ab.holdFire = true; const libres = [0, 1, 2].map(k => WT.spawn('rifleman', 0, L.x + 120 - k * 20, L.y + 200, true)), need = crewNeed(ab), n = crewSend(ab); WT.run(20); const repris = !ab.abandoned;
     return { ok: r.n === 3 && r.stuck === 1 && r.esc === 2 && vmax <= lent * 1.15 && arrives === 3 && etal < 260 && reste && escorte && n === need && repris, detail: `convoi de 3 véhicules (le plus lent : ${Math.round(lent)} px/s) : vitesse maximale observée ${Math.round(vmax)} px/s, ${arrives} arrivés en ${t} s, colonne étalée sur ${Math.round(etal)} px ; véhicule en panne sèche : ${reste ? 'laissé sur place et signalé' : 'A BOUGÉ'} ; ${r.esc} fantassins en escorte : ${escorte ? 'oui' : 'NON'} ; véhicule abandonné : ${n} envoyés pour ${need} places d’équipage, ${repris ? 'repris' : 'TOUJOURS ABANDONNÉ'}` };
+  } },
+  { id: 'equipage_sieges', titre: 'Sièges d’équipage : pertes, réaffectation automatique, relève d’un blessé, transfert, véhicule sans valide', seed: 741, run() {
+    const L = WT.openLine(620) || WT.openLine(520) || WT.openLine(400); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; G.cheat.freeze = true;
+    const tk = WT.spawn('tank', 0, L.x, L.y), S = crewSeats(tk), roles = S.map(x => x.r).join('+'); tk.crewEvacAuto = false;
+    // conducteur tué : le chef prend le volant, quatre secondes d'échange, puis le char roule
+    S[0].s = 0; crewAuto(tk); crewEval(tk); const busy = tk.noDrv, drvOk = S[0].s === 1 && S[2].s === 0; WT.run(5); const x0 = tk.x; orderMove(tk, L.x + 200, L.y, 'move'); WT.run(6); const roule = tk.x - x0 > 40; orderStop(tk);
+    // tireur blessé, plus de chef pour le relever : le char ne tire plus
+    S[1].s = 2; crewAuto(tk); crewEval(tk); const cible = WT.spawn('apc', 1, tk.x + 260, L.y); cible.holdFire = true; cible.crewAuto = false; const hp0 = cible.hp; WT.run(8); const muet = tk.noGun && cible.hp === hp0;
+    // on sort le blessé, un fantassin vient tenir le poste : le char tire de nouveau
+    const n0 = G.units.length, ev = crewEvac(tk), blesse = G.units.find(u => u.type === 'crewman' && u.down && u.fromV === tk.id); const f = WT.spawn('rifleman', 0, tk.x - 50, L.y + 40, true); f.holdFire = true; const nf = crewFill(tk); WT.run(12); const releve = S[1].s === 1 && f.dead && !tk.noGun, tire = cible.dead || cible.hp < hp0;
+    // transfert d'un véhicule à l'autre
+    const a = WT.spawn('apc', 0, L.x - 80, L.y + 120), b = WT.spawn('apc', 0, L.x + 20, L.y + 120); a.holdFire = b.holdFire = true; crewSeats(b)[1].s = 0; crewEval(b); const okT = crewTransfer(a, 1, b); WT.run(10); const transfert = okT && crewVacant(b) === 0 && crewVacant(a) === 1;
+    // plus aucun valide : le véhicule reste sur place et peut être repris
+    const c = WT.spawn('apc', 0, L.x - 80, L.y - 120); c.crewAuto = false; for (const x of crewSeats(c)) x.s = 0; crewEmpty(c); const vide = c.abandoned; const r2 = [0, 1].map(k => WT.spawn('rifleman', 0, c.x - 40, c.y - 30 - k * 16, true)); crewSend(c); WT.run(10); const repris = !c.abandoned && crewValid(c) === 2;
+    // statistique des coups pénétrants : une part seulement touche l'équipage
+    let hits = 0; for (let k = 0; k < 400; k++) { const v = { def: UNITS.tank, maxHp: 100, team: 1, seats: [{ r: 'drv', s: 1 }, { r: 'gun', s: 1 }, { r: 'cmd', s: 1 }], crewAuto: false }; crewHit(v, 20); if (crewVacant(v)) hits++; }
+    const ok = roles === 'drv+gun+cmd' && busy && drvOk && roule && muet && ev === 1 && !!blesse && nf === 1 && releve && tire && transfert && vide && repris && hits > 40 && hits < 130;
+    return { ok, detail: `char : sièges ${roles} ; conducteur tué → chef au volant ${drvOk ? 'oui' : 'NON'}, immobile pendant l’échange ${busy ? 'oui' : 'NON'}, roule ensuite ${roule ? 'oui' : 'NON'} ; tireur blessé sans relève : ${muet ? 'ne tire plus' : 'TIRE ENCORE'} ; blessé sorti ${ev} (à terre : ${blesse ? 'oui' : 'NON'}), ${nf} fantassin envoyé, poste repris ${releve ? 'oui' : 'NON'}, tir repris ${tire ? 'oui' : 'NON'} ; transfert entre véhicules ${transfert ? 'oui' : 'NON'} ; sans valide : ${vide ? 'abandonné' : 'ACTIF'}, repris par deux fantassins ${repris ? 'oui' : 'NON'} ; coups à 20 % de la coque : ${hits}/400 touchent l’équipage` };
+  } },
+  { id: 'coordination_groupes', titre: 'Assaut synchronisé, bonds alternés, retrait coordonné, annulation individuelle et collective, groupe immobilisé', seed: 742, run() {
+    const L = WT.openLine(620) || WT.openLine(520); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; G.cheat.freeze = true;
+    const sq = (x, y) => { const us = [0, 1, 2, 3].map(k => { const u = WT.spawn('rifleman', 0, x + (k % 2) * 18, y + Math.floor(k / 2) * 18, true); u.holdFire = true; return u; }); makeSquad(0, us); return us; };
+    const tx = L.x + 600, ty = L.y, near = us => us.some(u => dist(u.x, u.y, tx, ty) < 150);
+    // sans coordination : le groupe proche arrive bien avant l'autre
+    let A = sq(L.x + 300, L.y - 60), B = sq(L.x - 20, L.y + 60); squadAdvance(A[0].sq, tx, ty - 50, 'amove'); squadAdvance(B[0].sq, tx, ty + 50, 'amove'); let ta = -1, tb = -1, t = 0; while (t < 60 && (ta < 0 || tb < 0)) { WT.run(0.5); t += 0.5; if (ta < 0 && near(A)) ta = t; if (tb < 0 && near(B)) tb = t; } const ecart0 = Math.abs(ta - tb);
+    for (const u of A.concat(B)) u.dead = true; WT.run(0.2);
+    // synchronisé : rassemblement à distance d'assaut, attente, départ commun
+    A = sq(L.x + 300, L.y - 60); B = sq(L.x - 20, L.y + 60); const p = coordStart(A.concat(B), tx, ty, 'sync'); let rally = p.phase === 'rally', goT = -1; ta = tb = -1; t = 0; while (t < 90 && (ta < 0 || tb < 0)) { WT.run(0.5); t += 0.5; if (goT < 0 && p.phase === 'end') goT = t; if (ta < 0 && near(A)) ta = t; if (tb < 0 && near(B)) tb = t; } const ecart1 = Math.abs(ta - tb), pasAvant = Math.min(ta, tb) >= goT && goT > 0;
+    for (const u of A.concat(B)) u.dead = true; WT.run(0.2); G.coord = [];
+    // bonds : un seul groupe en mouvement à la fois pour l'essentiel, les deux arrivent
+    A = sq(L.x, L.y - 60); B = sq(L.x, L.y + 60); const pb = coordStart(A.concat(B), tx, ty, 'bounds'); let both = 0, one = 0; t = 0; const mv = us => us.filter(u => u.moving).length >= 2; while (t < 150 && G.coord.includes(pb)) { WT.run(0.5); t += 0.5; const a = mv(A), b = mv(B); if (a && b) both++; else if (a || b) one++; } const bonds = pb.legs >= 3 && one > both * 2 && near(A) && near(B), tBonds = t;
+    // retrait coordonné vers l'arrière, puis annulations
+    const pr = coordStart(A.concat(B), L.x, L.y, 'back'); t = 0; while (t < 150 && G.coord.includes(pr)) { WT.run(0.5); t += 0.5; } const retrait = A.concat(B).every(u => dist(u.x, u.y, L.x, L.y) < 220);
+    const C = [0, 1].map(k => { const v = WT.spawn('apc', 0, L.x + 40, L.y + 150 + k * 60); v.holdFire = true; return v; }), ps = coordStart(A.concat(B).concat(C), tx, ty, 'sync'), ng = ps.groups.length; WT.run(1); for (const v of C) { v.immob = true; v.path = null; v.want = null; }   // le groupe de véhicules est immobilisé en route : on ne l'attend pas
+    t = 0; while (t < 90 && ps.phase === 'rally') { WT.run(0.5); t += 0.5; } const sansEux = ps.phase === 'end' && t < 80;
+    coordLeave(A); const seul = !coordOf(A[0]) && coordOf(B[0]) === ps; coordCancel(ps); WT.run(0.5); const stop = !G.coord.length && B.every(u => !u.coordId && !u.path);
+    const ok = ecart0 > 4 && rally && ecart1 < ecart0 * 0.5 && ecart1 <= 3.5 && pasAvant && bonds && retrait && ng === 3 && sansEux && seul && stop;
+    return { ok, detail: `arrivée des deux escouades, sans coordination : ${ecart0} s d’écart ; synchronisée : ${ecart1} s (départ commun à ${goT} s, personne avant : ${pasAvant ? 'oui' : 'NON'}) ; bonds : ${pb.legs} bonds en ${tBonds} s, un seul groupe en mouvement ${one} demi-secondes contre ${both} à deux, arrivés ${bonds ? 'oui' : 'NON'} ; retrait coordonné ${retrait ? 'oui' : 'NON'} ; ${ng} groupes dont des véhicules immobilisés en route : départ sans eux ${sansEux ? 'oui' : 'NON'} ; annulation d’un groupe ${seul ? 'oui' : 'NON'}, du plan ${stop ? 'oui' : 'NON'}` };
+  } },
+  { id: 'relief_terrain', titre: 'Relief : crête qui coupe la vue, défilement, observation d’en haut, pente, talus et à-pic, carte plate inchangée', seed: 743, run() {
+    const L = WT.openLine(620) || WT.openLine(520); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; G.cheat.freeze = true;
+    const cx0 = Math.floor(L.x / CELL), cy0 = Math.floor(L.y / CELL), X = k => (cx0 + k) * CELL + 12, plat = ray(X(2), L.y, X(20), L.y, 0, 0), platLibre = !plat.blocked && !World.relief && !plat.hill;
+    const flatT = (() => { const u = WT.spawn('rifleman', 0, X(2), L.y, true); u.holdFire = true; orderMove(u, X(12), L.y, 'move'); let t = 0; while (t < 60 && dist(u.x, u.y, X(12), L.y) > 12) { WT.run(0.25); t += 0.25; } const f = u.fat; u.dead = true; return { t, f }; })();
+    // une crête nord-sud de 12 m au milieu de la ligne
+    const ridge = (h, w) => { reliefReset(); World.relief = true; for (let y = 0; y < GH; y++) for (let k = -Math.ceil(w * 3); k <= Math.ceil(w * 3); k++) { const x = cx0 + 11 + k; if (x >= 0 && x < GW) World.elev[x + y * GW] = h * Math.exp(-(k * k) / (2 * w * w)); } reliefSteep(); };
+    World.keep.fill(0); ridge(12, 2.2); const R = (a, b) => { const r = ray(a, L.y, b, L.y, 0, 0); return { blocked: r.blocked, hill: r.hill, cover: r.cover }; }, r1 = R(X(2), X(20)), coupe = r1.blocked && r1.hill, r2 = R(X(11), X(20)), haut = !r2.blocked, r3 = R(X(2), X(11) + 18), defile = !r3.blocked && r3.cover >= 0.5, sym = ray(X(20), L.y, X(2), L.y, 0, 0).blocked;
+    // observation : la même cible immobile, vue d'en haut mais pas à la même distance à plat
+    const obs = WT.spawn('rifleman', 0, X(11), L.y, true), V = obs.def.vision * (G.visMul || 1), e = WT.spawn('rifleman', 1, X(11) + V + 60, L.y, true); obs.holdFire = e.holdFire = true; G.reveal = false; e.seenAt[0] = -99; e.everSeen[0] = false; WT.run(1); const vuHaut = G.time - e.seenAt[0] < 1.2;
+    reliefReset(); e.seenAt[0] = -99; WT.run(1); const vuPlat = G.time - e.seenAt[0] < 1.2; obs.dead = e.dead = true; G.reveal = true;
+    // montée : plus lent et plus fatigant qu'à plat
+    ridge(12, 2.2); const up = WT.spawn('rifleman', 0, X(2), L.y, true); up.holdFire = true; orderMove(up, X(12), L.y, 'move'); let tu = 0; while (tu < 90 && dist(up.x, up.y, X(12), L.y) > 12) { WT.run(0.25); tu += 0.25; } const fu = up.fat; up.dead = true;
+    // talus (véhicules) et à-pic (tous) : une marche nord-sud avec une seule brèche
+    const step = h => { reliefReset(); World.relief = true; for (let y = 0; y < GH; y++) for (let x = cx0 + 11; x < Math.min(GW, cx0 + 17); x++) World.elev[x + y * GW] = h * (1 - (x - cx0 - 11) / 6); for (let x = cx0 + 8; x < cx0 + 18; x++) for (const dy of [-8, -7, -6, -5, -4]) World.elev[x + (cy0 + dy) * GW] = 0; reliefSteep(); };
+    World.keep.fill(0); const plen = p => { p = [{ x: X(4), y: L.y }].concat(p); let l = 0; for (let i = 1; i < p.length; i++) l += dist(p[i - 1].x, p[i - 1].y, p[i].x, p[i].y); return l; }, cross = veh => { const p = findPath(X(4), L.y, X(20), L.y, veh); return p ? Math.round(plen(p)) : -1; }, direct = X(20) - X(4);
+    step(7); const talusN = [0, 1, 2].map(k => World.steep[cx0 + 10 + k + cy0 * GW]).join(''), vT = cross(true), iT = cross(false); step(12); const picN = [0, 1, 2].map(k => World.steep[cx0 + 10 + k + cy0 * GW]).join(''), iP = cross(false);
+    const tank = WT.spawn('tank', 0, X(4), L.y); tank.holdFire = true; orderMove(tank, X(20), L.y, 'move'); let passe = false, t = 0; while (t < 40) { WT.run(0.5); t += 0.5; const ci = cellIdx(tank.x, tank.y); if (World.steep[ci] && Math.abs(Math.floor(tank.y / CELL) - cy0) < 3) passe = true; } tank.dead = true;
+    // carte générée : relief réel, symétrique, tout reste accessible
+    reliefReset(); genRelief(WT.MAP_SEED); const gen = World.elevMax > 8, symG = Math.abs(World.elev[30 + 40 * GW] - World.elev[GW - 1 - 30 + 40 * GW]) < 0.01, reach = reliefReach(true) && reliefReach(false); reliefReset(); World.navDirty = true;
+    const ok = platLibre && coupe && sym && haut && defile && vuHaut && !vuPlat && tu > flatT.t && fu > flatT.f * 1.2 && vT > direct * 1.2 && iT < direct * 1.15 && iP > direct * 1.2 && !passe && gen && symG && reach;
+    return { ok, detail: `carte plate : vue libre ${platLibre ? 'oui' : 'NON'} ; crête de 12 m : vue coupée ${coupe ? 'oui' : 'NON'} dans les deux sens ${sym ? 'oui' : 'NON'}, depuis le sommet la vue porte ${haut ? 'oui' : 'NON'}, cible juste derrière la crête : abri ${r3.cover.toFixed(2)} ; cible à ${Math.round(V + 60)} px (portée de vue ${Math.round(V)}) : vue d’en haut ${vuHaut ? 'oui' : 'NON'}, à plat ${vuPlat ? 'OUI' : 'non'} ; 240 px à plat ${flatT.t} s, en montée ${tu} s, fatigue ${flatT.f.toFixed(3)} → ${fu.toFixed(3)} ; talus de 7 m (cases ${talusN}) : véhicule ${vT} px pour ${direct} px en ligne droite, fantassin ${iT} px ; à-pic de 12 m (cases ${picN}) : fantassin ${iP} px ; char envoyé tout droit : ${passe ? 'A FRANCHI' : 'contourne'} ; carte générée : sommet ${gen ? 'oui' : 'NON'}, symétrique ${symG ? 'oui' : 'NON'}, tout accessible ${reach ? 'oui' : 'NON'}` };
+  } },
+  { id: 'ia_mission', titre: 'IA de mission : détruire puis se replier, escorter un convoi sans le distancer, comparaison sans directive', seed: 744, run() {
+    const play = (m, seed, abl, sec) => { Math.random = mulberry32(seed); initGame({ seed, mode: m }); G.ablMission = !!abl; G.paused = false; G.teams[0].ai = true; G.teams[0].firstWave = 4; const tr = G.units.filter(u => u.evt === 1); let lead = 0; for (let i = 0; i < 30 * sec && !G.over; i++) { simStep(1 / 30); if (tr.length && i % 30 === 0 && i < 30 * 25) { const v = tr.filter(u => !u.dead), arm = G.units.filter(u => !u.dead && !u.down && u.team === 0 && u.kind === 'inf' && u.evt !== 1); for (const x of v) lead = Math.max(lead, Math.min(...arm.map(a => dist(a.x, a.y, x.x, x.y)))); } }
+      return { won: !!G.over && G.over.winner === 0, done: Object.keys(G.mission.done).join('+'), t: Math.round(G.time), lead: Math.round(lead), alive: tr.filter(u => !u.dead).length, T: G.teams[0] }; };
+    const an = play('m_ev_an', 21, false, 400), an0 = play('m_ev_an', 21, true, 400), no = play('m_ev_noel', 7, false, 240), no0 = play('m_ev_noel', 7, true, 240), att = (no.T.halts || 0) + (no.T.waits || 0); G.ablMission = false;
+    const ok = an.won && an.done === 'radar+retour' && !an0.won && no.won && no.alive >= 2 && att >= 1;
+    return { ok, detail: `« Minuit moins une » jouée par l’IA : ${an.won ? 'gagnée' : 'PERDUE'} en ${an.t} s (${an.done}) ; sans directive de mission : ${an0.won ? 'GAGNÉE' : 'non gagnée'} en ${an0.t} s (${an0.done || 'aucun objectif'}) ; « Convoi de Noël » : ${no.won ? 'gagnée' : 'PERDUE'} en ${no.t} s, ${no.alive}/3 camions, ${att} arrêt(s) pour attendre l’escorte ou laisser passer une menace, ${no.T.reroutes || 0} changement(s) d’itinéraire ; sans directive : ${no0.won ? 'gagnée aussi' : 'non gagnée'} en ${no0.t} s, ${no0.alive}/3 camions` };
   } },
   { id: 'missions_evenements', titre: 'Six missions d’événement : terrain et météo propres, objectifs jouables, victoire et échec', seed: 735, run() {
     const go = id => { Math.random = mulberry32(735); initGame({ seed: WT.MAP_SEED, mode: id }); G.paused = false; G.cheat.freeze = true; for (const u of G.units) if (u.kind !== 'struct') u.holdFire = true; WT.run(2); }, out = []; let ok = true; const note = (n, v, d) => { ok = ok && v; out.push(n + ' : ' + (v ? d : 'ÉCHEC (' + d + ')')); };

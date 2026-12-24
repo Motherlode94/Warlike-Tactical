@@ -26,7 +26,7 @@ function initGame(opts) {
   if (CU) envSet(CU.wx || 'clear', CU.night, CU.wxK, CU.theme);
   const MI = (typeof MISSIONS !== 'undefined' && MISSIONS[mode]) || null; G.mission = MI ? { id: mode, done: {}, ev: 0, hold: 0, lose: 0 } : null;
   if (MI && MI.env) envSet(MI.env.weather || 'clear', MI.env.night, MI.env.k, MI.env.theme);   // une mission d'événement fixe son terrain et sa météo
-  genMap(G.seed, NT, MI ? MI.map : CU ? CU.map : undefined); World.decals = [];
+  G.mapKind = MI ? MI.map : CU ? CU.map : opts.relief ? 'hills' : undefined; genMap(G.seed, NT, G.mapKind); World.decals = [];
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
   G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; if (NT > 2) G.teams.push(mkTeam(2, true, diff), mkTeam(3, true, diff));
   G.teams.forEach((T, t) => { T.fac = CU ? (CU.armies[t].fac ? 1 : 0) : (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });
@@ -103,7 +103,7 @@ function simStep(dt) {
   if (G.smokes.length) { for (const m of G.smokes) m.t += dt; if (G.smokes[0].t > G.smokes[0].T) G.smokes = G.smokes.filter(m => m.t <= m.T); }
   G.moraleT = (G.moraleT || 0) - dt; if (G.moraleT <= 0) { G.moraleT = 1; squadMorale(); }
   G.condT = (G.condT || 0) - dt; if (G.condT <= 0) { G.condT = 0.5; conditionTick(0.5); }
-  G.oqT = (G.oqT || 0) - dt; if (G.oqT <= 0) { G.oqT = 0.5; oqTick(); }
+  G.oqT = (G.oqT || 0) - dt; if (G.oqT <= 0) { G.oqT = 0.5; oqTick(); crewTick(); coordTick(); }
   G.dodgeT = (G.dodgeT || 0) - dt; if (G.dodgeT <= 0) { G.dodgeT = 0.25; dodgeIncoming(); }
   G.aiSupT = (G.aiSupT || 0) - dt; if (G.aiSupT <= 0) { G.aiSupT = 2; aiSupport(); }
   G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); droneLinks(0.5); cheatTick(); }
@@ -234,10 +234,11 @@ function aiThink(T, dt) {
   }
   T.squads = T.squads.filter(s => { s.units = s.units.filter(u => !u.dead); if (!s.units.length) { s.dead = true; return false; } return true; });
   const defend = G.time - T.hqHitT < 12, lose = G.points.filter(p => p.owner !== team), owned = G.points.length - lose.length;
+  const MD = aiMissionDir(T);
   T.squads.forEach((s, si) => {
     let cx = 0, cy = 0, n = 0; for (const u of s.units) { if (u.down) continue; cx += u.x; cy += u.y; n++; } if (!n) return; cx /= n; cy /= n; s.cx = cx; s.cy = cy;
-    let obj = null;
-    if (defend && si === 0) obj = { x: hq.x + dir * 160, y: hq.y, key: 'def' };
+    let obj = MD ? aiMissionObj(T, MD, s, si, cx, cy) : null;
+    if (obj) { /* directive de mission */ } else if (defend && si === 0) obj = { x: hq.x + dir * 160, y: hq.y, key: 'def' };
     else {
       if (ehq && G.time > 300 && (!lose.length || (owned >= 3 && s.units.length >= 8 && si % 2 === 0) || G.time > 900)) obj = { x: ehq.x - dir * 60, y: ehq.y, key: 'hq' };
       if (!obj && lose.length) {
@@ -250,14 +251,16 @@ function aiThink(T, dt) {
     s.objT -= 1.2;
     if (s.objT <= 0) {
       s.objT = 6;
-      const go = [], q = s.q && s.q.members.length ? s.q : null, point = obj.key !== 'hq' && obj.key !== 'def';
+      const go = [], q = s.q && s.q.members.length ? s.q : null, point = obj.key !== 'hq' && obj.key !== 'def' && !obj.free;
+      if (obj.mode === 'move') { aiMissionMove(s, q, obj); s.objT = 4; return; }
+      if (obj.stay) { s.objT = 2; return; }
       if (q && !q.adv) for (const v of q.members) if (!v.dead && v.pax && v.pax.length) unloadVehicle(v);   // personne ne reste enfermé à l'arrêt
       if (q && (G.time - (q.refT || -99) < 15 || G.time < (q.holdT || 0))) { s.objT = 4; return; }
       if (q && G.time <= 720 && !G.ablRest && condTired(q)) { if (!q.resting) { q.resting = true; T.rests = (T.rests || 0) + 1; for (const u of q.members) if (!u.dead && !u.down && u.kind === 'inf' && G.time - u.fireT > 4) { orderStop(u); u.rest = true; } } s.objT = 6; return; } else if (q) q.resting = false;   // rotation : l'escouade épuisée souffle, les autres continuent   // elle vient de refuser d'avancer : on ne la relance pas dans la foulée
       if (q) {   // l'escouade reçoit un seul ordre ; marche, bonds et déploiement final sont gérés par elle
         const lv = q.members.filter(u => !u.dead && !u.down); let qx = 0, qy = 0; for (const u of lv) { qx += u.x; qy += u.y; }
         const far = lv.length && dist(qx / lv.length, qy / lv.length, obj.x, obj.y) > 170;
-        if (lv.length && ((q.adv && q.adv.key !== obj.key) || (!q.adv && (q.aiKey !== obj.key || far)))) { squadAdvance(q, obj.x - (point ? 0 : dir * 50), obj.y, 'amove', point ? { r: 108, key: obj.key } : null); q.adv.key = obj.key; q.aiKey = obj.key; }
+        if (lv.length && ((q.adv && q.adv.key !== obj.key) || (!q.adv && (q.aiKey !== obj.key || far)))) { squadAdvance(q, obj.x - (point || obj.free ? 0 : dir * 50), obj.y, 'amove', point ? { r: 108, key: obj.key } : null); q.adv.key = obj.key; q.aiKey = obj.key; }
       }
       s.units.forEach((u, i) => {
         if (u.down || u.retreat || u.def.kamikaze || u.def.orbit || (q && u.sq === q)) return;
@@ -270,6 +273,7 @@ function aiThink(T, dt) {
       if (go.length) secureArea(go, obj.x, obj.y, 108, team, obj.key);   // un point de contrôle se tient en défense périmétrique
     }
   });
+  if (MD) aiMissionTick(T, MD, mine);
   // --- soutien ---
   const lead = T.squads.find(s => s.cx !== undefined), anchor = lead ? { x: lead.cx, y: lead.cy } : { x: hq.x + dir * 210, y: hq.y };
   const bk = Math.atan2(hq.y - anchor.y, hq.x - anchor.x);

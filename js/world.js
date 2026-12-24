@@ -59,7 +59,7 @@ function addZone(x, y, r, val) {
 // ---------- Ligne de tir : renvoie blocage + couvert de la cible ----------
 const RAY = { blocked: false, cover: 0, hx: 0, hy: 0 };
 function ray(sx, sy, tx, ty, ignA, ignB) {
-  RAY.blocked = false; RAY.cover = 0;
+  RAY.blocked = false; RAY.cover = 0; RAY.hill = false;
   const dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy); if (d < 1) return RAY;
   const n = Math.ceil(d / 9); let last = -1;
   for (let s = 1; s < n; s++) {
@@ -73,6 +73,7 @@ function ray(sx, sy, tx, ty, ignA, ignB) {
     const c = dt < 54 ? o.cover : o.cover * 0.4; // couvert plein si la cible est juste derrière
     if (c > RAY.cover) { RAY.cover = c; RAY.hx = x; RAY.hy = y; }
   }
+  if (World.relief && d > 30) { reliefRay(sx, sy, tx, ty, d, ignA, ignB); if (RAY.blocked) return RAY; }
   // un écran de fumée coupe la vue et le tir direct, sauf à bout portant
   if (G.smokes && G.smokes.length && d > 60) for (const m of G.smokes) { if (m.t < 0.7) continue; const L = dx * dx + dy * dy, k = clamp(((m.x - sx) * dx + (m.y - sy) * dy) / L, 0, 1); if (Math.hypot(m.x - (sx + dx * k), m.y - (sy + dy * k)) < m.r * 0.85) { RAY.blocked = true; RAY.hx = sx + dx * k; RAY.hy = sy + dy * k; return RAY; } }
   return RAY;
@@ -123,7 +124,7 @@ function nearestFree(cx, cy, veh) {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
       const x = cx + dx, y = cy + dy; if (!inb(x, y)) continue; const i = x + y * GW;
-      if (b[i] || (veh && (v[i] || World.trench[i]))) continue; const d = dx * dx + dy * dy + Math.random() * 0.5; if (d < bd) { bd = d; best = i; }
+      if (b[i] || (veh && (v[i] || World.trench[i])) || World.steep[i] > (veh ? 0 : 1)) continue; const d = dx * dx + dy * dy + Math.random() * 0.5; if (d < bd) { bd = d; best = i; }
     }
     if (best >= 0) return best;
   }
@@ -135,13 +136,13 @@ function lineFree(ax, ay, bx, by, veh) {
   const hw = veh ? 17 : 6, px = -dy / (d || 1) * hw, py = dx / (d || 1) * hw, b = World.block;
   for (let s = 0; s <= n; s++) {
     const x = ax + dx * s / n, y = ay + dy * s / n;
-    for (let k = -1; k <= 1; k++) { const i = cellIdx(x + px * k, y + py * k); if (i < 0 || b[i] || (veh && World.trench[i])) return false; }
+    for (let k = -1; k <= 1; k++) { const i = cellIdx(x + px * k, y + py * k); if (i < 0 || b[i] || (veh && World.trench[i]) || World.steep[i] > (veh ? 0 : 1)) return false; }
   }
   return true;
 }
 function findPath(sx, sy, tx, ty, veh) {
   if (World.navDirty) rebuildNav();
-  const b = World.block, v = World.vblock, tr = World.trench;
+  const b = World.block, v = World.vblock, tr = World.trench, st = World.steep, el = World.elev, rl = World.relief, stMax = veh ? 0 : 1;
   const scx = clamp(Math.floor(sx / CELL), 0, GW - 1), scy = clamp(Math.floor(sy / CELL), 0, GH - 1), start = scx + scy * GW;
   const tcx = clamp(Math.floor(tx / CELL), 0, GW - 1), tcy = clamp(Math.floor(ty / CELL), 0, GH - 1);
   const goal = nearestFree(tcx, tcy, veh); if (goal < 0) return null;
@@ -160,9 +161,9 @@ function findPath(sx, sy, tx, ty, veh) {
     const cx = c % GW, cy = (c - cx) / GW, gc = g[c];
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (!inb(nx, ny)) continue;
-      const ni = nx + ny * GW; if (b[ni] || closed[ni] === cur || (veh && tr[ni])) continue;
+      const ni = nx + ny * GW; if (b[ni] || closed[ni] === cur || (veh && tr[ni]) || st[ni] > stMax) continue;
       if (dx && dy && (b[cx + dx + cy * GW] || b[cx + ny * GW])) continue;
-      let cost = (dx && dy) ? 1.4142 : 1; if (veh && v[ni]) cost += 7; if (World.ford[ni]) cost += 2.5;
+      let cost = (dx && dy) ? 1.4142 : 1; if (veh && v[ni]) cost += 7; if (World.ford[ni]) cost += 2.5; if (rl) { const up = el[ni] - el[c]; cost += up > 0 ? up * (veh ? 0.9 : 0.5) : -up * 0.15; }
       const ng = gc + cost;
       if (open[ni] === cur && ng >= g[ni]) continue;
       g[ni] = ng; par[ni] = c; open[ni] = cur; const h = H(nx, ny); heap.push(ng + h * 1.05, ni);
@@ -188,7 +189,7 @@ function findPath(sx, sy, tx, ty, veh) {
 // ============================================================
 function genMap(seed, nTeams, kind) {
   World.snow = typeof G !== 'undefined' && typeof envSnowy === 'function' && envSnowy(); World.theme = typeof envTheme === 'function' ? envTheme() : 'autumn';
-  World.map = kind || 'classic'; if (kind === 'airfield') return genAirfield(seed);
+  World.map = kind || 'classic'; if (typeof reliefReset === 'function') reliefReset(); if (kind === 'airfield') return genAirfield(seed);
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
   World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
   const M = cx => GW - 1 - cx;
@@ -296,6 +297,7 @@ function genMap(seed, nTeams, kind) {
   for (const yy of [43, 44, 45, 46, 54, 55, 56, 57]) { raw('sandbag', 26, yy); raw('sandbag', M(26), yy); }
   for (const xx of [20, 21, 22, 23]) for (const yy of [40, 60]) { raw('sandbag', xx, yy); raw('sandbag', M(xx), yy); }
   World.navDirty = true;
+  if (kind === 'hills') genRelief(seed);
   paintGround(seed);
   for (const [x, y] of oldCraters) both(m => { const wx = (m ? M(x) : x) * CELL + 12, wy = y * CELL + 12; addZone(wx, wy, 20, 0.5); paintCrater(wx, wy, 20); });
   for (const cells of oldTrench) both(m => { const cs = m ? cells.map(i => M(i % GW) + Math.floor(i / GW) * GW) : cells; for (const i of cs) { World.zone[i] = 0.72; World.trench[i] = 1; } paintTrench(cs); });
@@ -431,6 +433,7 @@ function paintGround(seed) {
   for (let i = 0; i < 9000; i++) { g.globalAlpha = rr(0.05, 0.16); g.fillStyle = Rn() < 0.5 ? '#3f4a24' : '#c9c07a'; const sz = rr(1.5, 4); g.fillRect(rr(0, WORLD_W), rr(0, WORLD_H), sz, sz); }
   g.globalAlpha = 1;
   if (World.theme && World.theme !== 'autumn') paintTheme(g, seed, World.theme);
+  if (World.relief) paintRelief(g);
   if (World.snow) paintSnow(g, seed);
 }
 // Terrains : le sol d'automne est reteinté, puis reçoit ses détails propres (herbe drue, flaques et ornières, dunes et cailloux)
