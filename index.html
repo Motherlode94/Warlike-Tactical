@@ -28,6 +28,7 @@
     <button id="b-strike" class="tb" data-tip="Bombardement (260)|Six bombes lourdes sur une zone : ouvrages, bâtiments, infanterie retranchée. Nécessite un camion radar ou un radar fixe.">Frappe aérienne</button>
     <button id="b-cas" class="tb" data-tip="Appui rapproché (180)|Un avion d’appui tire quatorze roquettes perforantes le long de son axe : colonnes de blindés. Même délai que le bombardement.">Appui rapproché</button>
     <button id="b-speed" class="tb hidden" data-tip="Vitesse|Mode observateur : ×1, ×2, ×4, ×8.">Vitesse ×1</button>
+    <button id="b-cmd" class="tb" data-tip="Commandement (K)|Escouades, équipages, journal des ordres, sélection par catégorie, touches.">Cmdt</button>
     <button id="b-log" class="tb" data-tip="Logistique (L)|Stocks, camions, unités en pénurie, priorités, livraisons.">Logis.</button>
     <button id="b-cheat" class="tb" data-tip="Table de triche (F2)|Pour tester : ravitaillement, apparition d’unités, carte révélée, invincibilité…">Triche</button>
     <button id="b-pause" class="tb">Pause</button>
@@ -44,6 +45,7 @@
     <div id="panel"><div id="sel-info"></div><div id="cmds"></div></div>
   </div>
   <div id="logp" class="hidden"></div>
+  <div id="cmdp" class="hidden"></div>
   <div id="cheat" class="hidden">
     <h4>Table de triche <button data-c="close">✕</button></h4>
     <div class="cg"><button data-c="supply">+1000 ravitaillement</button><button data-c="fast">Production instantanée</button><button data-c="reveal">Carte révélée</button><button data-c="fps">Afficher images/s</button><button data-c="god">Invincible</button><button data-c="fuel">Carburant infini</button><button data-c="ammo">Munitions infinies</button><button data-c="strike">Frappes toujours prêtes</button><button data-c="freeze">Geler l’IA</button><button data-c="heal">Soigner et réparer</button><button data-c="points">Prendre tous les points</button><button data-c="kill">Tuer la sélection</button><button data-c="nuke">Détruire l’ennemi à l’écran</button><button data-c="speed">Vitesse ×1</button><button data-c="view">Jouer le camp : bleu</button><button data-c="win">Victoire</button><button data-c="lose">Défaite</button></div>
@@ -149,10 +151,12 @@
 <script src="js/world.js?v=12241644"></script>
 <script src="js/entities.js?v=12241644"></script>
 <script src="js/condition.js?v=12241644"></script>
+<script src="js/orders.js?v=12241644"></script>
 <script src="js/commander.js?v=12241644"></script>
 <script src="js/missions.js?v=12241644"></script>
 <script src="js/render.js?v=12241644"></script>
 <script src="js/ui.js?v=12241644"></script>
+<script src="js/cmdpanel.js?v=12241644"></script>
 <script src="js/logpanel.js?v=12241644"></script>
 <script src="js/save.js?v=12241644"></script>
 <script src="js/main.js?v=12241644"></script>

@@ -29,7 +29,7 @@ function selSquads() {
   for (const u of G.sel) { const q = u.sq; if (q && q.team === G.view && !out.includes(q) && q.members.every(m => m.dead || set.has(m))) out.push(q); }
   return out;
 }
-function manualFlags(units) { for (const u of units) { u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; if (u.sq) u.sq.adv = null; } }
+function manualFlags(units) { for (const u of units) { u.oqId = 0; u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; if (u.sq) u.sq.adv = null; } }
 // Chaque escouade complète garde sa formation ; les unités isolées forment un groupe à part. Les groupes se rangent côte à côte.
 // Aperçu : où irait chacun si l'ordre était donné ici, avec cette orientation (rien n'est ordonné)
 function previewSlots(units, x, y, ang, form) {
@@ -62,7 +62,7 @@ function groupMove(units, x, y, type, ang) {
     if (g.sq) squadAdvance(g.sq, x + px * c, y + py * c, type, null, ang !== undefined && ang !== null ? ang : undefined);   // l'escouade gère seule marche en formation et bonds au contact
     else formationMove(g.units, x + px * c, y + py * c, g.f, type, { ang: a });
   }
-  marker(type === 'amove' ? 'amove' : 'move', x, y); Sfx.play('click', 0.5);
+  marker(type === 'amove' ? 'amove' : 'move', x, y); Sfx.play('click', 0.5); ordLog(ordWho(units) + (type === 'amove' ? ' : attaque-déplacement' : ' : déplacement'));
 }
 function secureSel(w) {
   const mob = myUnits().filter(u => u.kind !== 'struct' && !u.down); if (!mob.length) return;
@@ -128,6 +128,17 @@ function strokeEnd(keep) {
   for (const u of eng) { orderBuild(u, sites[0], sites); u.manualT = G.time + 4; }
   Sfx.play('click', 0.6); say('Tranchée tracée : ' + ok.length + ' cases'); if (!keep) setMode(null);
 }
+function queueOn() { return !!(UI.queueMode || UI.keys.ShiftLeft || UI.keys.ShiftRight); }
+function ordLog(txt) { (G.orderLog = G.orderLog || []).unshift({ t: Math.round(G.time), txt }); if (G.orderLog.length > 20) G.orderLog.length = 20; }
+function ordWho(us) { const q = [...new Set(us.map(m => m.sq).filter(Boolean))]; return q.length && us.every(m => m.sq) ? q.map(s => s.name).join(', ') : us.length === 1 ? us[0].def.name : us.length + ' unités'; }
+function modeClick(w) {   // ordres qui attendent un point sur la carte
+  const us = myUnits().filter(u => u.kind !== 'struct' && !u.down);
+  if (UI.mode === 'amove') { if (queueOn() && us.length) { const c = oqAdd(us, { x: w.x, y: w.y, type: 'amove' }, { f: UI.formation }); marker('amove', w.x, w.y); if (c) ordLog(ordWho(us) + ' : attaque ajoutée à la file'); } else groupMove(myUnits(), w.x, w.y, 'amove'); }
+  else if (UI.mode === 'patrol') { manualFlags(us); const c = oqPatrol(us, w.x, w.y, UI.formation); marker('amove', w.x, w.y); if (c) { say('Patrouille : aller-retour jusqu’à nouvel ordre', 'good'); ordLog(ordWho(us) + ' : patrouille'); } }
+  else if (UI.mode === 'drop') { const tr = us.filter(v => v.pax); if (!tr.length) say('Aucun transport sélectionné', 'bad'); else { manualFlags(tr); oqDrop(tr, w.x, w.y, UI.formation); marker('move', w.x, w.y); say('Transport : débarquement à l’arrivée', 'good'); ordLog(ordWho(tr) + ' : dépose à destination'); } }
+  else return false;
+  setMode(null); return true;
+}
 function contextOrder(w) {
   const sel = myUnits(); if (!sel.length) return;
   if (sel.every(u => u.kind === 'struct')) { for (const u of sel) if (u.def.hq) u.rally = { x: w.x, y: w.y }; marker('move', w.x, w.y); return; }
@@ -166,6 +177,7 @@ function contextOrder(w) {
     const eng = mob.filter(u => u.def.engineer); if (eng.length) { for (const u of eng) orderBuild(u, t); marker('move', t.x, t.y); return; }
   }
   if (t && t.down) { const med = mob.filter(u => u.def.medic); if (med.length) { for (const u of med) { u.order = null; u.healT = t; t.medicId = u.id; u.healRep = 0; u.manualT = -9; } marker('move', t.x, t.y); return; } }
+  if (queueOn() && mob.length) { const c = oqAdd(mob, { x: w.x, y: w.y, type: 'move' }, { f: UI.formation }); marker('move', w.x, w.y); Sfx.play('click', 0.5); if (c) { ordLog(ordWho(mob) + ' : étape ' + c.pts.length + ' ajoutée à la file'); say('Étape ' + c.pts.length + ' ajoutée à la file d’ordres'); } return; }
   groupMove(mob, w.x, w.y, 'move');
 }
 function tryPlace(w, keep) {
@@ -234,7 +246,7 @@ function initTouch() {
   function tap(w) {
     if (G.over) return;
     if (UI.mode === 'secure') { secureSel(w); setMode(null); return; }
-    if (UI.mode === 'amove') { groupMove(myUnits(), w.x, w.y, 'amove'); setMode(null); return; }
+    if (modeClick(w)) return;
     if (UI.mode) return;
     const u = pickUnit(w.x, w.y, true), now = performance.now();
     if (u && (u.team === G.view || G.observer)) {
@@ -322,7 +334,7 @@ function initInput() {
       if (UI.mode === 'place') tryPlace(w, e.shiftKey);
       else if (UI.mode === 'trench') { UI.stroke = { cells: [] }; strokeAdd(w); }
       else if (UI.mode === 'secure') { secureSel(w); setMode(null); }
-      else if (UI.mode === 'amove') { groupMove(myUnits(), w.x, w.y, 'amove'); setMode(null); }
+      else if (modeClick(w)) { }
       else if (UI.mode === 'strike') { if (!callStrike(G.view, w.x, w.y, UI.strikeKind)) say('Frappe indisponible', 'bad'); setMode(null); }
       else UI.drag = { x0: e.clientX, y0: e.clientY, moved: false };
     } else if (e.button === 2) { if (UI.mode) setMode(null); else if (myUnits().some(u => u.kind !== 'struct' && !u.down) && !pickUnit(w.x, w.y, false) && !pickBuilding(w.x, w.y)) { UI.rd = { w, x0: e.clientX, y0: e.clientY, ang: null }; R.preview = previewSlots(myUnits(), w.x, w.y, null); } else contextOrder(w); }
@@ -364,30 +376,36 @@ function initInput() {
   window.addEventListener('keydown', e => {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     UI.keys[e.code] = true; Sfx.init();
+    if (KeyMap.waiting) { e.preventDefault(); keyMapSet(e.code); return; }
+    const code = keyMapCode(e.code);
     if (!G.teams.length) return;
-    if (e.code === 'Escape') { if (!$('help').classList.contains('hidden')) toggleHelp(false); else if (UI.mode) setMode(null); else selectUnits([]); }
-    else if (e.code === 'KeyP') togglePause();
-    else if (e.code === 'F2') { e.preventDefault(); toggleCheat(); }
-    else if (e.code === 'F5') { e.preventDefault(); saveNow(); }
-    else if (e.code === 'F9') { e.preventDefault(); const i = Save.latest(); if (i) resumeGame(Save.read(i.slot)); else say('Aucune sauvegarde', 'bad'); }
-    else if (e.code === 'Backspace') { if (G.alert) { G.cam.x = G.alert.x; G.cam.y = G.alert.y; } }
-    else if (e.code === 'KeyQ') { if (myUnits().some(u => u.kind !== 'struct')) setMode('amove'); }
-    else if (e.code === 'KeyX') { for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }
-    else if (e.code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
-    else if (e.code === 'KeyF') startStrike(e.shiftKey ? 'cas' : 'bomb');
-    else if (e.code === 'KeyG') formSquad();
-    else if (e.code === 'KeyU') getOut();
-    else if (e.code === 'KeyB') bridgeSel();
-    else if (e.code === 'KeyV') { if (myUnits().some(u => u.kind !== 'struct')) setMode('secure'); }
-    else if (e.code === 'KeyC') { const k = Object.keys(FORMATIONS), q = selSquads()[0]; setFormation(k[(k.indexOf(q ? q.formation : UI.formation) + 1) % k.length]); }
-    else if (e.code === 'KeyR') { if (UI.mode === 'place') UI.rot = !UI.rot; }
-    else if (e.code === 'Space') { const h = teamHQ(G.view); if (h) { G.cam.x = h.x + G.teams[G.view].dir * 200; G.cam.y = h.y; } e.preventDefault(); }
-    else if (/^Digit[1-9]$/.test(e.code)) {
-      const n = e.code.slice(5);
+    if (code === 'Escape') { if (!$('help').classList.contains('hidden')) toggleHelp(false); else if (UI.mode) setMode(null); else selectUnits([]); }
+    else if (code === 'KeyP') togglePause();
+    else if (code === 'F2') { e.preventDefault(); toggleCheat(); }
+    else if (code === 'F5') { e.preventDefault(); saveNow(); }
+    else if (code === 'F9') { e.preventDefault(); const i = Save.latest(); if (i) resumeGame(Save.read(i.slot)); else say('Aucune sauvegarde', 'bad'); }
+    else if (code === 'Backspace') { if (G.alert) { G.cam.x = G.alert.x; G.cam.y = G.alert.y; } }
+    else if (code === 'KeyQ') { if (myUnits().some(u => u.kind !== 'struct')) setMode('amove'); }
+    else if (code === 'KeyX') { oqClear(myUnits()); for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }
+    else if (code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
+    else if (code === 'KeyK') cmdPanelToggle();
+    else if (code === 'KeyT') { if (myUnits().some(u => u.kind !== 'struct')) setMode('patrol'); }
+    else if (code === 'KeyJ') doAct('regroup');
+    else if (code === 'KeyH') { const s = myUnits(); if (s.length) { let x = 0, y = 0; for (const m of s) { x += m.x; y += m.y; } G.cam.x = x / s.length; G.cam.y = y / s.length; } }
+    else if (code === 'KeyF') startStrike(e.shiftKey ? 'cas' : 'bomb');
+    else if (code === 'KeyG') formSquad();
+    else if (code === 'KeyU') getOut();
+    else if (code === 'KeyB') bridgeSel();
+    else if (code === 'KeyV') { if (myUnits().some(u => u.kind !== 'struct')) setMode('secure'); }
+    else if (code === 'KeyC') { const k = Object.keys(FORMATIONS), q = selSquads()[0]; setFormation(k[(k.indexOf(q ? q.formation : UI.formation) + 1) % k.length]); }
+    else if (code === 'KeyR') { if (UI.mode === 'place') UI.rot = !UI.rot; }
+    else if (code === 'Space') { const h = teamHQ(G.view); if (h) { G.cam.x = h.x + G.teams[G.view].dir * 200; G.cam.y = h.y; } e.preventDefault(); }
+    else if (/^Digit[1-9]$/.test(code)) {
+      const n = code.slice(5);
       if (e.ctrlKey || e.metaKey) { G.groups[n] = myUnits().slice(); e.preventDefault(); say('Groupe ' + n + ' créé'); }
       else if (G.groups[n]) { const g = G.groups[n] = G.groups[n].filter(u => !u.dead); if (g.length) { if (G.sel.length === g.length && g.every(u => G.sel.includes(u))) { let x = 0, y = 0; for (const u of g) { x += u.x; y += u.y; } G.cam.x = x / g.length; G.cam.y = y / g.length; } selectUnits(g.slice(), false, true); } }
     }
-    if (e.code.startsWith('Arrow')) e.preventDefault();
+    if (code.startsWith('Arrow')) e.preventDefault();
   });
   window.addEventListener('keyup', e => { UI.keys[e.code] = false; });
   initTouch(); initCheat();
@@ -481,6 +499,15 @@ function doAct(act, shift) {
   else if (a === 'out') getOut();
   else if (a === 'bridge') bridgeSel();
   else if (a === 'amove') setMode('amove');
+  else if (a === 'patrol') setMode('patrol');
+  else if (a === 'drop') setMode('drop');
+  else if (a === 'queue') { UI.queueMode = !UI.queueMode; say(UI.queueMode ? 'File d’ordres : chaque ordre s’ajoute à la suite' : 'File d’ordres : désactivée'); UI.sig = ''; }
+  else if (a === 'queue-x') { const us = myUnits(); oqClear(us); say('File d’ordres annulée (l’ordre en cours se termine)'); ordLog(ordWho(us) + ' : file annulée'); UI.sig = ''; }
+  else if (a === 'regroup') { let n = 0; for (const q of selSquads()) if (squadRegroup(q)) n++; say(n ? 'Regroupement sur le chef d’escouade' : 'Sélectionnez une escouade entière', n ? 'good' : 'bad'); if (n) ordLog(selSquads().map(q => q.name).join(', ') + ' : regroupement'); }
+  else if (a === 'merge') { const q = squadMerge(selSquads()); if (q) { say('Escouades fusionnées : ' + q.name + ' (' + q.members.length + ')', 'good'); ordLog(q.name + ' : fusion'); selectUnits(q.members.filter(m => !m.dead && !m.down), false, true); } UI.sig = ''; }
+  else if (a === 'split') { const q0 = selSquads()[0], q = q0 && squadSplit(q0); if (q) { say('Escouade ' + q0.name + ' scindée : nouvelle escouade ' + q.name + ' (' + q.members.length + ')', 'good'); ordLog(q0.name + ' : division, création de ' + q.name); } else say('Il faut au moins quatre soldats pour scinder', 'bad'); UI.sig = ''; }
+  else if (a === 'chief') { const m = myUnits()[0]; if (m && squadSetChief(m)) { say(m.def.name + ' désigné chef de l’escouade ' + m.sq.name, 'good'); ordLog(m.sq.name + ' : nouveau chef désigné'); } UI.sig = ''; }
+  else if (a === 'gap') { const v = +type; for (const q of selSquads()) q.gap = v; UI.gap = v; setFormation(selSquads()[0] ? selSquads()[0].formation : UI.formation); }
   else if (a === 'retreat') { const hq = teamHQ(G.view), T = G.teams[G.view], us = myUnits().filter(u => u.kind !== 'struct'); if (hq && us.length) { for (const u of us) { u.forceT = G.time + 30; u.st = null; if (u.sq) { u.sq.adv = null; u.sq.secure = null; u.sq.holdT = 0; } } groupMove(us, hq.x + T.dir * 170, hq.y, 'move'); say('Repli vers le QG'); } }
   else if (a === 'holdfire') { const us = myUnits(), v = !us.some(u => u.holdFire); for (const u of us) { u.holdFire = v; if (v) u.target = null; } say(v ? 'Feu retenu : on ne tire que si l’on est touché' : 'Feu à volonté'); UI.sig = ''; }
   else if (a === 'rest') { const us = myUnits().filter(m => m.kind === 'inf'), v = !us.some(m => m.rest); for (const m of us) { if (v) orderStop(m); m.rest = v; } say(v ? 'Repos : on souffle sur place (un ordre ou un tir y met fin)' : 'Fin du repos'); UI.sig = ''; }
@@ -542,10 +569,10 @@ function rebuildPanel() {
     if (hq && !mob) c += trainPanel();
     if (mob) c += `<div class="cgrp"><span class="cl">Ordres</span><button class="cmd txt${UI.mode === 'amove' ? ' on' : ''}" data-act="amove" data-tip="Attaque-déplacement|Avance vers le point et engage tout ennemi croisé. L’infanterie se met à couvert pour combattre.">Attaquer vers<kbd>${L.KeyQ}</kbd></button><button class="cmd txt" data-act="stop" data-tip="Halte|Annule l’ordre en cours.">Halte<kbd>X</kbd></button>` +
       `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser<kbd>V</kbd></button><button class="cmd txt" data-act="retreat" data-tip="Repli|Retour vers le QG, sans discuter : l’ordre est impératif.">Repli</button></div>` +
-      `<div class="cgrp"><span class="cl">Consignes</span><button class="cmd txt${myUnits().some(u => u.holdFire) ? ' on' : ''}" data-act="holdfire" data-tip="Feu retenu|Ne tire que si l’on vient d’être touché : embuscades, éclaireurs, tireurs d’élite.">Feu retenu</button><button class="cmd txt${myUnits().some(u => u.holdPos) ? ' on' : ''}" data-act="holdpos" data-tip="Tenir la position|Ne quitte pas son poste pour aller chercher le tir ou un meilleur abri.">Tenir</button></div>` + condButtons() + logButtons();
+      `<div class="cgrp"><span class="cl">Consignes</span><button class="cmd txt${myUnits().some(u => u.holdFire) ? ' on' : ''}" data-act="holdfire" data-tip="Feu retenu|Ne tire que si l’on vient d’être touché : embuscades, éclaireurs, tireurs d’élite.">Feu retenu</button><button class="cmd txt${myUnits().some(u => u.holdPos) ? ' on' : ''}" data-act="holdpos" data-tip="Tenir la position|Ne quitte pas son poste pour aller chercher le tir ou un meilleur abri.">Tenir</button></div>` + orderButtons() + condButtons() + logButtons();
     if (mob) {
       const cur = sq.length ? sq[0].formation : UI.formation, grd = sel.filter(u => u.kind === 'inf' || u.kind === 'veh').length;
-      c += '<div class="cgrp"><span class="cl">Formation</span>' + Object.keys(FORMATIONS).map(f => `<button class="cmd txt sm${cur === f ? ' on' : ''}" data-act="form:${f}" data-tip="Formation : ${FORMATIONS[f]}|${{ line: 'De front : puissance de feu maximale vers l’avant.', column: 'En file : rapide sur route, vulnérable de face.', wedge: 'En pointe : bon compromis en terrain inconnu.', spread: 'Espacée : limite les pertes sous l’artillerie.' }[f]} Touche C pour changer."><i class="fi fi-${f}"></i>${FORMATIONS[f]}</button>`).join('') + '</div>';
+      c += '<div class="cgrp"><span class="cl">Formation</span>' + Object.keys(FORMATIONS).map(f => `<button class="cmd txt sm${cur === f ? ' on' : ''}" data-act="form:${f}" data-tip="Formation : ${FORMATIONS[f]}|${{ line: 'De front : puissance de feu maximale vers l’avant.', column: 'En file : rapide sur route, vulnérable de face.', wedge: 'En pointe : bon compromis en terrain inconnu.', spread: 'Espacée : limite les pertes sous l’artillerie.', echelon: 'En biais : couvre l’avant et un flanc.', defense: 'En cercle : défense tous azimuts à l’arrêt.' }[f]} Touche C pour changer."><i class="fi fi-${f}"></i>${FORMATIONS[f]}</button>`).join('') + '</div>';
       if (grd >= 2 && !(sq.length === 1 && sel.every(u => u.sq === sq[0]))) c += `<button class="cmd txt" data-act="squad" data-tip="Former une escouade|Les unités sélectionnées deviennent une escouade : un clic les sélectionne toutes, elles se déplacent en formation. Alt+clic pour sélectionner un seul membre.">Former escouade [G]</button>`;
       const tq = selTeamSquad();
       if (tq) {
@@ -565,6 +592,9 @@ function rebuildPanel() {
   info.innerHTML = h; cmds.innerHTML = c;
 }
 function unitState(u) {
+  { const c = u.oqId ? oqOf(u) : null; if (c && !u.down && !u.aid) { const s = unitState0(u); return (c.loop ? 'Patrouille' : 'File d’ordres : étape ' + Math.max(1, c.i + 1) + ' sur ' + c.pts.length) + ' — ' + s; } } return unitState0(u);
+}
+function unitState0(u) {
   if (u.down) return u.stab ? (u.carrier ? 'Blessé — transporté vers la tente' : 'Blessé stabilisé — attend infirmier ou brancardiers') : u.carrier ? 'Blessé — un camarade le tire à couvert' : 'Blessé — saignement ' + Math.ceil(u.bleed) + ' s';
   if (u.aid) return { go: 'Court secourir un camarade', drag: 'Tire un blessé à couvert', treat: 'Premiers soins' }[u.aid.phase];
   if (u.tent) return u.carry ? 'Brancardier — ramène un blessé' : u.fetch ? 'Brancardier — va chercher un blessé' : 'Brancardier — en attente à la tente';
@@ -623,13 +653,13 @@ function updateHud(dt) {
     const cells = UI.stroke ? UI.stroke.cells : [cellIdx(w.x, w.y)].filter(i => i >= 0), pend = pendingTrench(), ok = new Set(cells.filter(i => trenchCellOK(i, pend)));
     R.trench = { cells, ok, cost: ok.size * UNITS.trench.cost, afford: G.teams[G.view].supply >= ok.size * UNITS.trench.cost };
   } else R.trench = null;
-  if (UI.mode === 'amove' && !myUnits().some(u => u.kind !== 'struct')) setMode(null);
+  if ((UI.mode === 'amove' || UI.mode === 'patrol' || UI.mode === 'drop') && !myUnits().some(u => u.kind !== 'struct')) setMode(null);
   R.strikeAim = UI.mode === 'strike' ? w : null;
   R.cv.style.cursor = UI.mode ? 'cell' : 'crosshair';
   if (UI.hudT > 0) return; UI.hudT = 0.2;
   const T = G.teams[G.view];
   $('r-sup').textContent = Math.floor(T.supply); $('r-inc').textContent = '+' + Math.round(T.pending || 0) + ' dans ' + Math.max(0, Math.ceil(T.convT || 0)) + ' s'; $('r-pop').textContent = T.pop + ' / ' + T.popCap;
-  logPanelTick(dt);
+  logPanelTick(dt); cmdPanelTick(dt);
   if ((UI.logT = (UI.logT || 0) - dt) <= 0) { UI.logT = 0.6; const tr = G.units.filter(u => !u.dead && u.team === G.view && u.def.supply); let txt = '';
     if (tr.length) { const cargo = Math.round(100 * tr.reduce((n, u) => n + u.cargo / u.def.cargo, 0) / tr.length), jobs = tr.filter(u => u.job).length, dry = G.units.filter(u => !u.dead && u.team === G.view && u.dry).length; let wait = 0; for (const u of G.units) if (!u.dead && u.team === G.view && logNeed(u) && logNeed(u).p >= 100 && !logClaimed(G.view, u, u.kind === 'inf' ? u.sq : null, null)) wait++;
       txt = tr.length + ' camion' + (tr.length > 1 ? 's' : '') + ' · ' + cargo + ' %' + (jobs ? ' · ' + jobs + ' mission' + (jobs > 1 ? 's' : '') : '') + (wait ? ' · ' + wait + ' en attente' : '') + (dry ? ' · ' + dry + ' à sec' : ''); }
@@ -692,4 +722,21 @@ function condPanel(sel) {
     h = '<div class="ct">' + parts + '</div><div class="cgs">' + condGauge('Souffle', g.stam) + condGauge('Fatigue', g.fat, true) + condGauge('Moral', g.mor) + condGauge('Stress', g.strs, true) + condGauge('Suppr.', g.sup, true) + '</div>' +
       (sqs.length ? '<div class="cw">' + sqs.map(q => q.name + ' : cohésion ' + Math.round((q.coh === undefined ? 1 : q.coh) * 100) + ' %' + (q.cohWhy ? ' (' + q.cohWhy + ')' : '') + (q.chief ? '' : ', sans chef')).join(' · ') + '</div>' : '') + (worst.mor < 0.5 && worst.morWhy ? '<div class="cw">Moral le plus bas : ' + worst.morWhy + '</div>' : ''); }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+}
+
+// ---- WT.06 : file d'ordres, patrouille, dépose, organisation des escouades ----
+function orderButtons() {
+  const us = myUnits().filter(u => u.kind !== 'struct' && !u.down); if (!us.length) return ''; const sq = selSquads(), one = us.length === 1 ? us[0] : null, queued = us.some(u => u.oqId), tr = us.some(v => v.pax), gap = sq[0] ? sq[0].gap || 1 : UI.gap || 1;
+  let c = `<div class="cgrp"><span class="cl">Manœuvre</span><button class="cmd txt${UI.mode === 'patrol' ? ' on' : ''}" data-act="patrol" data-tip="Patrouille|Aller-retour entre la position actuelle et le point choisi, en engageant ce qui se présente, jusqu’à nouvel ordre.">Patrouille</button>` +
+    `<button class="cmd txt${UI.queueMode ? ' on' : ''}" data-act="queue" data-tip="File d’ordres|Activée : chaque ordre de déplacement s’ajoute à la suite du précédent (douze étapes au plus). Au clavier : maintenir Maj.">File</button>` +
+    (queued ? `<button class="cmd txt" data-act="queue-x" data-tip="Annuler la file|Les étapes suivantes sont abandonnées ; l’ordre en cours se termine. « Stop » arrête tout.">Annuler file</button>` : '') +
+    (tr ? `<button class="cmd txt${UI.mode === 'drop' ? ' on' : ''}" data-act="drop" data-tip="Déposer|Le transport roule jusqu’au point choisi, puis tout le monde descend.">Déposer</button>` : '') + '</div>';
+  if (sq.length || (one && one.sq)) { c += '<div class="cgrp"><span class="cl">Escouade</span>';
+    if (sq.length) c += `<button class="cmd txt" data-act="regroup" data-tip="Regrouper|L’escouade se reforme autour de son chef, dans sa formation.">Regrouper</button>`;
+    if (sq.length >= 2) c += `<button class="cmd txt" data-act="merge" data-tip="Fusionner|Les escouades sélectionnées n’en font plus qu’une, sous le nom de la plus nombreuse.">Fusionner</button>`;
+    if (sq.length === 1 && sq[0].members.filter(m => !m.dead).length >= 4) c += `<button class="cmd txt" data-act="split" data-tip="Scinder|L’escouade se divise en deux : la seconde équipe de tir forme une nouvelle escouade.">Scinder</button>`;
+    if (one && one.sq && one.kind === 'inf' && one.sq.chief !== one) c += `<button class="cmd txt" data-act="chief" data-tip="Nommer chef|Ce soldat commande l’escouade. Sa présence soutient le moral et la cohésion.">Nommer chef</button>`;
+    if (sq.length) c += [[0.7, 'Serré'], [1, 'Normal'], [1.5, 'Large']].map(([v, l]) => `<button class="cmd txt sm${Math.abs(gap - v) < 0.01 ? ' on' : ''}" data-act="gap:${v}" data-tip="Espacement ${l.toLowerCase()}|Distance entre les soldats dans la formation.">${l}</button>`).join('');
+    c += '</div>'; }
+  return c;
 }

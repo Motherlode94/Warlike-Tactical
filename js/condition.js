@@ -31,7 +31,7 @@ function squadCohesion() {
     let sp = 0; for (const u of live) sp += dist(u.x, u.y, cx, cy); sp /= live.length;
     // chef : le plus gradé ; s'il tombe, l'escouade reste huit secondes sans chef avant qu'un autre prenne la suite
     if (q.chief && (q.chief.dead || q.chief.down || !q.members.includes(q.chief))) { q.chief = null; q.chiefLostT = G.time; }
-    if (!q.chief && (q.chiefLostT === undefined || G.time - q.chiefLostT >= 8)) { let b = live[0]; for (const u of live) if ((u.rank || 0) * 100 + (u.xp || 0) + (u.def.leader ? 1000 : 0) > (b.rank || 0) * 100 + (b.xp || 0) + (b.def.leader ? 1000 : 0)) b = u; q.chief = b; if (q.chiefLostT !== undefined && q.team === G.view && !G.observer) say('Escouade ' + q.name + ' : un ' + b.def.name.toLowerCase() + ' prend le commandement'); }
+    if (!q.chief && (q.chiefLostT === undefined || G.time - q.chiefLostT >= 8)) { q.chiefSet = false; let b = live[0]; for (const u of live) if ((u.rank || 0) * 100 + (u.xp || 0) + (u.def.leader ? 1000 : 0) > (b.rank || 0) * 100 + (b.xp || 0) + (b.def.leader ? 1000 : 0)) b = u; q.chief = b; if (q.chiefLostT !== undefined && q.team === G.view && !G.observer) say('Escouade ' + q.name + ' : un ' + b.def.name.toLowerCase() + ' prend le commandement'); }
     const peak = Math.max(q.peak || 0, live.length), loss = 1 - live.length / peak, noChief = !q.chief;
     const cSp = clamp((sp - 120) / 220, 0, 1), c = clamp(1 - 0.6 * cSp - 0.3 * loss - (noChief ? 0.25 : G.time - (q.chiefLostT || -99) < 60 ? 0.12 : 0), 0, 1);
     q.coh = q.coh === undefined ? c : q.coh + clamp(c - q.coh, -0.05, 0.05); q.cohWhy = noChief ? 'sans chef' : cSp > 0.5 ? 'escouade dispersée' : loss > 0.3 ? 'pertes' : '';

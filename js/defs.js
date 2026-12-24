@@ -4,7 +4,7 @@
 // ============================================================
 const CELL = 24, GW = 160, GH = 100;
 const WORLD_W = CELL * GW, WORLD_H = CELL * GH;
-const WT_VERSION = '0.13.0';   // 0.13 : endurance, fatigue, moral, stress, cohésion ; stocks des dépôts ; 0.12 : tableau de bord logistique ; 0.11 : missions
+const WT_VERSION = '0.14.0';   // 0.14 : commandement (file d'ordres, patrouille, dépose, escouades, formations, panneau) ; 0.13 : endurance, moral ; 0.12 : logistique
 const TEAM_COLORS = ['#4aa3ff', '#ff5546', '#f2c230', '#b56be8'], TEAM_DARK = ['#1b5aa3', '#a32a28', '#9a7a12', '#6d3aa0'], TEAM_NAMES = ['Bleu', 'Rouge', 'Jaune', 'Violet'];
 
 // Armes. ap = pénétration, aa = efficacité anti-aérienne (0 = impossible)
@@ -213,7 +213,7 @@ const STRIKES = {
 };
 const BUILD_LIST = ['sandbag', 'trench', 'plank', 'mine', 'medtent', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
 
-const FORMATIONS = { line: 'Ligne', column: 'Colonne', wedge: 'Coin', spread: 'Dispersé' };
+const FORMATIONS = { line: 'Ligne', column: 'Colonne', echelon: 'Échelon', wedge: 'En V', spread: 'Dispersé', defense: 'Défensif' };
 const SQUAD_NAMES = 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whisky X-Ray Yankee Zulu'.split(' ');
 const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPerPoint: 5, strikeCost: 260, strikeCd: 75, convoy: 20 };
 const COVER_VAL = { sandbag: 0.72, wall: 0.66, rock: 0.6, crate: 0.55, tree: 0.42, hedge: 0.4, struct: 0.6, building: 0.3, fence: 0.28, car: 0.58, hay: 0.5, barrel: 0.4 };

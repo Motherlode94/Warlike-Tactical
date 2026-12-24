@@ -2,7 +2,7 @@
 // Tableau de bord logistique (WT.04c) : stocks, camions, unités en difficulté, priorités, historique.
 // Une seule fenêtre, la même sur téléphone, tablette et PC ; elle ne s'ouvre que sur demande (bouton « Logis. » ou touche L).
 const LogP = { open: false, truck: 0, t: 0, html: '', tab: 'needs' };
-function logPanelToggle(v) { const el = document.getElementById('logp'); if (!el) return; LogP.open = v === undefined ? !LogP.open : !!v; el.classList.toggle('hidden', !LogP.open || !!G.observer); LogP.t = 0; if (LogP.open) logPanelDraw(); }
+function logPanelToggle(v) { const el = document.getElementById('logp'); if (!el) return; LogP.open = v === undefined ? !LogP.open : !!v; if (LogP.open && typeof CmdP !== 'undefined' && CmdP.open) cmdPanelToggle(false); el.classList.toggle('hidden', !LogP.open || !!G.observer); LogP.t = 0; if (LogP.open) logPanelDraw(); }
 function logPct(k) { return k < 0 ? '—' : Math.round(k * 100) + ' %'; }
 function logBar(k, lbl) { if (k < 0) return '<span class="lb off">' + lbl + ' —</span>'; const c = k < 0.25 ? 'bad' : k < 0.5 ? 'mid' : 'ok'; return '<span class="lb ' + c + '" title="' + lbl + '"><i style="width:' + Math.round(clamp(k, 0, 1) * 100) + '%"></i><b>' + lbl + ' ' + Math.round(k * 100) + '</b></span>'; }
 function logPanelDraw() {
@@ -66,6 +66,6 @@ function initLogPanel() {
   el.addEventListener('click', e => { const b = e.target.closest('[data-la]'); if (b) { e.stopPropagation(); logPanelAct(b); } });
   for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'wheel']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   const bt = document.getElementById('b-log'); if (bt) bt.onclick = () => logPanelToggle(); const rl = document.getElementById('r-logw'); if (rl) { rl.style.cursor = 'pointer'; rl.onclick = () => logPanelToggle(); }
-  window.addEventListener('keydown', e => { if (e.code === 'KeyL' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '') && typeof G !== 'undefined' && G.units && G.units.length) logPanelToggle(); });
+  window.addEventListener('keydown', e => { if (keyMapCode(e.code) === 'KeyL' && !KeyMap.waiting && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '') && typeof G !== 'undefined' && G.units && G.units.length) logPanelToggle(); });
 }
 if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initLogPanel); else initLogPanel(); }

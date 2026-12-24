@@ -1264,6 +1264,8 @@ function formationSlots(n, f, sp) {
   const out = [];
   for (let i = 0; i < n; i++) {
     if (f === 'column') out.push({ ox: (i % 2 ? 0.35 : -0.35) * sp, oy: i * sp * 0.85 });
+    else if (f === 'echelon') out.push({ ox: (i - (n - 1) / 2) * sp * 0.95, oy: i * sp * 0.7 });   // en biais : chacun voit et tire vers l'avant et vers un flanc
+    else if (f === 'defense') { const r = Math.max(sp * 0.9, n * sp * 1.1 / TAU), a = i / n * TAU; out.push({ ox: Math.cos(a) * r, oy: r + Math.sin(a) * r }); }   // hérisson : en cercle, tous azimuts
     else if (f === 'wedge') { const k = Math.ceil(i / 2), sd = i % 2 ? 1 : -1; out.push({ ox: sd * k * sp * 0.9, oy: k * sp * 0.75 }); }
     else if (f === 'spread') out.push({ ox: (i - (n - 1) / 2) * sp * 1.9, oy: (i % 2) * sp * 1.6 });
     else { const per = Math.min(n, 10), r = Math.floor(i / per), c = i % per, rowN = Math.min(per, n - r * per); out.push({ ox: (c - (rowN - 1) / 2) * sp * 1.15, oy: r * sp * 1.2 }); }
@@ -1284,6 +1286,7 @@ function formationMove(units, x, y, f, type, opt) {
   const fighters = inf.filter(u => !u.def.medic && !u.def.engineer), support = inf.filter(u => u.def.medic || u.def.engineer);
   let spd = Infinity; if (inf.length > 1) for (const u of inf) spd = Math.min(spd, u.def.speed);   // l'escouade avance au pas du plus lent
   let depth = 0; const dry = opt && opt.dry ? [] : null;
+  const sq0 = units[0].sq, gap = (opt && opt.gap) || (sq0 && sq0.gap && units.every(u => u.sq === sq0) ? sq0.gap : 1);   // espacement réglable par escouade
   const lay = (arr, sp, form) => {
     if (!arr.length) return; const slots = formationSlots(arr.length, form, sp);
     if (form === 'column') arr.sort((u, v) => (v.x * fx + v.y * fy) - (u.x * fx + u.y * fy));
@@ -1297,7 +1300,7 @@ function formationMove(units, x, y, f, type, opt) {
     });
     depth += maxD + sp;
   };
-  lay(veh, 62, f); lay(fighters, 27, f); lay(support, 27, 'line'); depth = 0; lay(air, 60, f);
+  lay(veh, 62 * gap, f); lay(fighters, 27 * gap, f); lay(support, 27 * gap, 'line'); depth = 0; lay(air, 60 * gap, f);
   if (dry) return dry;
 }
 // Défense tous azimuts d'une zone : les deux tiers face à l'ennemi, le reste sur les flancs et l'arrière
