@@ -47,7 +47,8 @@ WT.ambush = function (nFoes) {
 WT.scenarios = [
   { id: 'refus_et_ordre_imperatif', titre: 'Refus d’ordre, puis ordre impératif', seed: 101, run() {
     // l'escouade avance sous le feu ; deux hommes tombent à côté des autres (pertes imposées, pour ne pas dépendre de la chance des tireurs)
-    const a = WT.ambush(6), T = G.teams[0]; WT.run(5); killUnit(a.us[0]); goDown(a.us[1]); WT.run(5);
+    const a = WT.ambush(6), T = G.teams[0]; for (const u of a.us) u.smoke = 0;   // sans fumigène : sinon l'écran lancé pour secourir le blessé couvre aussi l'avance, et personne n'a de raison de refuser
+    WT.run(5); killUnit(a.us[0]); goDown(a.us[1]); WT.run(5);
     const refus = (T.refused || 0) + (T.withdraws || 0), vivants = a.us.filter(u => !WT.out(u));
     // ordre impératif : mêmes règles que l'interface (ordre redonné dans les 12 s)
     for (const u of vivants) { u.forceT = G.time + 25; u.refT = -99; u.shock = 0; u.st = null; if (u.sq) u.sq.holdT = 0; orderMove(u, a.dest.x, a.dest.y, 'move'); }
@@ -345,7 +346,22 @@ WT.scenarios = [
     for (const p of G.points) { p.owner = 0; p.cap = 0; p.prog = 1; } G.teams[1].ai = true; G.teams[1].firstWave = 1e9; G.cheat.freeze = true;
     G.time = 560; WT.run(200); const tient = !!teamHQ(1) && !G.over;   // 9 contre 10 : il se bat encore
     for (const u of G.units.filter(u => u.team === 1 && u.kind === 'inf').slice(0, 7)) killUnit(u); WT.run(4);
-    return { ok: tient && G.teams[1].gaveUp && G.over && G.over.winner === 0, detail: `sans aucun point depuis plus de trois minutes : à 9 contre 10 le camp rouge continue ; réduit à 2 contre 10, il capitule et la partie se termine (vainqueur : ${G.over ? TEAM_NAMES[G.over.winner] : 'aucun'})` };
+    const T1 = G.teams[1], pertes = T1.lost, rendus = T1.surrendered;
+    return { ok: tient && G.teams[1].gaveUp && G.over && G.over.winner === 0 && pertes === 7 && rendus >= 2, detail: `pertes au combat ${pertes}, rendus ${rendus} (ceux qui déposent les armes, blessés et camions compris, ne sont pas comptés comme pertes) ; sans aucun point depuis plus de trois minutes : à 9 contre 10 le camp rouge continue ; réduit à 2 contre 10, il capitule et la partie se termine (vainqueur : ${G.over ? TEAM_NAMES[G.over.winner] : 'aucun'})` };
+  } },
+  { id: 'secours_sous_le_feu', titre: 'Un blessé à découvert : on couvre, on enfume, on le tire à l’abri', seed: 707, run() {
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const us = ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor'].map((ty, k) => WT.spawn(ty, 0, L.x - 10 - (k % 2) * 14, L.y - 40 + k * 16, true)), q = makeSquad(0, us);
+    const foes = [-30, 30].map(dy => { const f = WT.spawn('machinegunner', 1, L.x + 275, L.y + dy, true); f.hp = f.maxHp = 9e5; f.manualT = 1e9; f.holdPos = true; return f; });
+    WT.run(4); const v = us[1]; v.x = L.x + 42; v.y = L.y; goDown(v); v.hitFrom = foes[0]; v.lastHitT = G.time; const x0 = v.x, t0 = G.time;
+    let tAid = -1, tDrag = -1, tStab = -1, tMort = -1, tirs = 0, tirsAvant = 0, fum0 = G.smokes.length, fum = 0, aides = new Set(); const stop = WT.spy(u => { if (us.includes(u) && u !== v) tirs++; });
+    for (let i = 0; i < 100; i++) { WT.run(0.5); const t = +(G.time - t0).toFixed(1);
+      for (const u of us) if (u.aid && u.aid.t === v) { aides.add(u.id); if (tAid < 0) tAid = t; }
+      if (v.carrier && tDrag < 0) tDrag = t; if (v.stab && tStab < 0) tStab = t; if (v.dead && tMort < 0) tMort = t; fum = Math.max(fum, G.smokes.length - fum0);
+      if (i === 19) tirsAvant = tirs; if (v.dead || (v.stab && !v.carrier && i > 30)) break; }
+    stop(); const recul = Math.round(x0 - v.x), pertes = us.filter(u => u !== v && WT.out(u)).length;
+    return { ok: !v.dead && tAid >= 0 && tAid <= 6 && tStab > 0 && recul >= 15 && tirsAvant >= 8 && pertes <= 2,
+      detail: `blessé à 42 px devant l’escouade, deux mitrailleuses à 230 px : secours parti à ${tAid} s, pris en charge à ${tDrag} s, ${v.dead ? 'mort à ' + tMort + ' s' : tStab > 0 ? 'stabilisé à ' + tStab + ' s' : 'non stabilisé'}, tiré de ${recul} px vers l’arrière ; ${tirsAvant} tirs de couverture dans les 10 premières secondes, ${fum} fumigène(s), ${aides.size} sauveteur(s), ${pertes} autre(s) hors de combat sur 5` };
   } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';

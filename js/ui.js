@@ -632,7 +632,7 @@ function updateHud(dt) {
 function showEnd() {
   const win = G.over.winner === G.view, T = G.teams[G.view], t = Math.floor(G.over.time);
   $('end-title').innerHTML = G.observer ? 'Le camp ' + TEAM_NAMES[G.over.winner].toLowerCase() + ' l’emporte' : win ? 'VICTOIRE' : '<span>DÉFAITE</span>';
-  $('end-table').innerHTML = '<tr><td>Camp</td><td>Points</td><td>Neutralisés</td><td>Pertes</td><td>Frappes</td></tr>' + G.teams.map(X => `<tr><td style="color:${TEAM_COLORS[X.id]}">${TEAM_NAMES[X.id]} · ${FACTIONS[X.fac].name}${X.id === G.over.winner ? ' ★' : ''}</td><td>${G.points.filter(p => p.owner === X.id).length}</td><td>${X.kills}</td><td>${X.lost}</td><td>${X.strikes || 0}</td></tr>`).join('') + (G.cheat && G.cheat.used ? '<tr><td colspan="5" style="color:var(--mute)">Table de triche utilisée pendant cette partie</td></tr>' : '');
-  $('end-stats').textContent = (G.over.byTime ? 'Fin du temps · ' : '') + `Durée ${Math.floor(t / 60)} min ${t % 60} s · Ennemis neutralisés ${T.kills} · Pertes ${T.lost} · Blessés sauvés ${T.saved}`;
+  $('end-table').innerHTML = '<tr><td>Camp</td><td>Points</td><td>Neutralisés</td><td>Pertes</td><td>Rendus</td><td>Frappes</td></tr>' + G.teams.map(X => `<tr><td style="color:${TEAM_COLORS[X.id]}">${TEAM_NAMES[X.id]} · ${FACTIONS[X.fac].name}${X.id === G.over.winner ? ' ★' : ''}</td><td>${G.points.filter(p => p.owner === X.id).length}</td><td>${X.kills}</td><td>${X.lost}</td><td>${X.surrendered || 0}</td><td>${X.strikes || 0}</td></tr>`).join('') + (G.cheat && G.cheat.used ? '<tr><td colspan="6" style="color:var(--mute)">Table de triche utilisée pendant cette partie</td></tr>' : '');
+  $('end-stats').textContent = (G.over.byTime ? 'Fin du temps · ' : G.over.byDom ? 'Victoire par domination · ' : '') + `Durée ${Math.floor(t / 60)} min ${t % 60} s · Ennemis neutralisés ${T.kills} · Pertes ${T.lost} · Blessés sauvés ${T.saved}`;
   $('end').classList.remove('hidden');
 }

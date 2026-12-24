@@ -28,7 +28,7 @@ function initGame(opts) {
   G.teams.forEach((T, t) => { T.fac = (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });
   if (opts.demo) G.teams[0].firstWave = 4;   // IA contre IA : les deux camps partent tout de suite
   for (let t = 1; t < NT; t++) G.teams[t].firstWave = opts.demo ? 4 : (mode === 'quick' ? 8 : ({ easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45) + (t - 1) * 12);
-  if (mode === 'quick') { for (const T of G.teams) T.supply = 1400; G.limit = 480; } else G.limit = mode === 'skirmish' ? 1500 : opts.demo ? 1500 : 0;   // combat rapide : gros moyens d'entrée, huit minutes
+  if (mode === 'quick') { for (const T of G.teams) T.supply = 1400; G.limit = 480; } else G.limit = mode === 'skirmish' ? 900 : opts.demo ? 1500 : 0;   // combat rapide : gros moyens d'entrée, huit minutes
   G.points = World.pts.map(p => ({ x: p.cx * CELL, y: p.cy * CELL, name: p.name, v: 0, owner: -1, n0: 0, n1: 0 }));
   const sw = !!opts.swap && NT === 2, slot = t => t < 2 ? (sw ? 1 - t : t) : t;
   for (let t = 0; t < NT; t++) G.teams[t].dir = World.hq[slot(t)].cx > GW / 2 ? -1 : 1;
@@ -108,11 +108,20 @@ function simStep(dt) {
     for (const T of G.teams) { const h = teamHQ(T.id); if (h) alive.push(T.id); else if (T.alive) { T.alive = false; if (G.teams.length > 2 && !G.over) say('Le camp ' + TEAM_NAMES[T.id].toLowerCase() + ' est éliminé', T.id === G.view ? 'bad' : 'good'); } }
     for (const T of G.teams) if (T.alive) { const f = enemyHQ(T.id); if (f) { T.front.x = f.x; T.front.y = f.y; } }   // l'objectif suit les camps encore debout
     // Capitulation : un camp mené par l'IA qui ne tient plus aucun point depuis trois minutes, avec moins de 40 % des forces du plus fort, dépose les armes
-    if (G.time > 540 && alive.length > 1) {
+    const sk = G.teams.length > 2;   // à quatre, on tranche plus tôt : capitulation dès la sixième minute, après deux minutes sans point, sous la moitié des forces du plus fort
+    if (G.time > (sk ? 360 : 540) && alive.length > 1) {
       const str = {}; let top = 0; for (const t of alive) { let n = 0; for (const u of G.units) if (!u.dead && !u.down && u.team === t && u.kind !== 'struct' && u.def.weapons.length) n += u.kind === 'inf' ? 1 : 3; str[t] = n; top = Math.max(top, n); }
       for (const t of alive) { const T = G.teams[t]; if (G.points.some(p => p.owner === t)) { T.noPtT = 0; continue; } T.noPtT = (T.noPtT || 0) + 1;
-        if (T.ai && T.noPtT >= 180 && str[t] < top * 0.4) { const h = teamHQ(t); T.gaveUp = true; say('Le camp ' + TEAM_NAMES[t].toLowerCase() + ' capitule', t === G.view ? 'bad' : 'good'); for (const u of G.units) if (!u.dead && u.team === t && u.kind !== 'struct') { if (u.kind === 'veh' && typeof abandonVehicle === 'function' && u.def.crew) abandonVehicle(u); else killUnit(u); } if (h) killUnit(h); G.winT = 0; return; } }
+        if (T.ai && T.noPtT >= (sk ? 120 : 180) && str[t] < top * (sk ? 0.5 : 0.4)) { const h = teamHQ(t), lost0 = T.lost, cost0 = T.lostCost, made0 = G.units.filter(u => !u.dead && u.team === t && u.kind !== 'struct').length; T.gaveUp = true; T.surrendered = made0; say('Le camp ' + TEAM_NAMES[t].toLowerCase() + ' capitule', t === G.view ? 'bad' : 'good'); for (const u of G.units) if (!u.dead && u.team === t && u.kind !== 'struct') { if (u.kind === 'veh' && typeof abandonVehicle === 'function' && u.def.crew) abandonVehicle(u); else killUnit(u); } if (h) killUnit(h); T.lost = lost0; T.lostCost = cost0;   // ceux qui se rendent ne sont pas des pertes au combat : comptés à part
+          G.winT = 0; return; } }
     }
+    // Escarmouche : passé la quatrième minute, tenir trois points sur cinq pendant trois minutes donne la victoire
+    if (sk && !G.over) for (const t of alive) { const T = G.teams[t], n = G.points.filter(p => p.owner === t).length;
+      if (n < 3 || G.time < 240) { if (T.domT >= 20 && (t === G.view || G.observer)) say('Le camp ' + TEAM_NAMES[t].toLowerCase() + ' ne domine plus'); T.domT = 0; continue; }
+      T.domT = (T.domT || 0) + 1; const mine = t === G.view;
+      if (T.domT === 1) say('Le camp ' + TEAM_NAMES[t].toLowerCase() + ' tient ' + n + ' points : victoire dans 3 min s’il les garde', mine ? 'good' : 'bad');
+      else if (T.domT === 120) say('Le camp ' + TEAM_NAMES[t].toLowerCase() + ' l’emporte dans une minute', mine ? 'good' : 'bad');
+      else if (T.domT >= 180) { G.over = { winner: t, time: G.time, byDom: true }; return; } }
     if (alive.length <= 1) G.over = { winner: alive.length ? alive[0] : 1, time: G.time };
     else if (!G.observer && !alive.includes(G.view)) G.over = { winner: alive[0], time: G.time };
     else if (G.limit && G.time >= G.limit - 60 && !G.lastMin) { G.lastMin = true; say('Dernière minute : le plus de points tenus l’emportera', 'bad'); }

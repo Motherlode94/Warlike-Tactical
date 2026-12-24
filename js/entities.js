@@ -130,6 +130,7 @@ function acquire(u) {
     let s;
     if (indirect) { if (d < w0.minRange || e.kind === 'air') return; s = -d * 0.15 + (e.kind === 'struct' ? 70 : e.kind === 'veh' ? 40 : 0) + (e.moving ? -90 : 30) + (e === cur ? 50 : 0); }
     else { s = -d + (pw ? 120 : 0) + (e.kind === 'struct' ? -140 : 0) + (e === cur ? 40 : 0) + (e.target === u ? 30 : 0) + (e.def.kamikaze ? 220 : 0) + (d <= maxR ? 100 : 0) + (e.def.mine ? -60 : 0) + (u.kind === 'veh' && e.def.at ? 170 : 0); }
+    if (u.supT > G.time && e === u.supFoe) s += 150;   // feu de couverture : celui qui a touché le camarade d'abord
     if (s > bs) { bs = s; best = e; }
   });
   const f = u.order && u.order.type === 'attack' ? u.order.target : null;
@@ -198,7 +199,7 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   } else if (t.kind === 'air') ch *= w.aa * (t.def.kamikaze ? 0.5 : 1);
   else ch = Math.min(0.95, ch * 1.35);
   const hit = Math.random() < ch; let ex = t.x, ey = t.y;
-  if (t.kind === 'inf') { t.sup = Math.min(1, t.sup + w.sup * (hit ? 1.3 : 1)); t.fireT = G.time; if (!t.hitFrom || t.hitFrom.dead || G.time - t.lastHitT > 3) { t.hitFrom = u; } }
+  if (t.kind === 'inf') { t.sup = Math.min(1, t.sup + w.sup * (hit ? 1.3 : 1) * (u.supT > G.time ? 1.6 : 1)); t.fireT = G.time; if (!t.hitFrom || t.hitFrom.dead || G.time - t.lastHitT > 3) { t.hitFrom = u; } }
   let ifx = null;   // effet d'impact, déclenché quand la balle arrive
   const hitDmg = hit ? w.dmg * armorMult(w.ap, t.def.armor) : 0;   // appliqués quand la balle arrive, pas au départ du coup
   if (hit) { if (t.kind === 'inf') { if (Math.random() < 0.5) ifx = 'flesh'; } else if (t.kind !== 'air' || Math.random() < 0.5) { ifx = 'metal'; ex += rand(-6, 6); ey += rand(-6, 6); } }
@@ -1312,7 +1313,7 @@ function endAid(u) { const a = u.aid; if (!a) return; const t = a.t; if (t) { if
 function aidThink(u, dt, scan) {
   const a = u.aid;
   if (!a) {
-    if (!scan || u.busy || u.prone || u.coverGo || G.time < u.manualT || G.time < (u.aidCd || 0)) return;
+    if (!scan || u.busy || G.time < u.manualT || G.time < (u.aidCd || 0) || u.sup > 0.85 || u.def.crew) return;   // couché ou en route vers un abri, on se relève pour un camarade ; cloué au sol, non
     let best = null, bd = u.sq ? 175 : 120;
     forNear(u.x, u.y, 240, e => {
       if (e.team !== u.team || !e.down || e.dead || e.stab || e.carrier || e.inTent) return;
@@ -1321,7 +1322,11 @@ function aidThink(u, dt, scan) {
       const d = dist(u.x, u.y, e.x, e.y) - (u.sq && e.sq === u.sq ? 60 : 0); if (d < bd) { bd = d; best = e; }
     });
     if (!best) return;
-    best.aidId = u.id; u.aid = { t: best, phase: 'go', T: 0, rep: 0 }; u.busy = true; releaseCover(u); u.path = null; u.want = null;
+    best.aidId = u.id; u.aid = { t: best, phase: 'go', T: 0, rep: 0 }; u.busy = true; u.prone = false; u.coverGo = false; releaseCover(u); u.path = null; u.want = null;
+    // Les autres couvrent : feu nourri sur celui qui a touché le blessé, et un fumigène entre le blessé et la menace si l'on est sous le feu
+    const foe = best.hitFrom && !best.hitFrom.dead ? best.hitFrom : null, th = foe || threatPoint(best), hot = G.time - (best.lastHitT || -99) < 12 || G.time - (best.fireT || -99) < 4;
+    if (hot) { forNear(best.x, best.y, 230, e => { if (e.team === u.team && e !== u && e.kind === 'inf' && !e.dead && !e.down && !e.aid && !e.def.medic && dist(e.x, e.y, best.x, best.y) < 220) { e.supT = G.time + 12; e.supFoe = foe; } });
+      if (dist(best.x, best.y, th.x, th.y) > 70) { if (popSmoke(best, th)) G.teams[u.team].aidSmokes = (G.teams[u.team].aidSmokes || 0) + 1; } }
     return;
   }
   const t = a.t;
@@ -1331,9 +1336,13 @@ function aidThink(u, dt, scan) {
     a.T += dt; if (a.T > 25) { endAid(u); u.aidCd = G.time + 6; return; }
     if (d > 17) { a.rep -= dt; if (a.rep <= 0 && !u.want) { a.rep = 1.5; u.want = { x: t.x, y: t.y }; } return; }
     u.path = null; u.want = null; a.T = 0;
-    const th = threatPoint(u), ci = cellIdx(t.x, t.y), cur = ci >= 0 ? cellCover(ci, th.x, th.y) : 0;
-    const c = cur >= 0.4 ? -1 : findCover(u, t.x, t.y, 115, th.x, th.y);
-    if (c >= 0) { a.phase = 'drag'; t.carrier = u; u.want = { x: cellX(c), y: cellY(c) }; } else a.phase = 'treat';
+    const foe = t.hitFrom && !t.hitFrom.dead ? t.hitFrom : null, th = foe || threatPoint(u), ci = cellIdx(t.x, t.y), cur = ci >= 0 ? cellCover(ci, th.x, th.y) : 0;
+    // On tire le blessé vers l'arrière, jamais vers l'ennemi : un abri cherché derrière lui, sinon une cinquantaine de pas en retrait
+    const dth = dist(t.x, t.y, th.x, th.y) || 1, bx = (t.x - th.x) / dth, by = (t.y - th.y) / dth; let c = -1;
+    if (cur < 0.4) { c = findCover(u, t.x + bx * 60, t.y + by * 60, 110, th.x, th.y, true); if (c >= 0 && dist(cellX(c), cellY(c), th.x, th.y) < dth + 10) c = -1; }
+    if (c >= 0) { a.phase = 'drag'; t.carrier = u; u.want = { x: cellX(c), y: cellY(c) }; }
+    else if (cur < 0.4 && dth < 420) { const f = nearestFree(Math.floor((t.x + bx * 55) / CELL), Math.floor((t.y + by * 55) / CELL), false); if (f >= 0 && dist(cellX(f), cellY(f), th.x, th.y) > dth + 20) { a.phase = 'drag'; t.carrier = u; u.want = { x: cellX(f), y: cellY(f) }; } else a.phase = 'treat'; }
+    else a.phase = 'treat';
   } else if (a.phase === 'drag') {
     a.T += dt; const k = Math.min(1, dt * 8); t.x += (u.x - Math.cos(u.ang) * 13 - t.x) * k; t.y += (u.y - Math.sin(u.ang) * 13 - t.y) * k;
     if ((!u.path && !u.want) || a.T > 14) { u.path = null; u.want = null; t.carrier = null; a.phase = 'treat'; a.T = 0; }

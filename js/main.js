@@ -11,7 +11,7 @@ function goFull() {
   if (!UI.isTouch || Math.min(window.innerWidth, window.innerHeight) > 600) return;
   try { const el = document.documentElement, p = el.requestFullscreen && el.requestFullscreen({ navigationUI: 'hide' }); if (p && p.then) p.then(() => { try { const l = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (l && l.catch) l.catch(() => { }); } catch (e) { } }).catch(() => { }); } catch (e) { }
 }
-const MODE_NOTES = { classic: 'Deux camps. Tenez les points, montez votre armée, détruisez le QG adverse.', skirmish: 'Quatre camps, chacun pour soi : deux QG de plus, au nord et au sud. Le dernier debout gagne ; au bout de 25 minutes, le plus de points tenus.', quick: 'Huit minutes, armée et ravitaillement fournis d’entrée. Au gong, le plus de points tenus l’emporte.' };
+const MODE_NOTES = { classic: 'Deux camps. Tenez les points, montez votre armée, détruisez le QG adverse.', skirmish: 'Quatre camps, chacun pour soi : deux QG de plus, au nord et au sud. Tenez trois points sur cinq pendant trois minutes pour gagner, ou soyez le dernier debout. Quinze minutes au plus.', quick: 'Huit minutes, armée et ravitaillement fournis d’entrée. Au gong, le plus de points tenus l’emporte.' };
 function startGame() {
   const demo = params.has('demo') || !!Main.demo;
   initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: params.get('mode') || Main.mode || 'classic', weather: params.get('weather') || Main.weather || 'clear' });
