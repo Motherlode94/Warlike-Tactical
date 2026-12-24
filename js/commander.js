@@ -69,7 +69,7 @@ function economy(dt) {
   if (G.popT <= 0) {
     G.popT = 0.5; for (const T of G.teams) { T.pop = 0; T.hasCommand = false; }
     for (const u of G.units) { if (u.dead || u.abandoned || !u.def.convoy) continue; const T = G.teams[u.team], hq = teamHQ(u.team); if (!hq) continue;   // arrivée des camions
-      if (dist(u.x, u.y, hq.x, hq.y) < hq.r + 95) { T.supply += u.haul; T.delivered = (T.delivered || 0) + u.haul; if (u.team === G.view) say('Camion arrivé : +' + Math.round(u.haul) + ' de ravitaillement', 'good'); u.haul = 0; u.dead = true; G.sel = G.sel.filter(x => x !== u); }
+      if (dist(u.x, u.y, hq.x, hq.y) < hq.r + 95) { T.supply += u.haul; T.delivered = (T.delivered || 0) + u.haul; depotAdd(hq, DEPOT.convoy); if (u.team === G.view) say('Camion arrivé : +' + Math.round(u.haul) + ' de ravitaillement', 'good'); u.haul = 0; u.dead = true; G.sel = G.sel.filter(x => x !== u); }
       else if (!u.order && !u.path && !u.want && G.time - u.bornT > 2) orderMove(u, hq.x - T.dir * 10, hq.y + 78, 'move'); }
     for (const u of G.units) { if (u.dead || u.abandoned) continue; const T = G.teams[u.team]; T.pop += u.def.pop || 0; if (u.def.command && !u.down) T.hasCommand = true; }
     if (G.cheat && G.cheat.strike) G.teams[G.view].hasCommand = true;

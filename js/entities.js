@@ -38,7 +38,7 @@ function spawnUnit(type, team, x, y, o) {
   if (d.tent || d.hq) u.patients = [];
   if (d.carry) u.pax = [];
   if (d.ambulance) u.load = [];
-  G.units.push(u); G.byId.set(u.id, u);
+  G.units.push(u); logBorn(u); G.byId.set(u.id, u);
   if (d.kind === 'struct' && d.fw) {
     const f = footprint(d, x, y, u.rot); u.x = f.x; u.y = f.y;
     const cells = f.cells.filter(c => inb(c.cx, c.cy)).map(c => c.cx + c.cy * GW);
@@ -343,6 +343,7 @@ function killUnit(u) {
   if (u.aid) { const c = u.aid.t; aidFailed(u, c && !c.stab ? c : null); } if (u.carry) { u.carry.carrier = null; u.carry = null; }
   if (u.pax && u.pax.length) { const px = u.pax.slice(); unloadVehicle(u); for (const c of px) if (!c.dead) damage(c, u.kind === 'air' ? rand(70, 170) : rand(35, 120), null, true); }   // passagers éjectés de l'épave
   if (u.kind === 'inf') shockNear(u);
+  logGone(u);
   if (u.kind === 'veh' && !u.abandoned && u.def.crew) bailCrew(u, 0.35, true);   // une partie de l'équipage s'extrait de l'épave
   if (u.def.convoy && u.haul > 0) { if (u.team === G.view) say('Convoi détruit : ' + Math.round(u.haul) + ' de ravitaillement perdu', 'bad'); else if (visibleTo(u, G.view)) say('Convoi ennemi détruit', 'good'); }
   if (u.patients) for (const p of u.patients) p.u.inTent = null;   // la tente tombe : les blessés restent à terre
@@ -707,6 +708,17 @@ function engineerThink(u, dt) {
 }
 // Avec les munitions reviennent un fumigène et une grenade, pas plus d'un toutes les vingt secondes
 function restock(e) { if (G.time < (e.restockT || 0)) return; let done = false; if (e.def.smoke && e.smoke < e.def.smoke) { e.smoke++; done = true; } if (e.def.grenades && e.grenades < e.def.grenades) { e.grenades++; done = true; } if (done) e.restockT = G.time + 20; }
+// ---- Stocks des dépôts et comptabilité des cargaisons (WT.04c) ----
+// Chaque dépôt (le QG en est un) a son propre stock. Les convois l'alimentent, les camions y chargent, et rien ne se crée ni ne se perd hors de ces écritures.
+const DEPOT = { start: 1500, max: 3000, convoy: 200, fuelCargo: 0.012 };
+function logLed(team) { const T = G.teams[team]; return T.led || (T.led = { in: 0, loaded: 0, spawn: 0, given: 0, lost: 0, lostStock: 0, over: 0 }); }
+function depotInit(d) { if (d.stock === undefined) { d.stock = DEPOT.start; logLed(d.team).in += DEPOT.start; } return d; }
+function depotAdd(d, q) { depotInit(d); const a = Math.min(q, DEPOT.max - d.stock); d.stock += a; const L = logLed(d.team); L.in += a; L.over += q - a; return a; }   // ce qui dépasse la capacité n'entre pas (compté à part)
+function logBorn(u) { if (!G.teams || !G.teams[u.team]) return; if (u.kind === 'struct' && u.def.depot) depotInit(u); else if (u.def.supply && u.cargo > 0) logLed(u.team).spawn += u.cargo; }
+function logGone(u) { if (!G.teams || !G.teams[u.team]) return; if (u.kind === 'struct' && u.def.depot && u.stock > 0) { logLed(u.team).lostStock += u.stock; u.stock = 0; } else if (u.def.supply && u.cargo > 0) { logLed(u.team).lost += u.cargo; u.cargo = 0; } }
+// Vérification : (entrées) = (stocks + chargé + perdu) côté dépôts ; (dotation + chargé) = (à bord + livré + perdu) côté camions
+function logCheck(team) { const L = logLed(team); let stock = 0, cargo = 0; for (const u of G.units) { if (u.dead || u.team !== team) continue; if (u.kind === 'struct' && u.def.depot) stock += depotInit(u).stock; else if (u.def.supply) cargo += u.cargo; }
+  return { depots: L.in - stock - L.loaded - L.lostStock, camions: L.spawn + L.loaded - cargo - L.given - L.lost, stock, cargo, led: L }; }
 // ---- Carburant ----
 // Plein fait près d'un camion de ravitaillement (qui y laisse de sa cargaison), du QG ou d'un dépôt (payé sur le ravitaillement du camp)
 function fuelThink(u, dt) {
@@ -718,7 +730,7 @@ function fuelThink(u, dt) {
     let src = null; const hq = teamHQ(u.team); if (hq && dist(u.x, u.y, hq.x, hq.y) < FUEL.hqReach) src = hq;
     if (!src) forNear(u.x, u.y, FUEL.reach, e => { if (!src && e !== u && e.team === u.team && !e.dead && (e.def.cargo || e.def.depot) && (e.kind === 'struct' || e.cargo > 2) && dist(u.x, u.y, e.x, e.y) < FUEL.reach) src = e; });
     if (src) { const give = Math.min(d.fuel - u.fuel, FUEL.pump * 0.5 * (src.def.hq ? 4 : 1)), price = give * FUEL.cost; let ok = true;   // la pompe du QG débite quatre fois plus qu'un camion
-      if (src.kind !== 'struct' && src.def.cargo) { const c = give * 0.012; if (src.cargo >= c) src.cargo -= c; else ok = false; } else if (T.supply >= price) T.supply -= price; else ok = false;
+      if (src.kind !== 'struct' && src.def.cargo) { const c = give * DEPOT.fuelCargo; if (src.cargo >= c) { src.cargo -= c; if (src.def.supply) { logLed(u.team).given += c; T.logFuel = (T.logFuel || 0) + c; if (src.job) src.job.fuel = (src.job.fuel || 0) + c; } } else ok = false; } else if (T.supply >= price) T.supply -= price; else ok = false;
       if (ok) { u.fuel += give; u.refuelT = G.time; if (u.dry && u.fuel > d.fuel * 0.08) { u.dry = false; if (u.team === G.view && !G.observer) say(d.name + ' : plein en cours, il peut repartir', 'good'); } } }
   }
   if (!u.dry && u.fuel <= 0) { u.fuel = 0; u.dry = true; u.path = null; u.want = null; T.dryN = (T.dryN || 0) + 1; if (u.team === G.view && !G.observer) { say(d.name + ' : panne sèche, immobilisé', 'bad'); G.alert = { x: u.x, y: u.y, t: G.time }; } }
@@ -777,10 +789,10 @@ function logSend(truck, e) {
 function logAssign(truck, sq) { if (!truck || truck.dead || !truck.def.supply) return false; if (truck.job && sq && truck.job.sq !== sq) logDrop(truck, 0); truck.logFor = sq || null; return true; }
 // État logistique d'un camp : tout ce que montre le tableau de bord
 function logSummary(team) {
-  const T = G.teams[team], S = { supply: Math.floor(T.supply), pending: Math.round(T.pending || 0), convoy: Math.max(0, Math.ceil(T.convT || 0)), prio: T.logPrio || 'equil', autoOff: !!T.logAutoOff, trucks: [], needs: [], depots: 0, dry: 0, short: 0, missAmmo: 0, missFuel: 0, cargo: 0, cargoMax: 0, hist: (T.logHist || []).slice(), reqs: (T.logReq || []).filter(r => !logDone(r)).length };
+  const T = G.teams[team], S = { supply: Math.floor(T.supply), pending: Math.round(T.pending || 0), convoy: Math.max(0, Math.ceil(T.convT || 0)), prio: T.logPrio || 'equil', autoOff: !!T.logAutoOff, trucks: [], needs: [], depots: 0, depotList: [], stock: 0, dry: 0, short: 0, missAmmo: 0, missFuel: 0, cargo: 0, cargoMax: 0, hist: (T.logHist || []).slice(), reqs: (T.logReq || []).filter(r => !logDone(r)).length };
   const groups = new Map();
   for (const u of G.units) { if (u.dead || u.team !== team) continue;
-    if (u.kind === 'struct') { if (u.def.depot && !u.site) S.depots++; continue; }
+    if (u.kind === 'struct') { if (u.def.depot && !u.site) { S.depots++; depotInit(u); S.stock += u.stock; S.depotList.push({ u, name: u.def.name, stock: u.stock, max: DEPOT.max }); } continue; }
     if (u.def.supply) { S.cargo += u.cargo; S.cargoMax += u.def.cargo; S.trucks.push({ u, cargo: u.cargo / u.def.cargo, fuel: u.def.fuel ? u.fuel / u.def.fuel : 1, st: u.dry ? 'à sec' : u.returning ? 'retour au QG' : !u.job ? (u.logAuto === false || T.logAutoOff ? 'à l’arrêt (auto coupé)' : 'disponible') : u.jobSt === 'danger' ? 'suspendu, menace' : u.jobSt === 'serve' ? 'ravitaille' : 'en route', dest: u.job ? logName(u.job) : '', why: u.job ? u.job.why : '', manual: !!(u.job && u.job.manual), auto: u.logAuto !== false, sq: u.logFor || null }); continue; }
     if (u.down || u.inV || u.inTent || u.abandoned || u.kind === 'air' || u.def.convoy) continue;
     const sq = u.kind === 'inf' && u.sq ? u.sq : null, key = sq || u; let g = groups.get(key);
@@ -790,7 +802,7 @@ function logSummary(team) {
   for (const g of groups.values()) { g.ammoK = g.ammoMax ? g.ammo / g.ammoMax : -1; g.asked = (T.logReq || []).some(r => g.sq ? r.sq === g.sq : r.u === g.u); g.truck = G.units.find(o => !o.dead && o.team === team && o.job && (g.sq ? o.job.sq === g.sq : o.job.u === g.u)) || null; if (g.p >= 100) S.short++; S.needs.push(g); }
   S.needs.sort((a, b) => b.p - a.p || (a.ammoK < 0 ? 1 : a.ammoK) - (b.ammoK < 0 ? 1 : b.ammoK));
   S.free = S.trucks.filter(t => t.st === 'disponible').length; S.busy = S.trucks.filter(t => t.dest).length;
-  S.missFuelCargo = S.missFuel * FUEL.cost; S.needCargo = Math.round(S.missAmmo + S.missFuelCargo); S.cover = S.needCargo ? Math.min(1, S.cargo / S.needCargo) : 1;   // part des besoins que couvrent les cargaisons en route
+  S.check = logCheck(team); S.missFuelCargo = S.missFuel * DEPOT.fuelCargo; S.needCargo = Math.round(S.missAmmo + S.missFuelCargo); S.cover = S.needCargo ? Math.min(1, S.cargo / S.needCargo) : 1;   // part des besoins que couvrent les cargaisons en route
   return S;
 }
 function logSay(u, txt, cls) { if (u.team === G.view && !G.observer) say('Ravitaillement : ' + txt, cls); }
@@ -806,12 +818,13 @@ function supplyThink(u, dt) {
   const cap = u.def.cargo, T = G.teams[u.team];
   if (u.cargo > 0) forNear(u.x, u.y, 135, e => {
     if (e.team !== u.team || e.dead || e.down || !e.def.ammo || e.ammo >= e.def.ammo || dist(u.x, u.y, e.x, e.y) > 135 || u.cargo <= 0) return;
-    const give = Math.min(e.def.ammo - e.ammo, Math.max(10, e.def.ammo * 0.12), u.cargo); e.ammo += give; u.cargo -= give; e.resupT = G.time; restock(e);
+    const give = Math.min(e.def.ammo - e.ammo, Math.max(10, e.def.ammo * 0.12), u.cargo); e.ammo += give; u.cargo -= give; e.resupT = G.time; restock(e); logLed(u.team).given += give; T.logAmmo = (T.logAmmo || 0) + give; if (u.job) u.job.ammo = (u.job.ammo || 0) + give;
   });
   const depot = teamHQ(u.team, u); if (!depot) return;
   const dd = dist(u.x, u.y, depot.x, depot.y);
   if (dd < 190 && u.cargo < cap) {
-    u.cargo = Math.min(cap, u.cargo + cap * 0.2);
+    depotInit(depot); const take = Math.min(cap - u.cargo, cap * 0.2, depot.stock); depot.stock -= take; u.cargo += take; logLed(u.team).loaded += take;   // le camion charge sur le stock du dépôt, pas plus
+    if (take <= 0 && u.returning && u.team === G.view && !G.observer && G.time > (T.stockSayT || 0)) { T.stockSayT = G.time + 30; say('Dépôt vide : les camions attendent le prochain convoi', 'bad'); }
     if (u.cargo >= cap && u.returning) { u.returning = false; if (u.job) { u.jobSt = 'go'; u.jobMoveT = 0; logSay(u, 'cargaison refaite, le camion repart vers ' + logName(u.job)); } else if (u.post) { const p = u.post; u.post = null; orderMove(u, p.x, p.y); } }
   }
   // réserves épuisées : retour au QG, la mission attend le plein
@@ -828,7 +841,7 @@ function supplyThink(u, dt) {
   // mission en cours
   if (u.job) {
     const j = u.job, p = logPoint(j);
-    if (!p || logDone(j)) { if (p) { T.logDone = (T.logDone || 0) + 1; (T.logHist = T.logHist || []).unshift({ t: Math.round(G.time), to: logName(j), why: j.why, manual: !!j.manual }); if (T.logHist.length > 12) T.logHist.length = 12; logSay(u, logName(j) + ' ravitaillé' + (j.sq ? 'e' : ''), 'good'); } logDrop(u, 0); }
+    if (!p || logDone(j)) { if (p) { T.logDone = (T.logDone || 0) + 1; (T.logHist = T.logHist || []).unshift({ t: Math.round(G.time), to: logName(j), why: j.why, manual: !!j.manual, ammo: Math.round(j.ammo || 0), fuel: Math.round(j.fuel || 0) }); if (T.logHist.length > 12) T.logHist.length = 12; logSay(u, logName(j) + ' ravitaillé' + (j.sq ? 'e' : ''), 'good'); } logDrop(u, 0); }
     else { const d = dist(u.x, u.y, p.x, p.y);
       if (d > 105) { u.jobSt = 'go'; if (G.time > (u.jobMoveT || 0)) { u.jobMoveT = G.time + 2.5; orderMove(u, p.x + (u.x - p.x) / d * 75, p.y + (u.y - p.y) / d * 75); } if (G.time - j.t > 150) { for (const t of logTargets(j)) t.logSkipT = G.time + 60; logDrop(u, 5); } }   // inatteignable : on passe au suivant
       else { if (u.jobSt !== 'serve') { u.jobSt = 'serve'; u.jobServeT = G.time; u.path = null; u.want = null; u.order = null; } if (G.time - u.jobServeT > 45) { for (const t of logTargets(j)) t.logSkipT = G.time + 40; logDrop(u, 0); } } }
@@ -1039,7 +1052,8 @@ function captureVehicle(u, v) {
   if (v.capTeam !== u.team) { v.capTeam = u.team; v.crewIn = 0; }
   v.crewIn++; releaseCover(u); if (u.sq) leaveSquad(u); u.dead = true; G.sel = G.sel.filter(x => x !== u);
   if (v.crewIn < crewNeed(v)) return;
-  const was = v.team; G.teams[u.team].captures = (G.teams[u.team].captures || 0) + (was !== u.team ? 1 : 0); v.team = u.team; v.abandoned = false; v.target = null; v.order = null; v.seenAt = [G.time, G.time, G.time, G.time]; if (v.cd) v.cd = v.cd.map(() => 2);
+  const was = v.team; G.teams[u.team].captures = (G.teams[u.team].captures || 0) + (was !== u.team ? 1 : 0); if (was !== u.team && v.def.supply && v.cargo > 0) { logLed(was).lost += v.cargo; logLed(u.team).spawn += v.cargo; if (v.job) logDrop(v, 0); v.logFor = null; }   // camion capturé : sa cargaison change de comptes
+  v.team = u.team; v.abandoned = false; v.target = null; v.order = null; v.seenAt = [G.time, G.time, G.time, G.time]; if (v.cd) v.cd = v.cd.map(() => 2);
   if (u.team === G.view) say(was === u.team ? v.def.name + ' remis en service' : v.def.name + ' ennemi capturé !', 'good'); else if (was === G.view) say('L’ennemi a capturé votre ' + v.def.name, 'bad');
   Sfx.at('click', v.x, v.y);
 }
