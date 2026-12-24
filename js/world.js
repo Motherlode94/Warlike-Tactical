@@ -187,7 +187,7 @@ function findPath(sx, sy, tx, ty, veh) {
 //  Génération de la carte (symétrique gauche / droite)
 // ============================================================
 function genMap(seed, nTeams, kind) {
-  World.snow = typeof G !== 'undefined' && typeof envSnowy === 'function' && envSnowy();
+  World.snow = typeof G !== 'undefined' && typeof envSnowy === 'function' && envSnowy(); World.theme = typeof envTheme === 'function' ? envTheme() : 'autumn';
   World.map = kind || 'classic'; if (kind === 'airfield') return genAirfield(seed);
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
   World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
@@ -430,7 +430,16 @@ function paintGround(seed) {
   }
   for (let i = 0; i < 9000; i++) { g.globalAlpha = rr(0.05, 0.16); g.fillStyle = Rn() < 0.5 ? '#3f4a24' : '#c9c07a'; const sz = rr(1.5, 4); g.fillRect(rr(0, WORLD_W), rr(0, WORLD_H), sz, sz); }
   g.globalAlpha = 1;
+  if (World.theme && World.theme !== 'autumn') paintTheme(g, seed, World.theme);
   if (World.snow) paintSnow(g, seed);
+}
+// Terrains : le sol d'automne est reteinté, puis reçoit ses détails propres (herbe drue, flaques et ornières, dunes et cailloux)
+function paintTheme(g, seed, th) {
+  const Rn = mulberry32(seed + 131), rr = (a, b) => a + Rn() * (b - a), blob = (n, cols, a0, a1, w0, w1) => { for (let i = 0; i < n; i++) { g.globalAlpha = rr(a0, a1); g.fillStyle = cols[Math.floor(Rn() * cols.length)]; g.beginPath(); g.ellipse(rr(0, WORLD_W), rr(0, WORLD_H), rr(w0, w1), rr(w0, w1) * rr(0.35, 0.6), rr(0, 3.14), 0, 6.283); g.fill(); } };
+  if (th === 'summer') { g.globalAlpha = 0.42; g.fillStyle = '#5b9a3c'; g.fillRect(0, 0, WORLD_W, WORLD_H); blob(420, ['#6fae48', '#4c8a34', '#7fbb55'], 0.08, 0.2, 30, 120); for (let i = 0; i < 2600; i++) { g.globalAlpha = rr(0.15, 0.4); g.fillStyle = Rn() < 0.12 ? '#f1e36a' : Rn() < 0.2 ? '#e8e8e8' : '#3f7a2c'; const s = rr(1.5, 3.2); g.fillRect(rr(0, WORLD_W), rr(0, WORLD_H), s, s); } }
+  else if (th === 'mud') { g.globalAlpha = 0.46; g.fillStyle = '#6a5638'; g.fillRect(0, 0, WORLD_W, WORLD_H); blob(360, ['#5a4a30', '#77643f', '#4f4a36'], 0.1, 0.24, 30, 130); blob(150, ['#4a5560', '#3f4a52'], 0.3, 0.5, 10, 34); g.strokeStyle = '#3f3423'; for (let i = 0; i < 260; i++) { g.globalAlpha = rr(0.12, 0.3); g.lineWidth = rr(1.5, 3); const x = rr(0, WORLD_W), y = rr(0, WORLD_H), a = rr(0, 3.14), l = rr(30, 110); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.moveTo(x + 7, y + 4); g.lineTo(x + 7 + Math.cos(a) * l, y + 4 + Math.sin(a) * l); g.stroke(); } }
+  else if (th === 'desert') { g.globalAlpha = 0.7; g.fillStyle = '#d8b878'; g.fillRect(0, 0, WORLD_W, WORLD_H); blob(300, ['#e6c98a', '#c9a565', '#f0d9a0'], 0.12, 0.3, 50, 190); g.strokeStyle = '#b8935a'; for (let i = 0; i < 420; i++) { g.globalAlpha = rr(0.1, 0.25); g.lineWidth = 1.5; const x = rr(0, WORLD_W), y = rr(0, WORLD_H), l = rr(40, 140); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - rr(4, 12), x + l, y); g.stroke(); } for (let i = 0; i < 2200; i++) { g.globalAlpha = rr(0.2, 0.5); g.fillStyle = Rn() < 0.5 ? '#8d7a5a' : '#a58f62'; const s = rr(1.5, 3.5); g.fillRect(rr(0, WORLD_W), rr(0, WORLD_H), s, s); } }
+  g.globalAlpha = 1;
 }
 // Hiver : un manteau de neige inégal sur tout le terrain. Les traces de combat viendront ensuite le noircir.
 function paintSnow(g, seed) {

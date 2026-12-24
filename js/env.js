@@ -2,15 +2,27 @@
 // WT.ENV — Environnement : météo, intensité, jour et nuit. Un seul état (G.env), des effets chiffrés, un rendu réglable.
 // Effets de simulation : portée de vue, coût des déplacements en souffle, allure de l'infanterie. Rien d'autre.
 const ENV_WX = { clear: { n: 'Clair', vis: 1, cost: 1, spd: 1 }, mist: { n: 'Brouillard', vis: 0.8, cost: 1, spd: 1 }, rain: { n: 'Pluie', vis: 0.9, cost: 1.1, spd: 1 }, snow: { n: 'Neige', vis: 0.85, cost: 1.2, spd: 1 }, storm: { n: 'Tempête de neige', vis: 0.6, cost: 1.35, spd: 0.9 } };
+// Terrains : habillage du sol et de la végétation, avec un effet de jeu modeste et chiffré. L'hiver, lui, vient de la météo (neige, tempête).
+const ENV_THEME = { autumn: { n: 'Automne', cost: 1, veh: 1, vis: 1 }, summer: { n: 'Été', cost: 1.05, veh: 1, vis: 1 }, mud: { n: 'Printemps boueux', cost: 1.12, veh: 0.85, vis: 1 }, desert: { n: 'Désert', cost: 1.15, veh: 0.95, vis: 1.08 } };
 const ENV_NIGHT = 0.35, ENV_PERIOD = 480;   // la nuit retire 35 % de portée de vue ; un cycle complet dure huit minutes
-function envSet(wx, night, k) { if (wx === 'night') { wx = 'clear'; night = 'night'; } if (!ENV_WX[wx]) wx = 'clear'; G.env = { wx, k: k > 0 ? +k : 1, night: night === 'night' || night === 'cycle' ? night : 'day' }; G.weather = wx; G.night = G.env.night === 'night'; envTick(); }
+function envSet(wx, night, k, theme) { if (wx === 'night') { wx = 'clear'; night = 'night'; } if (!ENV_WX[wx]) wx = 'clear'; G.env = { wx, k: k > 0 ? +k : 1, night: night === 'night' || night === 'cycle' ? night : 'day', theme: ENV_THEME[theme] ? theme : 'autumn' }; G.weather = wx; G.night = G.env.night === 'night'; envTick(); }
 function envSnowy() { return !!(G.env && (G.env.wx === 'snow' || G.env.wx === 'storm')) || G.weather === 'snow'; }
 function envTick() {
-  const E = G.env; if (!E) return; const W = ENV_WX[E.wx], k = E.k;
+  const E = G.env; if (!E) return; const W = ENV_WX[E.wx], k = E.k, TH = ENV_THEME[E.theme] || ENV_THEME.autumn;
   G.nightK = E.night === 'night' ? 1 : E.night === 'cycle' ? 0.5 - 0.5 * Math.cos(2 * Math.PI * (G.time || 0) / ENV_PERIOD) : 0;   // le cycle part du plein jour
-  G.visMul = Math.max(0.3, 1 - (1 - W.vis) * k) * (1 - ENV_NIGHT * G.nightK); G.envCost = 1 + (W.cost - 1) * k; G.envSpd = 1 - (1 - W.spd) * k;
+  G.visMul = Math.max(0.3, 1 - (1 - W.vis) * k) * (1 - ENV_NIGHT * G.nightK) * TH.vis; G.envCost = (1 + (W.cost - 1) * k) * TH.cost; G.envSpd = 1 - (1 - W.spd) * k; G.envVeh = TH.veh;
 }
-function envText() { const E = G.env; if (!E) return ''; const W = ENV_WX[E.wx]; return W.n + (E.k > 1.2 ? ' forte' : E.k < 0.8 ? ' légère' : '') + (E.night === 'cycle' ? (G.nightK > 0.6 ? ' · nuit' : G.nightK > 0.3 ? ' · crépuscule' : ' · jour') + ' (cycle)' : E.night === 'night' ? ' · nuit' : '') + ' · vue × ' + G.visMul.toFixed(2); }
+function envTheme() { return G.env && ENV_THEME[G.env.theme] ? G.env.theme : 'autumn'; }
+function envText() { const E = G.env; if (!E) return ''; const W = ENV_WX[E.wx]; return (E.theme && E.theme !== 'autumn' ? ENV_THEME[E.theme].n + ' · ' : '') + W.n + (E.k > 1.2 ? ' forte' : E.k < 0.8 ? ' légère' : '') + (E.night === 'cycle' ? (G.nightK > 0.6 ? ' · nuit' : G.nightK > 0.3 ? ' · crépuscule' : ' · jour') + ' (cycle)' : E.night === 'night' ? ' · nuit' : '') + ' · vue × ' + G.visMul.toFixed(2); }
+// ---- Calendrier d'événements (côté Tactical) : simple proposition à l'accueil, d'après la date de l'appareil. Rien n'est imposé, rien n'est exclusif, aucun serveur. ----
+const ENV_EVENTS = [
+  { id: 'noel', name: 'Noël', text: 'champs de bataille hivernaux', from: [12, 15], to: [12, 30], set: { weather: 'snow' } },
+  { id: 'nouvel_an', name: 'Nouvel An', text: 'opérations spéciales : force fixe, de nuit', from: [12, 31], to: [1, 7], set: { mode: 'm_op1', weather: 'night' } },
+  { id: 'printemps', name: 'Printemps', text: 'cartes printanières, terrain détrempé', from: [3, 20], to: [4, 20], set: { theme: 'mud', weather: 'rain' } },
+  { id: 'ete', name: 'Été', text: 'cartes désertiques', from: [6, 21], to: [8, 31], set: { theme: 'desert', weather: 'clear' } },
+  { id: 'halloween', name: 'Halloween', text: 'missions nocturnes dans le brouillard', from: [10, 24], to: [11, 2], set: { mode: 'm_op2', weather: 'night' } },
+];
+function envEvent(d) { const k = (d.getMonth() + 1) * 100 + d.getDate(); for (const ev of ENV_EVENTS) { const a = ev.from[0] * 100 + ev.from[1], b = ev.to[0] * 100 + ev.to[1]; if (a <= b ? k >= a && k <= b : k >= a || k <= b) return ev; } return null; }
 // ---- Rendu ----
 const EnvFx = { low: false, cls: '', nite: null, t: 0 };
 function envFxLoad() { try { EnvFx.low = localStorage.getItem('warlike.fx') === 'low'; } catch (e) { } if (typeof document !== 'undefined') document.body.classList.toggle('fx-low', EnvFx.low); }

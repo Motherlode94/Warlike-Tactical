@@ -324,3 +324,5 @@ body.deploying #rail, body.deploying #msgs { top: 190px !important; } body.deplo
 @keyframes wt-rain { from { background-position: 0 0, 0 0, 0 0; } to { background-position: -75px 300px, -105px 420px, 0 0; } }
 body.fx-low #wx { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { #wx { animation: none !important; } }
+
+#evt { color: var(--text); } #evt b { color: var(--accent); } #evt.hidden { display: none; } #evt button { margin-left: 8px; background: #1d251b; border: 1px solid var(--accent); color: var(--accent); border-radius: 3px; padding: 3px 9px; font-size: 12px; }

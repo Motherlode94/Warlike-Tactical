@@ -22,6 +22,8 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.ENV | Météo (brouillard, pluie, neige, tempête), intensité, nuit, cycle, éclairage nocturne, effets réglables | Fait (voir limites) | 0.17.0 |
 | WT.SUPPORT | Soutien entre escouades, derrière un blindé, médical et logistique, reprise de l'ordre, emploi par l'IA | Fait | 0.17.0 |
 | WT.COVER | Indicateur de dissimulation, couvert mobile derrière un blindé soutenu | En cours | 0.17.0 |
+| WT.ENV | Terrains : été, printemps boueux, désert | Fait | 0.18.0 |
+| WT.EVT | Calendrier d'événements : proposition à l'accueil selon la date | Amorcé | 0.18.0 |
 | WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | À faire | |
 | WT.11 | Vétérans persistants | À faire | |
@@ -75,6 +77,21 @@ Tout se joue dans le navigateur ; aucun contrôle direct.
 | Comportements | Mise à l'abri autonome sous le feu, changement d'abri quand il disparaît, consigne « Tenir » | Couvert derrière un véhicule en mouvement choisi exprès, réglage fin de l'autonomie |
 | Ordres | À couvert, Quitter (reprend l'ordre précédent), Tenir | Maintenir la couverture comme ordre distinct, Soutenir |
 | IA | Mêmes règles et mêmes abris que le joueur | Emploi délibéré de l'ordre « À couvert » par l'IA |
+
+### Calendrier d'événements (vision à long terme)
+
+Chaque jeu WarLike aura son calendrier. Seule la colonne Tactical est développée dans ce dépôt ; Rise of Empire et Rapid Rescue sont notés ici pour mémoire.
+
+| Événement | Rise of Empire | Tactical | Rapid Rescue |
+|---|---|---|---|
+| Noël | Royaume enneigé | Champs de bataille hivernaux — **fait** (neige, tempête) | Sauvetage polaire |
+| Nouvel An | Festival royal | Opérations spéciales — **amorcé** (mission 3 de nuit) ; missions dédiées à écrire | Courses festives |
+| Printemps | Festival des récoltes | Cartes printanières — **fait** (terrain boueux, pluie) | Rivières et crues |
+| Été | Tournoi royal | Cartes désertiques — **fait** (terrain désert) | Sauvetage tropical |
+| Halloween | Royaume maudit | Missions nocturnes — **amorcé** (mission 4 de nuit) ; missions dédiées à écrire | Îles mystérieuses |
+| Anniversaire WarLike | Récompenses exclusives | Missions commémoratives — à écrire ; **date à fixer** | Défis spéciaux |
+
+À faire pour Tactical : missions propres à chaque événement, médailles d'événement (avec WT.10), défis datés (avec WT.14). Aucun contenu ne doit être perdu pour qui ne joue pas pendant la période.
 
 ## Points ouverts
 

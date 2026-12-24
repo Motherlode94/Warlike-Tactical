@@ -396,7 +396,7 @@ function moveGround(u, dt) {
   let sp = u.def.speed;
   if (u.immob || u.dry) sp = 0; else if (u.engine) sp *= 0.5;
   if (u.escT > G.time) { sp = Math.min(sp, u.escSpd * 0.9); if (u.escLagT > G.time) sp *= 0.5; }   // le blindé règle son allure sur les soldats qui le suivent
-  if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; u.sprinting = G.time < (u.sprintT || 0) && condCanSprint(u); if (u.sprinting) sp *= 1.7; u.walking = false; if (u.order && u.order.spd && !u.coverGo && u.order.spd < sp) { u.walking = u.order.spd < u.def.speed * 0.85; sp = u.order.spd; } if (u.prone) { sp *= 0.4; u.walking = true; } else if (u.sup > 0.3) sp *= 0.8; sp *= condSpeed(u); }
+  if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; u.sprinting = G.time < (u.sprintT || 0) && condCanSprint(u); if (u.sprinting) sp *= 1.7; u.walking = false; if (u.order && u.order.spd && !u.coverGo && u.order.spd < sp) { u.walking = u.order.spd < u.def.speed * 0.85; sp = u.order.spd; } if (u.prone) { sp *= 0.4; u.walking = true; } else if (u.sup > 0.3) sp *= 0.8; sp *= condSpeed(u); } else if (u.kind === 'veh') sp *= (G.envVeh || 1);
   const want = Math.atan2(dy, dx);
   if (veh) {
     u.ang = turnToward(u.ang, want, u.def.turn * dt); const df = Math.abs(angDiff(u.ang, want));

@@ -486,6 +486,30 @@ Quatre notions distinctes : **soutien** (rester près d'un groupe et engager ce 
 
 Depuis la 0.14.0, l'armée d'une bataille personnalisée en déploiement automatique était éparpillée sur toute la carte au lieu d'être rangée devant son QG. Corrigé, et vérifié désormais par un scénario.
 
+## Terrains et calendrier d'événements — version 0.18.0
+
+Choix « Terrain » à l'accueil et dans « Bataille personnalisée ». Il se combine avec la météo, l'heure et les deux cartes.
+
+| Terrain | Aspect | Souffle dépensé | Véhicules | Vue |
+|---|---|---|---|---|
+| Automne | Le terrain d'origine | × 1 | × 1 | × 1 |
+| Été | Herbe verte, fleurs, feuillages pleins | × 1,05 | × 1 | × 1 |
+| Printemps boueux | Terre détrempée, flaques, ornières | × 1,12 | × 0,85 | × 1 |
+| Désert | Sable, rides de dunes, végétation sèche | × 1,15 | × 0,95 | × 1,08 |
+
+L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe quel terrain. La minimap suit le terrain, la sauvegarde le garde.
+
+**Calendrier** : à l'accueil, une ligne propose l'événement du moment d'après la date de l'appareil, avec un bouton « Appliquer ». Rien n'est imposé ni réservé à une période, et aucun serveur n'intervient.
+
+| Événement | Période | Ce que propose Tactical |
+|---|---|---|
+| Noël | 15 au 30 décembre | Champs de bataille hivernaux (neige) |
+| Nouvel An | 31 décembre au 7 janvier | Opération spéciale : mission 3, de nuit |
+| Printemps | 20 mars au 20 avril | Terrain boueux sous la pluie |
+| Été | 21 juin au 31 août | Désert |
+| Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
+| Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

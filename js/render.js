@@ -149,6 +149,8 @@ function drawObs0(ctx, o) {
     ctx.fillStyle = '#5a4127'; ctx.beginPath(); ctx.arc(x, y, 5, 0, TAU); ctx.fill(); ctx.stroke();
   }
 }
+// feuillages selon le terrain : verts pleins l'été, verts ternes et bourgeons au printemps, secs au désert
+const THEME_TONES = { summer: [['#2f5a2a', '#3f7437', '#56913f'], ['#35682c', '#4a8a3a', '#66a84a'], ['#3d7030', '#579640', '#78b658'], ['#2a5226', '#3a6e33', '#4f8d42']], mud: [['#3a5a30', '#4f7440', '#688f52'], ['#5a6a34', '#74863f', '#93a556'], ['#4d6238', '#668048', '#84a060'], ['#5c5338', '#766b46', '#93875a']], desert: [['#6a7038', '#858a48', '#a3a65c'], ['#8a7a44', '#a89656', '#c4b270'], ['#7d7440', '#9a9052', '#b8ad6a'], ['#6f5a36', '#8c7446', '#aa8f5a']] };
 const TREE_TONES = [['#2f5a2a', '#3f7437', '#56913f'], ['#a85a1a', '#cc7f28', '#e8a23e'], ['#a2811d', '#c7a22b', '#e2c24c'], ['#74381b', '#99501f', '#bb6b2e']];
 function drawDeco(ctx, d) {
   const x = d.x, y = d.y; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
@@ -161,7 +163,7 @@ function drawCanopy(ctx, o, fade) {
   const x = o.x, y = o.y, r = o.rad || 24, s = o.seed;
   ctx.globalAlpha = 0.2; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + 7, y + 10, r, 0, TAU); ctx.fill();
   ctx.globalAlpha = fade ? 0.34 : 0.86; ctx.lineWidth = 1.5; ctx.strokeStyle = INK;
-  const tn = TREE_TONES[o.tone || 0];
+  const tn = (THEME_TONES[World.theme] || TREE_TONES)[o.tone || 0];
   ctx.fillStyle = tn[0]; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
   ctx.fillStyle = tn[1]; ctx.beginPath(); ctx.arc(x - r * 0.22, y - r * 0.25, r * 0.62, 0, TAU); ctx.fill();
   if (s > 0.4) { ctx.beginPath(); ctx.arc(x + r * 0.35, y + r * 0.28, r * 0.34, 0, TAU); ctx.fill(); }

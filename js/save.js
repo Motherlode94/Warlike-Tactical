@@ -55,6 +55,7 @@ Save.apply = function (data) {
     for (const d of World.decals || []) { const f = window[d[0]]; if (f && f.orig) { try { f.orig.apply(null, d[1]); } catch (e) { } } }   // traces rejouées dans l'ordre
   } finally { Save.replaying = false; }
   for (const k of Object.keys(G)) delete G[k]; Object.assign(G, g);
+  if (G.env && !G.env.theme) G.env.theme = 'autumn';
   if (!G.env) envSet(G.weather || 'clear', G.night ? 'night' : 'day', 1);   // sauvegarde d'avant la 0.17 : météo reconstituée
   for (const u of G.units) if (u.def && u.def.fuel && u.fuel === undefined) u.fuel = u.def.fuel;   // sauvegarde d'avant le carburant : réservoirs pleins
   World.navDirty = true; rebuildNav();
