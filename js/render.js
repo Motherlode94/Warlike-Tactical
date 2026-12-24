@@ -236,7 +236,7 @@ function drawBars(ctx, u, sel) {
   if (u.down) {
     const p = 0.5 + 0.5 * Math.sin(G.time * 6); ctx.fillStyle = `rgba(255,255,255,${0.75 + 0.25 * p})`; ctx.beginPath(); ctx.arc(u.x, y, 6.5, 0, TAU); ctx.fill();
     ctx.fillStyle = '#e02a2a'; ctx.fillRect(u.x - 1.6, y - 4.5, 3.2, 9); ctx.fillRect(u.x - 4.5, y - 1.6, 9, 3.2);
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - 9, y + 8, 18, 2.5); ctx.fillStyle = '#ff8b3d'; ctx.fillRect(u.x - 9, y + 8, 18 * clamp(u.bleed / 55, 0, 1), 2.5);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - 9, y + 8, 18, 2.5); ctx.fillStyle = '#ff8b3d'; ctx.fillRect(u.x - 9, y + 8, 18 * clamp(u.bleed / (u.bleed0 || 55), 0, 1), 2.5);
     if (u.treat > 0) { ctx.fillStyle = '#6dff86'; ctx.fillRect(u.x - 9, y + 11, 18 * clamp(u.treat / 3.5, 0, 1), 2.5); }
     return;
   }

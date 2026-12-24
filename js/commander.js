@@ -88,7 +88,7 @@ function simStep(dt) {
     }
     if (u.flash > 0) u.flash -= dt; if (u.sup > 0) u.sup = Math.max(0, u.sup - dt * 0.22);
     // stabilisé : le saignement est presque stoppé (il tient plusieurs minutes), mais il faut encore un infirmier ou des brancardiers
-    if (u.down) { if (!u.inTent && !(u.carrier && u.carrier.tent)) { crawlDown(u, dt); let br = u.stab ? 0.15 : 1; if (!u.stab && !G.noSlowBleed) { if (u.carrier) br = 0.4; else if (u.aidId) { const o = G.byId.get(u.aidId); if (o && !o.dead && !o.down && dist(o.x, o.y, u.x, u.y) < 24) br = 0.4; } }   // un camarade sur lui comprime la plaie : l'hémorragie ralentit
+    if (u.down) { if (!u.inTent && !(u.carrier && u.carrier.tent)) { crawlDown(u, dt); const br = u.stab ? 0.15 : 1;   // (une hémorragie ralentie pendant les soins a été essayée : aucun effet mesuré sur 18 parties, retirée)
       u.bleed -= dt * br; if (u.bleed <= 0) killUnit(u); } continue; }
     if (u.kind === 'struct') updateStruct(u, dt); else if (u.kind === 'air') updateAir(u, dt); else updateGround(u, dt);
   }

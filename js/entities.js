@@ -245,7 +245,8 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air, from) {
       let f = 1 - 0.7 * clamp(d / splash, 0, 1);
       if (e.inB) f *= 0.45;
       else if (e.order && e.order.type === 'escort') { const v = e.order.v; if (v && !v.dead && v.def.armor >= 1 && dist(e.x, e.y, v.x, v.y) < v.r + 50 && segPt(x, y, e.x, e.y, v.x, v.y) < Math.min(v.r, 30) * 0.85) f *= 0.4; }   // la caisse arrête le souffle et les éclats
-      if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (z > 0.3) f *= (1 - z * 0.85); else { if (e.inCover > 0.3) f *= 1 - 0.5 * e.inCover; if (e.prone) f *= 0.65; } e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }   // un muret ou des sacs de sable arrêtent une partie des éclats, se plaquer au sol aussi
+      if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (e.down) f *= 0.6;   // un blessé est à plat au sol
+        if (z > 0.3) f *= (1 - z * 0.85); else { if (e.inCover > 0.3) f *= 1 - 0.5 * e.inCover; if (e.prone) f *= 0.65; } e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }   // un muret ou des sacs de sable arrêtent une partie des éclats, se plaquer au sol aussi
       if (e.team === team) f *= 0.5;
       damage(e, dmg * f * armorMult(Math.max(0, ap - 1), e.def.armor), owner, true, from || { x, y });   // le souffle frappe le côté tourné vers l'explosion
     });
@@ -313,7 +314,7 @@ function damage(t, amt, src, explosive, from) {
   if (t.dead || amt <= 0 || t.inTent || t.inV) return;
   if (t.kind === 'veh' && !t.abandoned) { const z = hitZone(t, src, from); if (t.def.armor >= 1) amt *= HIT_ZONE[z].k;   // sans blindage, pas de côté plus solide qu'un autre, mais des organes à casser
     t.lastZone = z; sysHit(t, z, amt); }
-  if (t.down) { if (explosive && amt > 75) killUnit(t); return; }   // un blessé à terre n'est achevé que par une explosion toute proche
+  if (t.down) { if (explosive && amt > 100) killUnit(t); return; }   // un blessé à terre n'est achevé que par une explosion toute proche
   t.hp -= amt; t.lastHitT = G.time;
   if (t.kind === 'veh' && !t.abandoned && !t.bailRoll && t.hp > 0 && t.hp < t.maxHp * 0.3) { t.bailRoll = true; if (Math.random() < 0.55) abandonVehicle(t); }   // trop touché : l'équipage évacue
   if (src && !src.dead && src.team !== t.team) { t.hitFrom = src; if (!explosive && src.kind !== 'air' && src.seenAt[t.team] < G.time + 1.2) { src.seenAt[t.team] = G.time + 1.2; src.everSeen[t.team] = true; } }   // on sait d'où vient le coup : on peut riposter
@@ -329,7 +330,7 @@ function shockNear(t) { if (t.sq) t.sq.lostN = (t.sq.lostN || 0) + (t.down ? 0 :
  forNear(t.x, t.y, 95, e => { if (e !== t && e.team === t.team && e.kind === 'inf' && !e.dead && !e.down && dist(e.x, e.y, t.x, t.y) < 95) e.shock = Math.min(1.2, (e.shock || 0) + 0.5); }); }
 function goDown(t) {
   shockNear(t);
-  t.down = true; t.downT = G.time; t.crawled = 0; t.hp = 0; t.bleed = 65; t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
+  t.down = true; t.downT = G.time; t.crawled = 0; t.hp = 0; { const g = Math.random(); t.bleed = 55 + g * g * 150; t.bleed0 = t.bleed; }   // gravité variable : de 55 s (grave) à plus de trois minutes (blessure légère), la moitié sous 95 s t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
   if (t.inB) leaveBuilding(t);   // ses camarades le sortent sur le pas de la porte
   releaseCover(t); t.downAng = rand(0, TAU);
   t.stab = false; t.aidId = 0; t.carrier = null; t.bearerId = 0; t.busy = false; t.healT = null; t.fetch = null;
@@ -646,7 +647,7 @@ function medicThink(u, dt) {
     u.roleT = 0.5;
     if (!u.healT && G.time > u.manualT) {
       let best = null, bs = 1e9;
-      forNear(u.x, u.y, 460, e => {
+      forNear(u.x, u.y, 650, e => {
         if (e.team !== u.team || e.dead || e === u || e.kind !== 'inf' || e.inTent || (e.carrier && e.carrier.tent)) return;
         const d = dist(u.x, u.y, e.x, e.y) + (e.stab ? 160 : 0);   // ceux qui saignent encore d'abord
         if (e.down) { if (d > 620) return; const m = e.medicId && G.byId.get(e.medicId); if (m && !m.dead && !m.down && m !== u && m.healT === e) return; if (d - 300 < bs) { bs = d - 300; best = e; } }
@@ -1334,13 +1335,13 @@ function aidThink(u, dt, scan) {
   if (!a) {
     if (!scan || u.busy || G.time < u.manualT || G.time < (u.aidCd || 0) || u.sup > 0.85 || u.def.crew) return;   // couché ou en route vers un abri, on se relève pour un camarade ; cloué au sol, non
     let best = null, bd = u.sq ? 175 : 120; const calm = G.time - (u.fireT || -99) > 6 && u.sup < 0.2;   // au calme, on va chercher plus loin
-    if (calm) bd = 300;
-    forNear(u.x, u.y, calm ? 330 : 240, e => {
+    if (calm) bd = 420;
+    forNear(u.x, u.y, calm ? 450 : 240, e => {
       if (e.team !== u.team || !e.down || e.dead || e.carrier || e.inTent) return;
       if (e.stab && (G.time - (e.fireT || -99) < 6 || G.time - (u.fireT || -99) < 4 || medNear(e))) return;   // stabilisé : on n'y retourne que si aucun infirmier ne viendra et que le coin est calme
       if (e.aidId) { const o = G.byId.get(e.aidId); if (o && !o.dead && !o.down && o.aid && o.aid.t === e) { if (!(o.aid.phase === 'go' && dist(o.x, o.y, e.x, e.y) > 110 && dist(u.x, u.y, e.x, e.y) < 70)) return; endAid(o); o.aidCd = G.time + 4; } }   // un camarade bien plus proche prend le relais d'un sauveteur encore loin
       if (e.medicId) { const m = G.byId.get(e.medicId); if (m && !m.dead && !m.down && m.healT === e && dist(m.x, m.y, e.x, e.y) < 110) return; }   // l'infirmier est là
-      const d0 = dist(u.x, u.y, e.x, e.y), d = d0 - (u.sq && e.sq === u.sq ? 60 : 0); if (d >= bd) return;
+      const d0 = dist(u.x, u.y, e.x, e.y), d = d0 - (u.sq && e.sq === u.sq ? 60 : 0); if (d >= bd || (d0 > 300 && !(u.sq && e.sq === u.sq))) return;   // au-delà de 300 px, seulement pour un homme de sa propre escouade
       // Sous le feu, on ne court pas à découvert : il faut une corde lancée depuis l'abri, un écran de fumée, ou un blessé déjà abrité
       if (!e.stab && d0 > 30 && aidHot(u, e) && !(d0 <= 85 && u.inCover >= 0.4) && !aidScreened(e) && !aidSmokeHolder(e)) { G.teams[u.team].aidHeld = (G.teams[u.team].aidHeld || 0) + 1; return; }
       bd = d; best = e;
@@ -1358,6 +1359,7 @@ function aidThink(u, dt, scan) {
   u.busy = true; const d = dist(u.x, u.y, t.x, t.y);
   if (a.phase === 'go') {
     a.T += dt; if (a.T > 25) { endAid(u); u.aidCd = G.time + 6; return; }
+    if (d > 40) { if (u.sup > 0.6) { a.pin = (a.pin || 0) + dt; if (a.pin > 4) { endAid(u); u.aidCd = G.time + 5; return; } } else a.pin = 0; }   // cloué en chemin : il renonce, un autre mieux placé pourra y aller
     if (!a.again && d > 17 && d <= 85 && u.inCover >= 0.4 && aidHot(u, t) && !aidScreened(t)) { a.phase = 'rope'; a.T = 0; u.path = null; u.want = null; t.carrier = u; G.teams[u.team].ropes = (G.teams[u.team].ropes || 0) + 1; return; }
     if (d > 17) { a.rep -= dt; if (a.rep <= 0 && !u.want) { a.rep = 1.5; u.want = { x: t.x, y: t.y }; } return; }
     u.path = null; u.want = null; a.T = 0;

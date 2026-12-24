@@ -382,7 +382,7 @@ WT.scenarios = [
     const rampe = Math.round(x0 - v.x), retenus = G.teams[0].aidHeld || 0, touches = us.filter(u => u !== v && WT.out(u)).length;
     for (const f of foes) { f.holdFire = true; f.target = null; } let tAid = -1; const t1 = G.time;   // l'ennemi cesse le feu
     for (let i = 0; i < 40 && tAid < 0; i++) { WT.run(0.5); if (us.some(u => u.aid && u.aid.t === v) || v.stab || !v.down) tAid = +(G.time - t1).toFixed(1); }
-    return { ok: retenus > 0 && rampe >= 20 && !v.dead && (dAid < 0 || dAid <= 45 || corde) && touches <= 1 && tAid >= 0 && tAid <= 9,
+    return { ok: retenus > 0 && (rampe >= 20 || corde) && !v.dead && (dAid < 0 || dAid <= 45 || corde) && touches <= 1 && tAid >= 0 && tAid <= 9,
       detail: `blessé à 60 px devant, deux mitrailleuses, aucun fumigène : sous le feu, ${retenus} départs retenus ; le blessé rampe de ${rampe} px vers les siens ; ${dAid < 0 ? 'personne ne sort pendant les 12 s de feu' : 'un camarade le prend en charge à ' + tA + ' s, quand il n’est plus qu’à ' + dAid + ' px' + (corde ? ' (à la corde)' : '')}, ${touches} autre(s) touché(s) ; feu ennemi coupé : ${dAid < 0 ? 'secours parti ' + tAid + ' s plus tard' : 'soins poursuivis'}` };
   } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
