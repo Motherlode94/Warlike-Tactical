@@ -22,7 +22,7 @@ function initGame(opts) {
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
   const mode = G.mode = opts.mode || 'classic', NT = mode === 'skirmish' ? 4 : 2;
-  genMap(G.seed, NT);
+  genMap(G.seed, NT); World.decals = [];
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
   G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; if (NT > 2) G.teams.push(mkTeam(2, true, diff), mkTeam(3, true, diff));
   G.teams.forEach((T, t) => { T.fac = (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });

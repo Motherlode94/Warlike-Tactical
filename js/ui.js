@@ -368,6 +368,8 @@ function initInput() {
     if (e.code === 'Escape') { if (!$('help').classList.contains('hidden')) toggleHelp(false); else if (UI.mode) setMode(null); else selectUnits([]); }
     else if (e.code === 'KeyP') togglePause();
     else if (e.code === 'F2') { e.preventDefault(); toggleCheat(); }
+    else if (e.code === 'F5') { e.preventDefault(); saveNow(); }
+    else if (e.code === 'F9') { e.preventDefault(); const i = Save.latest(); if (i) resumeGame(Save.read(i.slot)); else say('Aucune sauvegarde', 'bad'); }
     else if (e.code === 'Backspace') { if (G.alert) { G.cam.x = G.alert.x; G.cam.y = G.alert.y; } }
     else if (e.code === 'KeyQ') { if (myUnits().some(u => u.kind !== 'struct')) setMode('amove'); }
     else if (e.code === 'KeyX') { for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }

@@ -214,3 +214,5 @@ body.touch #sel-info .pill { max-width: 100%; overflow: hidden; text-overflow: e
 body.touch #cheat { top: 46px; z-index: 8; }
 @media (max-width: 640px) { #b-speed { display: none; } #top .tb { padding: 0 5px; } }
 #fps { position: absolute; left: 50%; transform: translateX(-50%); bottom: 2px; z-index: 7; font-size: 11.5px; padding: 2px 8px; background: rgba(10, 13, 9, 0.85); color: #d7e0c8; border: 1px solid var(--line); white-space: nowrap; pointer-events: none !important; }
+#b-resume { font-size: 14px; letter-spacing: 0.02em; text-transform: none; height: auto; min-height: 42px; padding: 8px 12px; white-space: normal; line-height: 1.25; }
+@media (max-width: 640px) { #b-save { display: none; } }

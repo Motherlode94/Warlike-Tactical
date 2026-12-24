@@ -10,7 +10,7 @@
 <title>Warlike Tactical</title>
 <meta name="claude:search" content="Warlike Tactical est un jeu de stratégie temps réel 2D en vue de dessus, jouable au clavier et à la souris. Le joueur commande l’équipe bleue : infanterie qui se met à couvert seule, blindés, drones, hélicoptères, construction de défenses et ravitaillement, contre une IA rouge. Style cartoon militaire sur champ de bataille destructible. RTS tactique moderne dans l’esprit de Defilade.">
 <link rel="icon" href="assets/rts/tank.png">
-<link rel="stylesheet" href="css/style.css?v=12241324">
+<link rel="stylesheet" href="css/style.css?v=12241344">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -29,6 +29,7 @@
     <button id="b-cheat" class="tb" data-tip="Table de triche (F2)|Pour tester : ravitaillement, apparition d’unités, carte révélée, invincibilité…">Triche</button>
     <button id="b-pause" class="tb">Pause</button>
     <button id="b-snd" class="tb">Son : oui</button>
+    <button id="b-save" class="tb" data-tip="Sauvegarder (F5)|La partie est aussi enregistrée seule toutes les 40 secondes et quand vous quittez la page. Reprise depuis l’écran d’accueil.">Sauver</button>
     <button id="b-help" class="tb">Aide</button>
   </div>
   <div id="msgs"></div>
@@ -78,6 +79,7 @@
     <div class="diff"><span>Météo</span>
       <button data-wx="clear" class="on">Clair</button><button data-wx="mist">Brume</button><button data-wx="night">Nuit</button>
     </div>
+    <button id="b-resume" class="big alt hidden"></button>
     <button id="b-watch" class="big alt" disabled>Observer : IA contre IA</button>
     <button id="b-start" class="big" disabled>Chargement…</button>
   </div>
@@ -95,6 +97,8 @@
       <tr class="tr"><td>Barre d’escouades</td><td>En haut : QG, escouades, blindés, aérien. Un toucher sélectionne, un second y amène la caméra. Rouge : sous le feu.</td></tr>
       <tr class="tr"><td>Cadre · ✕</td><td>Entourer des unités au doigt · désélectionner ou annuler</td></tr>
       <tr class="th km"><td colspan="2">Souris et clavier</td></tr>
+      <tr class="tr"><td>Sauver</td><td>Bouton en haut. La partie est aussi enregistrée seule toutes les 40 secondes ; « Reprendre la partie » sur l’écran d’accueil.</td></tr>
+      <tr><td><kbd>F5</kbd> · <kbd>F9</kbd></td><td>Sauvegarder · recharger la dernière sauvegarde</td></tr>
       <tr><td><kbd>F2</kbd> · <kbd>Retour arrière</kbd></td><td>Table de triche · aller à la dernière alerte</td></tr>
       <tr><td>Clic gauche / glisser</td><td>Sélectionner (double-clic : tout le type à l’écran, Maj : ajouter)</td></tr>
       <tr><td>Clic droit</td><td>Se déplacer · attaquer une cible · point de ralliement du QG</td></tr>
@@ -117,6 +121,7 @@
       <tr><td><kbd id="k-pan">ZQSD</kbd> · flèches · bord d’écran · clic molette</td><td>Déplacer la caméra</td></tr>
       <tr><td>Molette · <kbd>Espace</kbd> · <kbd>P</kbd></td><td>Zoom · retour au QG · pause</td></tr>
     </table>
+    <p class="sub" style="margin:10px 0 0"><button id="b-export" class="tb">Exporter la partie dans un fichier</button> <button id="b-import" class="tb">Importer un fichier</button><input id="f-import" type="file" accept=".json,application/json" style="display:none"></p>
     <p class="sub">Icônes au-dessus des soldats : bouclier vert = à couvert · chevrons orange = cloué au sol · croix rouge clignotante = blessé qui saigne · croix verte = blessé stabilisé · caisse = plus de munitions.</p>
     <button id="b-help-close" class="big">Reprendre</button>
   </div>
@@ -131,13 +136,14 @@
   </div>
 </div>
 
-<script src="js/defs.js?v=12241324"></script>
-<script src="js/util.js?v=12241324"></script>
-<script src="js/world.js?v=12241324"></script>
-<script src="js/entities.js?v=12241324"></script>
-<script src="js/commander.js?v=12241324"></script>
-<script src="js/render.js?v=12241324"></script>
-<script src="js/ui.js?v=12241324"></script>
-<script src="js/main.js?v=12241324"></script>
+<script src="js/defs.js?v=12241344"></script>
+<script src="js/util.js?v=12241344"></script>
+<script src="js/world.js?v=12241344"></script>
+<script src="js/entities.js?v=12241344"></script>
+<script src="js/commander.js?v=12241344"></script>
+<script src="js/render.js?v=12241344"></script>
+<script src="js/ui.js?v=12241344"></script>
+<script src="js/save.js?v=12241344"></script>
+<script src="js/main.js?v=12241344"></script>
 </body>
 </html>

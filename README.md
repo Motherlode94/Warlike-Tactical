@@ -255,3 +255,12 @@ Le jeu se joue au doigt, sans clavier ni souris.
 - **Ordres** : repli, feu retenu, tenir la position, compléter l'escouade depuis le QG. Grades au fil des victoires (chevrons, précision +7 % par grade).
 - **Table de triche** (bouton Triche ou F2) : ravitaillement, production instantanée, carte révélée, invincibilité, munitions, frappes, gel de l'IA, apparition de n'importe quelle unité dans n'importe quel camp, changement de camp, victoire ou défaite. La partie est marquée comme trichée sur l'écran de fin.
 - **Divers** : alerte sur la mini-carte quand on vous tire dessus (Retour arrière pour y aller), vitesse ×2, tableau de fin par camp.
+
+## Sauvegarde et reprise
+
+- **Sauver** (bouton en haut, ou F5) enregistre la partie dans le navigateur ; F9 recharge la dernière sauvegarde.
+- **Sauvegarde automatique** toutes les 40 secondes de jeu, et quand on quitte l'onglet ou l'application. Elle est effacée quand la partie se termine.
+- **Reprendre la partie** apparaît sur l'écran d'accueil dès qu'une sauvegarde existe (la plus récente des deux).
+- **Exporter / Importer** (dans l'Aide) : la partie dans un fichier `.json`, pour la reprendre sur un autre appareil.
+- Tout l'état est repris : unités, escouades, ordres, production, points, convois, projectiles en vol, brouillard, triche. Le sol est régénéré depuis la graine de la carte puis les traces (cratères, tranchées, épaves) sont rejouées.
+- Une sauvegarde faite avec une autre version du jeu est refusée plutôt que chargée de travers (`Save.VERSION` dans `js/save.js`, à augmenter quand l'état change de forme).

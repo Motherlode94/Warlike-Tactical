@@ -385,6 +385,15 @@ WT.scenarios = [
     return { ok: retenus > 0 && (rampe >= 20 || corde) && !v.dead && (dAid < 0 || dAid <= 45 || corde) && touches <= 1 && tAid >= 0 && tAid <= 9,
       detail: `blessé à 60 px devant, deux mitrailleuses, aucun fumigène : sous le feu, ${retenus} départs retenus ; le blessé rampe de ${rampe} px vers les siens ; ${dAid < 0 ? 'personne ne sort pendant les 12 s de feu' : 'un camarade le prend en charge à ' + tA + ' s, quand il n’est plus qu’à ' + dAid + ' px' + (corde ? ' (à la corde)' : '')}, ${touches} autre(s) touché(s) ; feu ennemi coupé : ${dAid < 0 ? 'secours parti ' + tAid + ' s plus tard' : 'soins poursuivis'}` };
   } },
+  { id: 'sauvegarde_reprise', titre: 'Sauvegarder, continuer, recharger : la partie reprend à l’identique', seed: 710, run() {
+    Math.random = mulberry32(710); initGame({ seed: WT.MAP_SEED, demo: true, reveal: true }); G.paused = false; for (const T of G.teams) T.firstWave = 4;
+    WT.run(170); const json = JSON.stringify(Save.make()), t0 = G.time, n0 = G.units.filter(u => !u.dead).length, sq0 = G.squads.length, dec0 = World.decals.length;
+    Math.random = mulberry32(4242); WT.run(70); const hA = WT.hash(), nA = G.units.filter(u => !u.dead).length, killsA = G.teams.map(T => T.kills).join('/');
+    Save.apply(JSON.parse(json)); const tL = G.time, nL = G.units.filter(u => !u.dead).length, refs = G.units.every(u => u.def === UNITS[u.type]) && G.squads.every(q => q.members.every(m => G.units.includes(m) && (m.dead || m.sq === q))) && G.byId.size > 0;
+    Math.random = mulberry32(4242); WT.run(70); const hB = WT.hash(), killsB = G.teams.map(T => T.kills).join('/');
+    return { ok: hA === hB && tL === t0 && nL === n0 && refs && killsA === killsB && nA > 10 && dec0 > 0,
+      detail: `partie IA contre IA sauvegardée à ${Math.round(t0)} s (${n0} unités, ${sq0} escouades, ${dec0} traces au sol, ${(json.length / 1024).toFixed(0)} Ko) ; 70 s de plus, puis rechargement et les mêmes 70 s : état final ${hA === hB ? 'identique' : 'DIFFÉRENT (' + hA + ' / ' + hB + ')'}, neutralisations ${killsA} et ${killsB}, liens entre objets ${refs ? 'intacts' : 'CASSÉS'}` };
+  } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';
     try { draw(); } catch (e) { err = String(e); }

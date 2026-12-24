@@ -12,6 +12,25 @@ function goFull() {
   try { const el = document.documentElement, p = el.requestFullscreen && el.requestFullscreen({ navigationUI: 'hide' }); if (p && p.then) p.then(() => { try { const l = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (l && l.catch) l.catch(() => { }); } catch (e) { } }).catch(() => { }); } catch (e) { }
 }
 const MODE_NOTES = { classic: 'Deux camps. Tenez les points, montez votre armée, détruisez le QG adverse.', skirmish: 'Quatre camps, chacun pour soi : deux QG de plus, au nord et au sud. Tenez trois points sur cinq pendant trois minutes pour gagner, ou soyez le dernier debout. Quinze minutes au plus.', quick: 'Huit minutes, armée et ravitaillement fournis d’entrée. Au gong, le plus de points tenus l’emporte.' };
+// Reprendre une partie enregistrée : tout l'état revient, puis l'interface se remet en place comme au lancement
+function resumeGame(data) {
+  try { Save.apply(data); } catch (e) { say(String(e.message || e), 'bad'); return false; }
+  const demo = !!G.observer;
+  $('wx').className = 'wx-' + (G.weather || 'clear'); toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
+  $('obs-note').classList.toggle('hidden', !demo); Main.speed = data.speed || 1; Main.demo = demo;
+  $('b-speed').classList.remove('hidden'); $('obs').classList.toggle('hidden', !demo); $('b-speed').textContent = 'Vitesse ×' + Main.speed;
+  $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('help').classList.add('hidden'); $('hud').classList.remove('hidden');
+  Main.ended = false; UI.sig = ''; UI.railH = ''; R.miniT = 0; R.miniBgT = 0; setMode(null); G.paused = false; Save.autoT = 0; $('b-pause').textContent = 'Pause';
+  if (typeof OBS !== 'undefined') OBS.rev = -1;
+  const t = Math.floor(G.time); say('Partie reprise à ' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'), 'good');
+  if (!Main.running) { Main.running = true; Main.last = performance.now(); requestAnimationFrame(frame); }
+  return true;
+}
+function saveLabel(i) { const t = Math.floor(i.time), d = new Date(i.when), md = { classic: 'classique', skirmish: 'escarmouche', quick: 'combat rapide' }[i.mode] || i.mode; return 'Reprendre la partie · ' + md + ' · ' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + ' de jeu · ' + (i.slot === 'auto' ? 'automatique' : 'manuelle') + ' du ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+function refreshResume() { const i = Save.latest(), b = $('b-resume'); b.classList.toggle('hidden', !i); if (i) b.textContent = saveLabel(i); }
+function saveNow() { if (!G.teams.length || G.over) return; const ok = Save.store('manuel'); say(ok ? 'Partie sauvegardée' : 'Sauvegarde impossible : mémoire du navigateur pleine ou refusée', ok ? 'good' : 'bad'); }
+function exportSave() { if (!G.teams.length) return; const blob = new Blob([JSON.stringify(Save.make())], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'warlike-partie.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+function importSave(file) { const r = new FileReader(); r.onload = () => { let d = null; try { d = JSON.parse(r.result); } catch (e) { } if (!d || !d.state) { alert('Ce fichier n’est pas une sauvegarde de Warlike Tactical.'); return; } Sfx.init(); if (!resumeGame(d)) alert('Sauvegarde illisible : elle vient d’une autre version du jeu.'); }; r.readAsText(file); }
 function startGame() {
   const demo = params.has('demo') || !!Main.demo;
   initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: params.get('mode') || Main.mode || 'classic', weather: params.get('weather') || Main.weather || 'clear' });
@@ -39,7 +58,9 @@ function frame(now) {
   if (!G.paused && !Main.testing) { Main.acc += dt * Main.speed; const cap = Math.max(8, Main.speed * 3), t0 = performance.now(); while (Main.acc >= STEP && n < cap) { simStep(STEP); Main.acc -= STEP; n++; } if (n === cap) Main.acc = 0; simMs = performance.now() - t0; }
   perfFrame(dt * 1000, simMs, n);
   draw(); drawMini(dt); updateHud(dt);
-  if (G.over && !Main.ended) { Main.ended = true; setTimeout(showEnd, 1800); }
+  if (G.over && !Main.ended) { Main.ended = true; setTimeout(showEnd, 1800); Save.clear('auto'); }
+  // sauvegarde automatique : toutes les 40 s de jeu réel, pour reprendre après une fermeture
+  if (!Main.testing && G.teams.length && !G.over && !G.paused && !params.has('nosave')) { Save.autoT += dt; if (Save.autoT >= 40) { Save.autoT = 0; Save.store('auto'); } }
 }
 window.addEventListener('load', () => {
   initRender(); initInput();
@@ -48,6 +69,10 @@ window.addEventListener('load', () => {
   for (const [attr, key] of [['mode', 'mode'], ['wx', 'weather']]) for (const b of document.querySelectorAll('.diff button[data-' + attr + ']')) b.onclick = () => { Main[key] = b.dataset[attr]; for (const o of document.querySelectorAll('.diff button[data-' + attr + ']')) o.classList.toggle('on', o === b); if (attr === 'mode') $('mode-note').textContent = MODE_NOTES[Main.mode]; };
   $('mode-note').textContent = MODE_NOTES.classic;
   for (const b of document.querySelectorAll('.diff button[data-fac]')) b.onclick = () => { Main.fac = +b.dataset.fac; for (const o of document.querySelectorAll('.diff button[data-fac]')) o.classList.toggle('on', o === b); facNote(); };
+  $('b-resume').onclick = () => { const i = Save.latest(); if (!i) return; Sfx.init(); goFull(); if (!resumeGame(Save.read(i.slot))) { alert('Sauvegarde illisible : elle vient d’une autre version du jeu.'); Save.clear(i.slot); refreshResume(); } };
+  $('b-save').onclick = saveNow; $('b-export').onclick = exportSave; $('b-import').onclick = () => $('f-import').click(); $('f-import').onchange = e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !Main.testing && G.teams.length && !G.over && !params.has('nosave')) Save.store('auto'); });   // on quitte l'onglet ou l'application : la partie est mise à l'abri
+  refreshResume();
   $('b-start').onclick = () => { Sfx.init(); Main.demo = false; goFull(); startGame(); }; $('b-watch').onclick = () => { Sfx.init(); Main.demo = true; startGame(); };
   $('b-speed').onclick = () => { Main.speed = Main.speed >= (G.observer || (G.cheat && G.cheat.used) ? 8 : 2) ? 1 : Main.speed * 2; $('b-speed').textContent = 'Vitesse ×' + Main.speed; }; $('b-again').onclick = () => startGame();
   Assets.load(p => { $('loadbar').style.width = (p * 100) + '%'; }, () => {
