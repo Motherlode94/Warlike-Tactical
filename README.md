@@ -264,3 +264,11 @@ Le jeu se joue au doigt, sans clavier ni souris.
 - **Exporter / Importer** (dans l'Aide) : la partie dans un fichier `.json`, pour la reprendre sur un autre appareil.
 - Tout l'état est repris : unités, escouades, ordres, production, points, convois, projectiles en vol, brouillard, triche. Le sol est régénéré depuis la graine de la carte puis les traces (cratères, tranchées, épaves) sont rejouées.
 - Une sauvegarde faite avec une autre version du jeu est refusée plutôt que chargée de travers (`Save.VERSION` dans `js/save.js`, à augmenter quand l'état change de forme).
+
+## Carburant (WT.04a)
+
+- Chaque véhicule terrestre a un réservoir, compté en distance : 5 200 pour un char, 8 000 pour un blindé léger, 7 400 pour un véhicule non blindé, 14 000 pour un camion de ravitaillement. Un moteur touché consomme 30 % de plus. Les camions du convoi et l'aérien ne sont pas concernés.
+- Jauge sous le véhicule quand il est sélectionné ou sous 35 % ; alerte à 25 % ; à sec, « PANNE SÈCHE » : il ne bouge plus mais tire encore.
+- Le plein se fait à l'arrêt près d'un camion de ravitaillement (qui y laisse de sa cargaison) ou du QG (payé sur le ravitaillement, pompe quatre fois plus rapide).
+- Sous 20 %, un véhicule sans ordre impératif et hors du feu rentre de lui-même vers le point de plein le plus proche. Vaut pour le joueur comme pour l'IA.
+- Triche : « Carburant infini ». Une sauvegarde d'avant le carburant se recharge avec les réservoirs pleins.

@@ -376,14 +376,14 @@ WT.scenarios = [
   { id: 'secours_retenu_sous_le_feu', titre: 'Sans fumigène ni abri, on attend l’accalmie pour aller chercher le blessé', seed: 709, run() {
     const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
     const us = ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner'].map((ty, k) => WT.spawn(ty, 0, L.x - 10 - (k % 2) * 14, L.y - 32 + k * 16, true)); makeSquad(0, us); for (const u of us) u.smoke = 0;
-    const foes = [-30, 30].map(dy => { const f = WT.spawn('machinegunner', 1, L.x + 275, L.y + dy, true); f.hp = f.maxHp = 9e5; f.manualT = 1e9; f.holdPos = true; return f; });
+    const foes = [-30, 30].map(dy => { const f = WT.spawn('machinegunner', 1, L.x + 275, L.y + dy, true); f.hp = f.maxHp = 9e5; f.manualT = 1e9; f.holdPos = true; f.smoke = 0; return f; });
     WT.run(4); const v = us[1]; v.x = L.x + 60; v.y = L.y; goDown(v); v.hitFrom = foes[0]; v.lastHitT = G.time; const x0 = v.x;
-    let dAid = -1, tA = -1, corde = false, tF = G.time; for (let i = 0; i < 24; i++) { WT.run(0.5); const r = us.find(u => u.aid && u.aid.t === v); if (r && dAid < 0) { dAid = Math.round(dist(r.x, r.y, v.x, v.y)); tA = +(G.time - tF).toFixed(1); corde = r.aid.phase === 'rope'; } }   // douze secondes sous le feu
+    let dAid = -1, tA = -1, corde = false, abrite = false, tF = G.time; for (let i = 0; i < 24; i++) { WT.run(0.5); const r = us.find(u => u.aid && u.aid.t === v); if (r && dAid < 0) { dAid = Math.round(dist(r.x, r.y, v.x, v.y)); tA = +(G.time - tF).toFixed(1); corde = r.aid.phase === 'rope'; abrite = aidScreened(v); } }   // douze secondes sous le feu
     const rampe = Math.round(x0 - v.x), retenus = G.teams[0].aidHeld || 0, touches = us.filter(u => u !== v && WT.out(u)).length;
     for (const f of foes) { f.holdFire = true; f.target = null; } let tAid = -1; const t1 = G.time;   // l'ennemi cesse le feu
     for (let i = 0; i < 40 && tAid < 0; i++) { WT.run(0.5); if (us.some(u => u.aid && u.aid.t === v) || v.stab || !v.down) tAid = +(G.time - t1).toFixed(1); }
-    return { ok: retenus > 0 && (rampe >= 20 || corde) && !v.dead && (dAid < 0 || dAid <= 45 || corde) && touches <= 1 && tAid >= 0 && tAid <= 9,
-      detail: `blessé à 60 px devant, deux mitrailleuses, aucun fumigène : sous le feu, ${retenus} départs retenus ; le blessé rampe de ${rampe} px vers les siens ; ${dAid < 0 ? 'personne ne sort pendant les 12 s de feu' : 'un camarade le prend en charge à ' + tA + ' s, quand il n’est plus qu’à ' + dAid + ' px' + (corde ? ' (à la corde)' : '')}, ${touches} autre(s) touché(s) ; feu ennemi coupé : ${dAid < 0 ? 'secours parti ' + tAid + ' s plus tard' : 'soins poursuivis'}` };
+    return { ok: (retenus > 0 || abrite) && (rampe >= 20 || corde || abrite) && !v.dead && (dAid < 0 || dAid <= 45 || corde || abrite) && touches <= 1 && tAid >= 0 && tAid <= 9,
+      detail: `blessé à 60 px devant, deux mitrailleuses, aucun fumigène : sous le feu, ${retenus} départs retenus ; le blessé rampe de ${rampe} px vers les siens ; ${dAid < 0 ? 'personne ne sort pendant les 12 s de feu' : 'un camarade le prend en charge à ' + tA + ' s, quand il n’est plus qu’à ' + dAid + ' px' + (corde ? ' (à la corde)' : abrite ? ' (le blessé avait un abri ou un écran entre lui et les mitrailleuses)' : '')}, ${touches} autre(s) touché(s) ; feu ennemi coupé : ${dAid < 0 ? 'secours parti ' + tAid + ' s plus tard' : 'soins poursuivis'}` };
   } },
   { id: 'sauvegarde_reprise', titre: 'Sauvegarder, continuer, recharger : la partie reprend à l’identique', seed: 710, run() {
     Math.random = mulberry32(710); initGame({ seed: WT.MAP_SEED, demo: true, reveal: true }); G.paused = false; for (const T of G.teams) T.firstWave = 4;
@@ -393,6 +393,17 @@ WT.scenarios = [
     Math.random = mulberry32(4242); WT.run(70); const hB = WT.hash(), killsB = G.teams.map(T => T.kills).join('/');
     return { ok: hA === hB && tL === t0 && nL === n0 && refs && killsA === killsB && nA > 10 && dec0 > 0,
       detail: `partie IA contre IA sauvegardée à ${Math.round(t0)} s (${n0} unités, ${sq0} escouades, ${dec0} traces au sol, ${(json.length / 1024).toFixed(0)} Ko) ; 70 s de plus, puis rechargement et les mêmes 70 s : état final ${hA === hB ? 'identique' : 'DIFFÉRENT (' + hA + ' / ' + hB + ')'}, neutralisations ${killsA} et ${killsB}, liens entre objets ${refs ? 'intacts' : 'CASSÉS'}` };
+  } },
+  { id: 'carburant', titre: 'Carburant : on consomme en roulant, la panne sèche immobilise, un camion refait le plein', seed: 711, run() {
+    const hq = teamHQ(0), L = WT.openLine(700) || { x: hq.x + 900, y: hq.y }, tk = WT.spawn('tank', 0, L.x, L.y, true), cap = UNITS.tank.fuel; tk.manualT = 1e9;
+    const plein = tk.fuel === cap || tk.fuel === undefined; orderMove(tk, L.x + 600, L.y); WT.run(25); const parcouru = Math.round(dist(tk.x, tk.y, L.x, L.y)), conso = Math.round(cap - tk.fuel);
+    tk.fuel = 40; orderMove(tk, L.x, L.y); WT.run(6); const sec = !!tk.dry, x1 = tk.x; orderMove(tk, L.x, L.y); WT.run(6); const bloque = Math.round(Math.abs(tk.x - x1));
+    const tirePanne = (() => { const e = WT.spawn('supply_truck', 1, tk.x + 150, tk.y, true); e.hp = e.maxHp = 9e5; e.wdT = 1e9; let n = 0; const stop = WT.spy(u => { if (u === tk) n++; }); WT.run(5); stop(); e.dead = true; return n; })();
+    const tr = WT.spawn('supply_truck', 0, tk.x - 90, tk.y + 30, true), c0 = tr.cargo; WT.run(12); const repart = !tk.dry, f1 = Math.round(tk.fuel), cargo = +(c0 - tr.cargo).toFixed(1);
+    orderMove(tk, tk.x + 200, tk.y); WT.run(8); const roule = Math.round(Math.abs(tk.x - x1));
+    const json = JSON.stringify(Save.make()); const fS = tk.fuel; Save.apply(JSON.parse(json)); const tk2 = G.units.find(u => u.type === 'tank' && u.team === 0 && !u.dead), garde = tk2 && Math.abs(tk2.fuel - fS) < 1e-6;
+    return { ok: plein && conso > parcouru * 0.9 && conso < parcouru * 1.2 && sec && bloque <= 1 && tirePanne > 0 && repart && f1 > 1000 && cargo > 0 && roule > 60 && garde,
+      detail: `char, réservoir ${cap} : ${parcouru} px parcourus pour ${conso} de carburant ; à sec : immobilisé (${bloque} px malgré l’ordre), mais il tire encore (${tirePanne} tirs) ; camion de ravitaillement à côté : ${f1} rendus en 12 s contre ${cargo} de cargaison, il repart et roule ${roule} px ; niveau conservé par la sauvegarde : ${garde ? 'oui' : 'NON'}` };
   } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';

@@ -191,7 +191,10 @@ for (const k in UNITS) { const d = UNITS[k]; if (d.kind !== 'inf') continue;
   d.at = d.weapons.some(n => WEAPONS[n].vsHard);   // porteur d'une arme antichar : la première menace pour un blindé
   d.spread = d.spread || (['mortar', 'droneop', 'atgm_team', 'sniper'].includes(k) ? 52 : ['machinegunner', 'antiarmor', 'manpads'].includes(k) ? 40 : 31); }
 for (const k of ['tank', 'ifv', 'apc', 'mrap', 'buggy']) UNITS[k].turret = true;
-UNITS.rifleman.smoke = 1; UNITS.engineer.smoke = 1; UNITS.commando.smoke = 2; UNITS.scout.smoke = 1;   // fumigènes : pour décrocher quand il n'y a aucun abri   // la tourelle suit sa cible pendant que la caisse roule
+UNITS.rifleman.smoke = 1; UNITS.engineer.smoke = 1; UNITS.commando.smoke = 2; UNITS.scout.smoke = 1; UNITS.medic.smoke = 2; UNITS.machinegunner.smoke = 1; UNITS.grenadier.smoke = 1; UNITS.officer.smoke = 2;   // l'infirmier et le chef en portent pour couvrir un secours
+// ---- Carburant (WT.04a) : réservoir en « pas » parcourus ; les véhicules lourds consomment plus
+for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'veh' && d.speed > 0 && !d.convoy && d.fuel === undefined) d.fuel = d.supply || d.cargo ? 14000 : d.armor >= 2 ? 5200 : d.armor >= 1 ? 8000 : 7400; }   // le camion de ravitaillement fait la navette toute la partie : grand réservoir
+const FUEL = { low: 0.25, pump: 260, cost: 0.004, reach: 150, hqReach: 210 };   // pump : pas rendus par seconde ; cost : ravitaillement payé par pas   // fumigènes : pour décrocher quand il n'y a aucun abri   // la tourelle suit sa cible pendant que la caisse roule
 for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'veh') d.crew = d.crew || (d.armor >= 3 ? 3 : 2); }
 
 const TEAM_LIST = ['squad_rifle', 'squad_platoon', 'squad_mech', 'team_fire', 'squad_breach', 'team_hunter', 'team_drone', 'team_observer', 'squad_motor', 'team_command', 'team_medevac', 'team_mg', 'team_at', 'team_recon', 'team_eng', 'team_manpads', 'team_mortar', 'team_sniper', 'team_atgm', 'squad_support', 'team_sf'];

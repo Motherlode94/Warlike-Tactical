@@ -255,6 +255,10 @@ function drawBars(ctx, u, sel) {
     ctx.fillStyle = f > 0.6 ? '#5fe05a' : f > 0.3 ? '#f0c23a' : '#f04a3a'; ctx.fillRect(x, y, w * clamp(f, 0, 1), 3);
   }
   if (u.rank && !u.inV && !u.inB) { ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.6; for (let k = 0; k < u.rank; k++) { const cx = u.x + u.r + 4, cy = u.y - u.r - 2 + k * 4; ctx.beginPath(); ctx.moveTo(cx - 3.5, cy + 2); ctx.lineTo(cx, cy - 1); ctx.lineTo(cx + 3.5, cy + 2); ctx.stroke(); } }   // chevrons de grade
+  if (u.def.fuel && !u.abandoned && u.team === G.view && u.fuel !== undefined && (u.fuel < u.def.fuel * 0.35 || G.sel.includes(u))) {   // jauge de carburant : sous 35 %, ou véhicule sélectionné
+    const f = clamp(u.fuel / u.def.fuel, 0, 1), w = Math.max(22, u.r * 1.3), y0 = u.y + u.r + 7; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(u.x - w / 2, y0, w, 3); ctx.fillStyle = u.dry ? '#ff4a3a' : f < 0.25 ? '#ff9a3a' : '#e8d27a'; ctx.fillRect(u.x - w / 2, y0, Math.max(1.5, w * f), 3);
+    if (u.dry) { ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#ff6a5a'; ctx.fillText('PANNE SÈCHE', u.x, y0 + 5); }
+  }
   if (u.kind === 'veh' && !u.abandoned && (u.immob || u.engine || u.gunOut)) {   // avaries : pastilles orange C (chenille), M (moteur), A (armement)
     const L = (u.immob ? 'C' : '') + (u.engine ? 'M' : '') + (u.gunOut ? 'A' : ''); ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let k = 0; k < L.length; k++) { const px = u.x - (L.length - 1) * 6.5 + k * 13, py = y - 15; ctx.fillStyle = INK; ctx.fillRect(px - 6, py - 6, 12, 12); ctx.fillStyle = '#ff9a2e'; ctx.fillRect(px - 5, py - 5, 10, 10); ctx.fillStyle = INK; ctx.fillText(L[k], px, py + 0.5); } ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; }

@@ -394,7 +394,7 @@ function moveGround(u, dt) {
   const last = u.pi === path.length - 1, veh = u.kind === 'veh', tol = last ? (veh ? 9 : 4) : (veh ? 16 : 8);
   if (L <= tol) { u.pi++; if (u.pi >= path.length) pathDone(u); return; }
   let sp = u.def.speed;
-  if (u.immob) sp = 0; else if (u.engine) sp *= 0.5;
+  if (u.immob || u.dry) sp = 0; else if (u.engine) sp *= 0.5;
   if (u.escT > G.time) { sp = Math.min(sp, u.escSpd * 0.9); if (u.escLagT > G.time) sp *= 0.5; }   // le blindé règle son allure sur les soldats qui le suivent
   if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; if (G.time < (u.sprintT || 0)) sp *= 1.7; if (u.order && u.order.spd && !u.coverGo) sp = Math.min(sp, u.order.spd); if (u.prone) sp *= 0.4; else if (u.sup > 0.3) sp *= 0.8; }
   const want = Math.atan2(dy, dx);
@@ -407,6 +407,7 @@ function moveGround(u, dt) {
   let nx = u.x + dx * step, ny = u.y + dy * step;
   if (blockedAt(nx, ny, u)) { if (!blockedAt(nx, u.y, u)) ny = u.y; else if (!blockedAt(u.x, ny, u)) nx = u.x; else { nx = u.x; ny = u.y; } }
   const moved = Math.hypot(nx - u.x, ny - u.y); u.x = nx; u.y = ny; u.moving = true;
+  if (veh && u.def.fuel && !(G.cheat && G.cheat.fuel && u.team === G.view)) { if (u.fuel === undefined) u.fuel = u.def.fuel; u.fuel = Math.max(0, u.fuel - moved * (u.engine ? 1.3 : 1)); }   // un moteur touché consomme plus
   if (veh) { if (u.tkx === undefined) { u.tkx = u.x; u.tky = u.y; } else if (dist2(u.x, u.y, u.tkx, u.tky) > 196) { if (fxOn(u.x, u.y)) paintTrack(u.tkx, u.tky, u.x, u.y, u.r * 0.48); u.tkx = u.x; u.tky = u.y; } }
   if (sp > 0 && moved < sp * dt * 0.3) {
     u.stuck += dt;
@@ -537,6 +538,12 @@ function stEnter(u, s, dur) {
 // sans ordre, un engin armé qui voit un ennemi hors de portée s'avance jusqu'à pouvoir tirer, sans s'éloigner.
 function vehThink(u) {
   const d = u.def, st = stNow(u); if (st === 'down' || st === 'riding') return;
+  if (d.fuel && !u.dry && u.fuel !== undefined && u.fuel < d.fuel * 0.2 && G.time > (u.fuelGoT || 0) && G.time > u.manualT && G.time > (u.forceT || 0) && G.time - (u.lastHitT || -9) > 4 && !(u.pax && u.pax.length && u.target)) {
+    // le plus proche : camion de ravitaillement chargé, dépôt ou QG, s'il reste de quoi l'atteindre
+    let best = null, bd = 1e9; for (const e of G.units) { if (e.dead || e.team !== u.team || e === u) continue; if (!(e.def.hq || e.def.depot || (e.def.cargo && e.cargo > 5 && e.kind === 'veh'))) continue; const dd = dist(u.x, u.y, e.x, e.y); if (dd < bd) { bd = dd; best = e; } }
+    u.fuelGoT = G.time + 12;
+    if (best && bd > (best.def.hq ? FUEL.hqReach : FUEL.reach) - 30) { const T = G.teams[u.team]; T.fuelRuns = (T.fuelRuns || 0) + 1; orderMove(u, best.x + (u.x - best.x) / bd * 70, best.y + (u.y - best.y) / bd * 70); u.fuelRun = true; return; }
+  }
   if (st === 'withdraw') { if (!u.order && !u.path && !u.want) u.stUntil = 0; return; }
   const hit = G.time - (u.lastHitT || -9) < 1.5, src = u.hitFrom && !u.hitFrom.dead ? u.hitFrom : u.target;
   if (hit && src && G.time > (u.wdT || 0) && (u.hp < u.maxHp * 0.45 || (!d.weapons.length && !d.jam)) && stEnter(u, 'withdraw', 12)) {
@@ -697,12 +704,32 @@ function engineerThink(u, dt) {
     else { u.path = null; f.hp = Math.min(f.maxHp, f.hp + 28 * dt); if (f.kind === 'veh') sysRepair(f, dt); u.working = true; u.ang = Math.atan2(f.y - u.y, f.x - u.x); }
   }
 }
+// Avec les munitions reviennent un fumigène et une grenade, pas plus d'un toutes les vingt secondes
+function restock(e) { if (G.time < (e.restockT || 0)) return; let done = false; if (e.def.smoke && e.smoke < e.def.smoke) { e.smoke++; done = true; } if (e.def.grenades && e.grenades < e.def.grenades) { e.grenades++; done = true; } if (done) e.restockT = G.time + 20; }
+// ---- Carburant ----
+// Plein fait près d'un camion de ravitaillement (qui y laisse de sa cargaison), du QG ou d'un dépôt (payé sur le ravitaillement du camp)
+function fuelThink(u, dt) {
+  const d = u.def; if (!d.fuel || u.dead || u.abandoned) return; if (u.fuel === undefined) u.fuel = d.fuel;
+  u.fuelT = (u.fuelT || 0) - dt; if (u.fuelT > 0) return; u.fuelT = 0.5;
+  const T = G.teams[u.team];
+  if (u.dry) { u.path = null; u.want = null; u.moving = false; }   // à sec : aucun ordre de mouvement ne tient
+  if (u.fuel < d.fuel * 0.97 && (u.dry || !u.moving || d.supply || d.cargo)) {   // le camion de ravitaillement fait le plein en passant au QG, sans s'arrêter exprès
+    let src = null; const hq = teamHQ(u.team); if (hq && dist(u.x, u.y, hq.x, hq.y) < FUEL.hqReach) src = hq;
+    if (!src) forNear(u.x, u.y, FUEL.reach, e => { if (!src && e !== u && e.team === u.team && !e.dead && (e.def.cargo || e.def.depot) && (e.kind === 'struct' || e.cargo > 2) && dist(u.x, u.y, e.x, e.y) < FUEL.reach) src = e; });
+    if (src) { const give = Math.min(d.fuel - u.fuel, FUEL.pump * 0.5 * (src.def.hq ? 4 : 1)), price = give * FUEL.cost; let ok = true;   // la pompe du QG débite quatre fois plus qu'un camion
+      if (src.kind !== 'struct' && src.def.cargo) { const c = give * 0.012; if (src.cargo >= c) src.cargo -= c; else ok = false; } else if (T.supply >= price) T.supply -= price; else ok = false;
+      if (ok) { u.fuel += give; u.refuelT = G.time; if (u.dry && u.fuel > d.fuel * 0.08) { u.dry = false; if (u.team === G.view && !G.observer) say(d.name + ' : plein en cours, il peut repartir', 'good'); } } }
+  }
+  if (!u.dry && u.fuel <= 0) { u.fuel = 0; u.dry = true; u.path = null; u.want = null; T.dryN = (T.dryN || 0) + 1; if (u.team === G.view && !G.observer) { say(d.name + ' : panne sèche, immobilisé', 'bad'); G.alert = { x: u.x, y: u.y, t: G.time }; } }
+  else if (!u.lowSaid && u.fuel < d.fuel * FUEL.low) { u.lowSaid = true; if (u.team === G.view && !G.observer) say(d.name + ' : carburant bas (' + Math.round(100 * u.fuel / d.fuel) + ' %)', 'bad'); }
+  else if (u.lowSaid && u.fuel > d.fuel * 0.5) u.lowSaid = false;
+}
 function supplyThink(u, dt) {
   u.roleT -= dt; if (u.roleT > 0) return; u.roleT = 0.5;
   const cap = u.def.cargo;
   if (u.cargo > 0) forNear(u.x, u.y, 135, e => {
     if (e.team !== u.team || e.dead || e.down || !e.def.ammo || e.ammo >= e.def.ammo || dist(u.x, u.y, e.x, e.y) > 135 || u.cargo <= 0) return;
-    const give = Math.min(e.def.ammo - e.ammo, Math.max(10, e.def.ammo * 0.12), u.cargo); e.ammo += give; u.cargo -= give; e.resupT = G.time;
+    const give = Math.min(e.def.ammo - e.ammo, Math.max(10, e.def.ammo * 0.12), u.cargo); e.ammo += give; u.cargo -= give; e.resupT = G.time; restock(e);
   });
   const depot = teamHQ(u.team, u); if (!depot) return;
   const dd = dist(u.x, u.y, depot.x, depot.y);
@@ -741,6 +768,7 @@ function updateGround(u, dt) {
   if (d.ammo && u.ammo <= 0 && G.teams[u.team].ai && !u.retreat) { const dp = teamHQ(u.team, u); if (dp) { u.retreat = true; orderMove(u, dp.x + rand(-80, 80), dp.y + 110); } }
   if (u.retreat && u.ammo > d.ammo * 0.5) u.retreat = false;
 
+  if (!inf && d.fuel) fuelThink(u, dt);
   if (!inf && scan && !d.convoy) vehThink(u);
   if (inf && scan && !u.inB && (!d.medic || (!u.healT && !u.carry && !u.fetch))) nerveThink(u);
   const o = u.order, tgt = u.target; let hold = false;
@@ -1028,7 +1056,7 @@ function updateStruct(u, dt) {
   if (d.depot) {
     u.roleT -= dt;
     if (u.roleT <= 0) { u.roleT = 0.5; if (u.patients.length) treatPatients(u, 16);   // à défaut de tente, le QG sert d'infirmerie, plus lente
- forNear(u.x, u.y, 180, e => { if (e.team === u.team && !e.dead && e.def.ammo && e.ammo < e.def.ammo && dist(u.x, u.y, e.x, e.y) < 180) { e.ammo = Math.min(e.def.ammo, e.ammo + e.def.ammo * 0.15); e.resupT = G.time; } }); }
+ forNear(u.x, u.y, 180, e => { if (e.team === u.team && !e.dead && e.def.ammo && e.ammo < e.def.ammo && dist(u.x, u.y, e.x, e.y) < 180) { restock(e); e.ammo = Math.min(e.def.ammo, e.ammo + e.def.ammo * 0.15); e.resupT = G.time; } }); }
     const q = u.queue[0];
     if (q) {
       q.t += dt * (G.cheat && G.cheat.fast && u.team === G.view ? 40 : 1); const ud = UNITS[q.type];

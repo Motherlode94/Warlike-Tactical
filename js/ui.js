@@ -426,10 +426,10 @@ function initCheat() {
     const b = e.target.closest('[data-c]'); if (!b || !G.teams.length) return; const a = b.dataset.c, C = G.cheat, T = G.teams[G.view], wasUsed = C.used; C.used = true;
     const tog = k => { C[k] = !C[k]; b.classList.toggle('on', C[k]); };
     if (a === 'supply') T.supply += 1000;
-    else if (a === 'fast' || a === 'god' || a === 'ammo' || a === 'strike' || a === 'freeze') tog(a);
+    else if (a === 'fast' || a === 'god' || a === 'ammo' || a === 'fuel' || a === 'strike' || a === 'freeze') tog(a);
     else if (a === 'fps') { UI.showFps = !UI.showFps; b.classList.toggle('on', UI.showFps); $('fps').classList.toggle('hidden', !UI.showFps); C.used = wasUsed; }
     else if (a === 'reveal') { G.reveal = !G.reveal; b.classList.toggle('on', G.reveal); }
-    else if (a === 'heal') { for (const u of G.units) if (!u.dead && u.team === G.view) { u.hp = u.def.hp; u.sup = 0; u.immob = u.engine = u.gunOut = false; if (u.down) revive(u); } }
+    else if (a === 'heal') { for (const u of G.units) if (!u.dead && u.team === G.view) { u.hp = u.def.hp; u.sup = 0; u.immob = u.engine = u.gunOut = false; if (u.def.fuel) { u.fuel = u.def.fuel; u.dry = false; } if (u.down) revive(u); } }
     else if (a === 'spawn') {
       const type = sel.value, team = +$('ch-team').value, n = +$('ch-n').value, d = UNITS[type]; if (team >= G.teams.length) { say('Ce camp n’existe pas dans ce mode', 'bad'); return; }
       for (let i = 0; i < n; i++) { const x = G.cam.x + rand(-60, 60), y = G.cam.y + rand(-60, 60), f = d.kind === 'air' ? -1 : nearestFree(Math.floor(x / CELL), Math.floor(y / CELL), d.kind === 'veh'); const u = spawnUnit(type, team, f >= 0 ? cellX(f) : x, f >= 0 ? cellY(f) : y, d.kind === 'air' ? { home: { x, y } } : {}); if (d.uav) { u.needOp = true; if (!linkDrone(u)) { u.op = spawnUnit('droneop', team, x + 20, y + 20, {}); } } }
@@ -558,6 +558,7 @@ function unitState(u) {
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
   if (u.def.hq && u.patients.length && !u.queue.length) return 'Infirmerie : ' + u.patients.length + ' blessé(s) en soins';
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : (UI.isTouch ? 'Appui long : point de ralliement' : 'Clic droit : point de ralliement');
+  if (u.dry) return 'Panne sèche — amenez un camion de ravitaillement';
   if (u.kind === 'veh' && !u.abandoned && (u.immob || u.engine || u.gunOut)) { const p = []; if (u.immob) p.push('immobilisé'); if (u.engine) p.push('moteur touché'); if (u.gunOut) p.push('armement hors service'); if (stNow(u) !== 'withdraw') return 'Avarie : ' + p.join(', ') + ' — à réparer'; }
   if (u.abandoned) return 'Abandonné — clic droit avec ' + crewNeed(u) + ' fantassins pour le reprendre';
   if (u.def.bridger) return u.bridgeUsed ? 'Pont posé' : 'Pont replié — à poser au bord de la rivière';
@@ -626,7 +627,7 @@ function updateHud(dt) {
   if (sel.length === 1) {
     const u = sel[0], e = $('si-hp'); if (e) { e.style.width = clamp(u.hp / u.maxHp * 100, 0, 100) + '%'; $('si-state').textContent = unitState(u); }
     const am = $('si-am'); if (am) am.style.width = (u.ammo / u.def.ammo * 100) + '%';
-    const ex = $('si-extra'); if (ex) ex.textContent = u.team === G.view ? (u.def.ammo ? 'Munitions ' + Math.round(u.ammo) + '/' + u.def.ammo : '') + (u.grenades ? ' · Grenades ' + u.grenades : '') : '';
+    const ex = $('si-extra'); if (ex) ex.textContent = u.team === G.view ? (u.def.fuel ? 'Carburant ' + Math.round(100 * (u.fuel === undefined ? u.def.fuel : u.fuel) / u.def.fuel) + ' %' + (u.def.ammo ? ' · ' : '') : '') + (u.def.ammo ? 'Munitions ' + Math.round(u.ammo) + '/' + u.def.ammo : '') + (u.grenades ? ' · Grenades ' + u.grenades : '') : '';
     const q = $('si-queue'); if (q && u.queue) q.innerHTML = u.queue.map((it, i) => `<span><img src="${icon(UNITS[it.type].sprite)}" alt="">${i === 0 ? `<em style="width:${Math.min(100, it.t / UNITS[it.type].time * 100)}%"></em>` : ''}</span>`).join('');
   }
   for (const b of document.querySelectorAll('.cmd[data-cost]')) b.classList.toggle('off', T.supply < +b.dataset.cost);
