@@ -242,3 +242,9 @@ body.touch #cheat { top: 46px; z-index: 8; }
 @media (max-width: 720px), (max-height: 520px) { #logp { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; max-height: 66dvh; border-width: 1px 0 0; display: block; overflow: auto; } #logp .llist { overflow: visible; } #logp button { min-height: 34px; } #logp .lrow span { width: 100%; } }
 @media (max-height: 520px) and (min-width: 600px) { #logp { left: auto; right: 0; top: 40px; bottom: 0; width: 46vw; max-height: none; border-width: 0 0 0 1px; } }
 #logp.hidden { display: none !important; }
+
+/* état des hommes (WT.05) */
+#si-cond { margin-top: 5px; font-size: 11.5px; line-height: 1.3; max-width: 330px; } #si-cond .ct { font-weight: bold; } #si-cond .ct span { font-weight: normal; color: var(--mute); }
+#si-cond .cgs { display: flex; gap: 3px; margin: 3px 0; } #si-cond .cg { position: relative; flex: 1; min-width: 44px; height: 14px; background: #0d110c; border: 1px solid var(--line); overflow: hidden; font-size: 10px; }
+#si-cond .cg i { position: absolute; left: 0; top: 0; bottom: 0; background: #4f8a45; } #si-cond .cg.mid i { background: #b98a2a; } #si-cond .cg.bad i { background: #b0443a; } #si-cond .cg b { position: relative; padding-left: 3px; font-weight: normal; line-height: 13px; white-space: nowrap; }
+#si-cond .cw { color: var(--mute); }

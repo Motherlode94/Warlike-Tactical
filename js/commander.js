@@ -18,7 +18,7 @@ function initGame(opts) {
   opts = opts || {};
   G.parts = []; G.fires = []; G.squads = []; G.nextSq = 1; G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
   G.lastMin = false; G.cheat = { used: false }; G.alert = null; G.visMul = { clear: 1, mist: 0.8, night: 0.65 }[opts.weather] || 1; G.weather = opts.weather || 'clear';
-  G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
+  G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.condT = 0; G.cohT = 0; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
   const mode = G.mode = opts.mode || 'classic', NT = mode === 'skirmish' ? 4 : 2;
@@ -97,6 +97,7 @@ function simStep(dt) {
   G.boundT = (G.boundT || 0) - dt; if (G.boundT <= 0) { G.boundT = 0.3; updateBounds(); }
   if (G.smokes.length) { for (const m of G.smokes) m.t += dt; if (G.smokes[0].t > G.smokes[0].T) G.smokes = G.smokes.filter(m => m.t <= m.T); }
   G.moraleT = (G.moraleT || 0) - dt; if (G.moraleT <= 0) { G.moraleT = 1; squadMorale(); }
+  G.condT = (G.condT || 0) - dt; if (G.condT <= 0) { G.condT = 0.5; conditionTick(0.5); }
   G.dodgeT = (G.dodgeT || 0) - dt; if (G.dodgeT <= 0) { G.dodgeT = 0.25; dodgeIncoming(); }
   G.aiSupT = (G.aiSupT || 0) - dt; if (G.aiSupT <= 0) { G.aiSupT = 2; aiSupport(); }
   G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); droneLinks(0.5); cheatTick(); }
@@ -218,7 +219,7 @@ function aiThink(T, dt) {
     if (T.pop + d.pop > T.popCap) T.next = null; else if (T.supply >= d.cost + (saving ? ECO.strikeCost + 40 : 0) && queueUnit(hq, T.next)) T.next = null;
   }
   // --- escouades ---
-  const free = mine.filter(u => u.kind !== 'struct' && u.def.weapons.length && !u.def.medic && !u.def.engineer && (!u.squad || u.squad.dead));
+  const free = mine.filter(u => u.kind !== 'struct' && u.def.weapons.length && !u.def.medic && !u.def.engineer && !u.post0 && (!u.squad || u.squad.dead));   // une garnison (post0) tient son poste : l'IA ne l'emmène pas à l'assaut
   if (G.time > T.firstWave && (free.length >= T.squadSize || (!T.squads.length && free.length >= 4))) {
     const s = { units: free.slice(), dead: false, objT: 0, obj: null }; for (const u of free) u.squad = s; T.squads.push(s);
     const grd = free.filter(u => u.kind === 'inf' || u.kind === 'veh'); if (grd.length >= 2) { s.q = makeSquad(team, grd); s.q.autoMount = true; }   // vraie escouade : formation, équipes de tir, bonds au contact
@@ -244,7 +245,8 @@ function aiThink(T, dt) {
       s.objT = 6;
       const go = [], q = s.q && s.q.members.length ? s.q : null, point = obj.key !== 'hq' && obj.key !== 'def';
       if (q && !q.adv) for (const v of q.members) if (!v.dead && v.pax && v.pax.length) unloadVehicle(v);   // personne ne reste enfermé à l'arrêt
-      if (q && (G.time - (q.refT || -99) < 15 || G.time < (q.holdT || 0))) { s.objT = 4; return; }   // elle vient de refuser d'avancer : on ne la relance pas dans la foulée
+      if (q && (G.time - (q.refT || -99) < 15 || G.time < (q.holdT || 0))) { s.objT = 4; return; }
+      if (q && G.time <= 720 && !G.ablRest && condTired(q)) { if (!q.resting) { q.resting = true; T.rests = (T.rests || 0) + 1; for (const u of q.members) if (!u.dead && !u.down && u.kind === 'inf' && G.time - u.fireT > 4) { orderStop(u); u.rest = true; } } s.objT = 6; return; } else if (q) q.resting = false;   // rotation : l'escouade épuisée souffle, les autres continuent   // elle vient de refuser d'avancer : on ne la relance pas dans la foulée
       if (q) {   // l'escouade reçoit un seul ordre ; marche, bonds et déploiement final sont gérés par elle
         const lv = q.members.filter(u => !u.dead && !u.down); let qx = 0, qy = 0; for (const u of lv) { qx += u.x; qy += u.y; }
         const far = lv.length && dist(qx / lv.length, qy / lv.length, obj.x, obj.y) > 170;

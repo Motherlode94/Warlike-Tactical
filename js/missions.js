@@ -26,6 +26,7 @@ const MISSIONS = {
     setup() { const h = World.hq[0]; mGroup(0, M_SQUAD, h.cx + 10, h.cy - 8); mGroup(0, M_SQUAD, h.cx + 12, h.cy + 2); mGroup(0, ['commando', 'commando', 'commando', 'commando'], h.cx + 14, h.cy - 14); mGroup(0, ['mortar'], h.cx + 4, h.cy - 4, false);
       mSpawn('assault_helicopter', 0, h.cx + 4, h.cy - 12); mSpawn('helicopter', 0, h.cx - 2, h.cy - 16); G.teams[0].supply = 260;
       mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor'], 108, 45); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'machinegunner', 'medic'], 80, 42); mGroup(1, ['rifleman', 'rifleman', 'machinegunner', 'antiarmor'], 114, 68); mGroup(1, ['ifv'], 92, 40, false); mGroup(1, ['manpads', 'manpads'], 100, 36, false);
+      if (G.expGarrison) for (const u of G.units) if (u.team === 1 && u.kind !== 'struct' && dist(u.x, u.y, 96 * CELL, 52 * CELL) < 700) { u.post0 = { x: u.x, y: u.y }; u.holdPos = true; }   // essai : la garnison de l'aérodrome tient ses positions
       for (const i of [0, 1, 3]) mOwn(i, 1); const E = G.teams[1]; E.firstWave = 120; E.mult = Math.min(E.mult, 0.8); },
     events: [{ t: 360, run() { say('Renforts ennemis signalés au nord-est', 'bad'); mGroup(1, ['ifv', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor'], GW - 22, 26); } },
       { t: 480, run() { const h = World.hq[0]; say('Deuxième vague posée sur la zone d’atterrissage', 'good'); mGroup(0, M_SQUAD, h.cx + 8, h.cy - 4); } }],

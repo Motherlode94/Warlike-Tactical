@@ -187,6 +187,7 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   if (w.proj) { if ((w.proj === 'rocket' || w.proj === 'missile') && u.kind !== 'air') { for (let k = 0; k < G.teams.length; k++) if (k !== u.team) { u.seenAt[k] = G.time + 1.6; u.everSeen[k] = true; } }   // flamme et fumée du départ : on sait d'où ça vient
     spawnProj(w, u, t, mx, my, d); addFx('muzzle', mx, my, { rot: a, life: 0.1, s: 0.42 }); muzzleFx(w, mx, my, a, u); return; }
   let ch = w.acc * (1 - 0.55 * u.sup) * (1 - 0.3 * d / w.range) * (1 + 0.07 * (u.rank || 0));
+  if (u.kind === 'inf') ch *= condAcc(u);
   if (u.inV) ch *= 0.5; else if (u.kind === 'inf' && u.moving) ch *= 0.5;   // tir par une meurtrière ou une portière : peu précis
   if (t.kind === 'inf') {
     const zi = cellIdx(t.x, t.y), z = zi >= 0 && d > 60 ? World.zone[zi] : 0; if (z > cover) cover = z;
@@ -398,7 +399,7 @@ function moveGround(u, dt) {
   let sp = u.def.speed;
   if (u.immob || u.dry) sp = 0; else if (u.engine) sp *= 0.5;
   if (u.escT > G.time) { sp = Math.min(sp, u.escSpd * 0.9); if (u.escLagT > G.time) sp *= 0.5; }   // le blindé règle son allure sur les soldats qui le suivent
-  if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; if (G.time < (u.sprintT || 0)) sp *= 1.7; if (u.order && u.order.spd && !u.coverGo) sp = Math.min(sp, u.order.spd); if (u.prone) sp *= 0.4; else if (u.sup > 0.3) sp *= 0.8; }
+  if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; u.sprinting = G.time < (u.sprintT || 0) && condCanSprint(u); if (u.sprinting) sp *= 1.7; u.walking = false; if (u.order && u.order.spd && !u.coverGo && u.order.spd < sp) { u.walking = u.order.spd < u.def.speed * 0.85; sp = u.order.spd; } if (u.prone) { sp *= 0.4; u.walking = true; } else if (u.sup > 0.3) sp *= 0.8; sp *= condSpeed(u); }
   const want = Math.atan2(dy, dx);
   if (veh) {
     u.ang = turnToward(u.ang, want, u.def.turn * dt); const df = Math.abs(angDiff(u.ang, want));
@@ -408,7 +409,7 @@ function moveGround(u, dt) {
   const step = Math.min(sp * dt, L);
   let nx = u.x + dx * step, ny = u.y + dy * step;
   if (blockedAt(nx, ny, u)) { if (!blockedAt(nx, u.y, u)) ny = u.y; else if (!blockedAt(u.x, ny, u)) nx = u.x; else { nx = u.x; ny = u.y; } }
-  const moved = Math.hypot(nx - u.x, ny - u.y); u.x = nx; u.y = ny; u.moving = true;
+  const moved = Math.hypot(nx - u.x, ny - u.y); u.x = nx; u.y = ny; u.moving = true; if (!veh) condMove(u, moved, u.sprinting, u.walking);
   if (veh && u.def.fuel && !(G.cheat && G.cheat.fuel && u.team === G.view)) { if (u.fuel === undefined) u.fuel = u.def.fuel; u.fuel = Math.max(0, u.fuel - moved * (u.engine ? 1.3 : 1)); }   // un moteur touché consomme plus
   if (veh) { if (u.tkx === undefined) { u.tkx = u.x; u.tky = u.y; } else if (dist2(u.x, u.y, u.tkx, u.tky) > 196) { if (fxOn(u.x, u.y)) paintTrack(u.tkx, u.tky, u.x, u.y, u.r * 0.48); u.tkx = u.x; u.tky = u.y; } }
   if (sp > 0 && moved < sp * dt * 0.3) {
@@ -620,7 +621,7 @@ function nerveThink(u) {
   if (G.time - u.fireT > 1.2) return;   // personne ne lui tire dessus
   const th = threatPoint(u), adv = Math.cos(Math.atan2(th.y - u.y, th.x - u.x) - Math.atan2(o.y - u.y, o.x - u.x)) > 0.25;
   const i = cellIdx(u.x, u.y), cov = i >= 0 ? Math.max(cellCover(i, th.x, th.y), World.zone[i]) : 0;
-  const stress = u.sup + (u.shock || 0) + (u.hp < u.maxHp * 0.45 ? 0.25 : 0);
+  const stress = u.sup + (u.shock || 0) + (u.hp < u.maxHp * 0.45 ? 0.25 : 0) + condNerve(u);
   if (adv && stress > 0.9 && (u.shock || 0) >= 0.45 && stEnter(u, 'refuse', 8)) {   // refus : on n'ira pas se faire tuer là-bas
     const a = Math.atan2(u.y - th.y, u.x - th.x); u.order = null; u.path = null; u.want = null; u.refT = G.time; u.coverT = G.time + 4; u.home = null;
     if (!seekCover(u, u.x + Math.cos(a) * 70, u.y + Math.sin(a) * 70, 100, th, 'refuse')) seekCover(u, u.x, u.y, 110, th, 'refuse');

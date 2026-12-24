@@ -483,6 +483,8 @@ function doAct(act, shift) {
   else if (a === 'amove') setMode('amove');
   else if (a === 'retreat') { const hq = teamHQ(G.view), T = G.teams[G.view], us = myUnits().filter(u => u.kind !== 'struct'); if (hq && us.length) { for (const u of us) { u.forceT = G.time + 30; u.st = null; if (u.sq) { u.sq.adv = null; u.sq.secure = null; u.sq.holdT = 0; } } groupMove(us, hq.x + T.dir * 170, hq.y, 'move'); say('Repli vers le QG'); } }
   else if (a === 'holdfire') { const us = myUnits(), v = !us.some(u => u.holdFire); for (const u of us) { u.holdFire = v; if (v) u.target = null; } say(v ? 'Feu retenu : on ne tire que si l’on est touché' : 'Feu à volonté'); UI.sig = ''; }
+  else if (a === 'rest') { const us = myUnits().filter(m => m.kind === 'inf'), v = !us.some(m => m.rest); for (const m of us) { if (v) orderStop(m); m.rest = v; } say(v ? 'Repos : on souffle sur place (un ordre ou un tir y met fin)' : 'Fin du repos'); UI.sig = ''; }
+  else if (a === 'condview') { UI.condView = !UI.condView; UI.sig = ''; }
   else if (a === 'holdpos') { const us = myUnits(), v = !us.some(u => u.holdPos); for (const u of us) u.holdPos = v; say(v ? 'On tient la position' : 'Initiative rendue'); UI.sig = ''; }
   else if (a === 'reinforce') { const q = selSquads()[0]; if (q) { const n = reinforceSquad(q); say(n ? n + ' renfort(s) en route pour ' + q.name : 'Ravitaillement insuffisant ou QG perdu', n ? 'good' : 'bad'); UI.sig = ''; } }
   else if (a === 'resupply') { const us = myUnits(); if (!G.units.some(u => !u.dead && u.team === G.view && u.def.supply)) say('Aucun camion de ravitaillement', 'bad'); else { const n = logRequest(G.view, us); say(n ? 'Ravitaillement demandé (' + n + ') : le camion libre le plus proche s’en charge' : 'Rien à ravitailler : pleins faits', n ? 'good' : ''); } UI.sig = ''; }
@@ -540,7 +542,7 @@ function rebuildPanel() {
     if (hq && !mob) c += trainPanel();
     if (mob) c += `<div class="cgrp"><span class="cl">Ordres</span><button class="cmd txt${UI.mode === 'amove' ? ' on' : ''}" data-act="amove" data-tip="Attaque-déplacement|Avance vers le point et engage tout ennemi croisé. L’infanterie se met à couvert pour combattre.">Attaquer vers<kbd>${L.KeyQ}</kbd></button><button class="cmd txt" data-act="stop" data-tip="Halte|Annule l’ordre en cours.">Halte<kbd>X</kbd></button>` +
       `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser<kbd>V</kbd></button><button class="cmd txt" data-act="retreat" data-tip="Repli|Retour vers le QG, sans discuter : l’ordre est impératif.">Repli</button></div>` +
-      `<div class="cgrp"><span class="cl">Consignes</span><button class="cmd txt${myUnits().some(u => u.holdFire) ? ' on' : ''}" data-act="holdfire" data-tip="Feu retenu|Ne tire que si l’on vient d’être touché : embuscades, éclaireurs, tireurs d’élite.">Feu retenu</button><button class="cmd txt${myUnits().some(u => u.holdPos) ? ' on' : ''}" data-act="holdpos" data-tip="Tenir la position|Ne quitte pas son poste pour aller chercher le tir ou un meilleur abri.">Tenir</button></div>` + logButtons();
+      `<div class="cgrp"><span class="cl">Consignes</span><button class="cmd txt${myUnits().some(u => u.holdFire) ? ' on' : ''}" data-act="holdfire" data-tip="Feu retenu|Ne tire que si l’on vient d’être touché : embuscades, éclaireurs, tireurs d’élite.">Feu retenu</button><button class="cmd txt${myUnits().some(u => u.holdPos) ? ' on' : ''}" data-act="holdpos" data-tip="Tenir la position|Ne quitte pas son poste pour aller chercher le tir ou un meilleur abri.">Tenir</button></div>` + condButtons() + logButtons();
     if (mob) {
       const cur = sq.length ? sq[0].formation : UI.formation, grd = sel.filter(u => u.kind === 'inf' || u.kind === 'veh').length;
       c += '<div class="cgrp"><span class="cl">Formation</span>' + Object.keys(FORMATIONS).map(f => `<button class="cmd txt sm${cur === f ? ' on' : ''}" data-act="form:${f}" data-tip="Formation : ${FORMATIONS[f]}|${{ line: 'De front : puissance de feu maximale vers l’avant.', column: 'En file : rapide sur route, vulnérable de face.', wedge: 'En pointe : bon compromis en terrain inconnu.', spread: 'Espacée : limite les pertes sous l’artillerie.' }[f]} Touche C pour changer."><i class="fi fi-${f}"></i>${FORMATIONS[f]}</button>`).join('') + '</div>';
@@ -657,6 +659,7 @@ function updateHud(dt) {
     const ex = $('si-extra'); if (ex) ex.textContent = u.team === G.view ? (u.def.fuel ? 'Carburant ' + Math.round(100 * (u.fuel === undefined ? u.def.fuel : u.fuel) / u.def.fuel) + ' %' + (u.def.ammo ? ' · ' : '') : '') + (u.def.ammo ? 'Munitions ' + Math.round(u.ammo) + '/' + u.def.ammo : '') + (u.grenades ? ' · Grenades ' + u.grenades : '') : '';
     const q = $('si-queue'); if (q && u.queue) q.innerHTML = u.queue.map((it, i) => `<span><img src="${icon(UNITS[it.type].sprite)}" alt="">${i === 0 ? `<em style="width:${Math.min(100, it.t / UNITS[it.type].time * 100)}%"></em>` : ''}</span>`).join('');
   }
+  condPanel(sel);
   for (const b of document.querySelectorAll('.cmd[data-cost]')) b.classList.toggle('off', T.supply < +b.dataset.cost);
 }
 function showEnd() {
@@ -665,4 +668,28 @@ function showEnd() {
   $('end-table').innerHTML = '<tr><td>Camp</td><td>Points</td><td>Neutralisés</td><td>Pertes</td><td>Rendus</td><td>Frappes</td></tr>' + G.teams.map(X => `<tr><td style="color:${TEAM_COLORS[X.id]}">${TEAM_NAMES[X.id]} · ${FACTIONS[X.fac].name}${X.id === G.over.winner ? ' ★' : ''}</td><td>${G.points.filter(p => p.owner === X.id).length}</td><td>${X.kills}</td><td>${X.lost}</td><td>${X.surrendered || 0}</td><td>${X.strikes || 0}</td></tr>`).join('') + (G.cheat && G.cheat.used ? '<tr><td colspan="6" style="color:var(--mute)">Table de triche utilisée pendant cette partie</td></tr>' : '');
   $('end-stats').textContent = (G.over.byTime ? 'Fin du temps · ' : G.over.byDom ? 'Victoire par domination · ' : '') + `Durée ${Math.floor(t / 60)} min ${t % 60} s · Ennemis neutralisés ${T.kills} · Pertes ${T.lost} · Blessés sauvés ${T.saved}`;
   $('end').classList.remove('hidden');
+}
+
+// ---- WT.05 : état des hommes dans le panneau de sélection ----
+function condButtons() {
+  const us = myUnits().filter(u => u.kind === 'inf'); if (!us.length) return '';
+  return `<div class="cgrp"><span class="cl">Hommes</span><button class="cmd txt${us.some(u => u.rest) ? ' on' : ''}" data-act="rest" data-tip="Repos|On s’arrête et on souffle : le souffle et la fatigue reviennent plus vite, surtout près du QG ou d’une tente. Un ordre ou un tir y met fin.">Repos</button><button class="cmd txt${UI.condView ? ' on' : ''}" data-act="condview" data-tip="Filtre états|Anneau par soldat : vert vigilant ou engagé, bleu en récupération, orange fatigué ou sous pression, rouge épuisé ou désorganisé, violet paniqué ou en repli.">Filtre</button></div>`;
+}
+const COND_COL = { vigilant: '#7dff8a', engage: '#7dff8a', recup: '#6fb6ff', fatigue: '#ffc247', pression: '#ffc247', epuise: '#ff6a5a', desorg: '#ff6a5a', panique: '#d08bff', repli: '#d08bff' };
+function condGauge(lbl, k, bad) { const v = clamp(k, 0, 1), c = (bad ? v > 0.66 : v < 0.25) ? 'bad' : (bad ? v > 0.4 : v < 0.5) ? 'mid' : 'ok'; return '<span class="cg ' + c + '"><i style="width:' + Math.round(v * 100) + '%"></i><b>' + lbl + '</b></span>'; }
+function condPanel(sel) {
+  const info = $('sel-info'); if (!info) return; let el = $('si-cond');
+  const own = sel.length && sel[0].team === G.view && !G.observer, inf = own ? sel.filter(u => u.kind === 'inf' && !u.dead && u.stam !== undefined) : [];
+  if (!inf.length) { if (el) el.remove(); return; }
+  if ((UI.condT = (UI.condT || 0) - 1) > 0 && el && el.parentNode === info) return; UI.condT = 12;   // rafraîchi quelques fois par seconde
+  if (!el || el.parentNode !== info) { el = document.createElement('div'); el.id = 'si-cond'; info.appendChild(el); }
+  let h = '';
+  if (inf.length === 1) { const u = inf[0], q = u.sq;
+    h = '<div class="ct" style="color:' + COND_COL[u.cond] + '">' + COND_NAMES[u.cond] + (u.condWhy ? ' <span>— ' + u.condWhy + '</span>' : '') + (u.rest ? ' <span>· au repos</span>' : '') + '</div><div class="cgs">' + condGauge('Souffle', u.stam) + condGauge('Fatigue', u.fat, true) + condGauge('Moral', u.mor) + condGauge('Stress', u.strs, true) + condGauge('Suppr.', u.sup, true) + '</div>' +
+      (u.mor < 0.5 && u.morWhy ? '<div class="cw">Moral en baisse : ' + u.morWhy + '</div>' : '') + (q ? '<div class="cw">Escouade ' + q.name + ' · cohésion ' + Math.round((q.coh === undefined ? 1 : q.coh) * 100) + ' %' + (q.cohWhy ? ' (' + q.cohWhy + ')' : '') + (q.chief ? q.chief === u ? ' · chef d’escouade' : '' : ' · sans chef') + '</div>' : '');
+  } else { const g = condGroup(inf), sqs = [...new Set(inf.map(u => u.sq).filter(Boolean))], worst = inf.slice().sort((a, b) => a.mor - b.mor)[0];
+    const parts = Object.keys(g.cnt).sort((a, b) => g.cnt[b] - g.cnt[a]).map(k => '<span style="color:' + COND_COL[k] + '">' + g.cnt[k] + ' ' + COND_NAMES[k].toLowerCase() + '</span>').join(' · ');
+    h = '<div class="ct">' + parts + '</div><div class="cgs">' + condGauge('Souffle', g.stam) + condGauge('Fatigue', g.fat, true) + condGauge('Moral', g.mor) + condGauge('Stress', g.strs, true) + condGauge('Suppr.', g.sup, true) + '</div>' +
+      (sqs.length ? '<div class="cw">' + sqs.map(q => q.name + ' : cohésion ' + Math.round((q.coh === undefined ? 1 : q.coh) * 100) + ' %' + (q.cohWhy ? ' (' + q.cohWhy + ')' : '') + (q.chief ? '' : ', sans chef')).join(' · ') + '</div>' : '') + (worst.mor < 0.5 && worst.morWhy ? '<div class="cw">Moral le plus bas : ' + worst.morWhy + '</div>' : ''); }
+  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
 }
