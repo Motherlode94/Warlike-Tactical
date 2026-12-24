@@ -78,7 +78,7 @@ function ray(sx, sy, tx, ty, ignA, ignB) {
   return RAY;
 }
 // Couvert qu'offre une case face à une menace venant de (thx,thy)
-function cellCover(i, thx, thy) {
+function cellCover(i, thx, thy, team) {
   const px = cellX(i), py = cellY(i); let val = World.zone[i];
   let dx = thx - px, dy = thy - py; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
   for (let k = 0; k < 3; k++) {
@@ -88,6 +88,7 @@ function cellCover(i, thx, thy) {
     const o = World.obstacles[id]; if (!o) continue;
     const v = (o.low ? o.cover : 0.3) * (k === 0 ? 1 : 0.85); if (v > val) val = v;
   }
+  if (team !== undefined && val < 0.7 && typeof hullCover === 'function') { const h = hullCover(thx, thy, px, py, null, team); if (h && h.c > val) val = h.c; }   // caisse amie à l'arrêt ou épave entre la menace et la case
   return val;
 }
 // Meilleure case de couvert autour de (cx,cy) face à la menace
@@ -102,7 +103,7 @@ function findCover(u, cx, cy, rad, thx, thy, hide) {
     const rs = World.resv[i]; if (rs && rs !== u.id) { const o = G.byId.get(rs); if (o && !o.dead && !o.down && o.coverCell === i) continue; }
     const px = cellX(i), py = cellY(i), dd = dist(px, py, cx, cy); if (dd > rad) continue;
     if (dist(px, py, thx, thy) < 70) continue;
-    const val = cellCover(i, thx, thy); if (val < 0.3) continue;
+    const val = cellCover(i, thx, thy, u.team); if (val < 0.3) continue;
     let crowd = 0; for (const n of near) { const dn = dist(px, py, n.x, n.y); if (dn < sp) crowd += (sp - dn) / sp; }   // on ne s'entasse pas derrière le même muret
     const s = val * 130 - dd * 0.5 - dist(px, py, u.x, u.y) * 0.15 - crowd * 55 + Math.random() * 3;
     if (tg && rng > 0) { if (dist(px, py, thx, thy) > rng * 0.97) continue; if (s > bs && ray(px, py, thx, thy, 0, tg.obsId).blocked) continue; }   // mieux vaut rester où l'on est

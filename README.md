@@ -419,6 +419,33 @@ Bouton « Bataille personnalisée » à l'accueil. Présentation et vignettes pr
 - **Compositions** : enregistrées dans le navigateur, export et import en fichier.
 - Sur téléphone, quatre onglets : terrain, mon armée, adversaire, règles.
 
+## Déploiement et couvert dynamique — version 0.15.0
+
+Le jeu tourne uniquement dans le navigateur (PC, Android, tablette). Aucune application à installer.
+
+### Phase de déploiement
+
+Dans « Bataille personnalisée », règle « Déploiement » : automatique, manuel dans sa zone, ou sandbox (placement libre des deux armées).
+
+- La carte est chargée et la simulation attend : le chronomètre reste à 00:00 jusqu'à « Lancer la bataille ».
+- Bandeau sous la barre du haut : une carte par unité avec le nombre restant et le nombre posé. Toucher une carte puis la carte du jeu pose l'unité ; ×4 et ×8 posent un groupe dans la formation courante, qui devient une escouade.
+- Une sélection se déplace d'un toucher sur la carte ; toucher un transport y fait monter les soldats sélectionnés. « Pivoter », « Dupliquer », « Retirer ».
+- Refus expliqués : hors zone (zone interdite assombrie en manuel), obstacle, bâtiment, eau, place prise, plus d'unité de ce type.
+- Ouvrages posés d'office et sans coût : sacs de sable, abri, tente médicale, tourelle, mines.
+- « Ordres initiaux » : les ordres donnés sont exécutés au lancement. Escouades, chefs, formations et consignes se règlent avec les boutons habituels.
+- « Placer le reste » déploie automatiquement ce qui n'est pas posé. « Enregistrer » et « Recharger » gardent un déploiement (positions, orientations, escouades, chefs, passagers, consignes) dans le navigateur.
+- Sandbox : unités au-delà de la composition prévue, armée adverse placée à la main, bouton « Éditer le champ de bataille » pour suspendre la bataille et reprendre l'édition.
+- Le format d'un déploiement est une liste simple, prévue pour l'éditeur de missions (WT.16).
+
+### Couvert
+
+- **Ce qui existait** : protection calculée par tracé du tir à travers les obstacles, couvert orienté (un muret ne protège que du bon côté), emplacements réservés un par soldat, tranchées, cratères, bâtiments occupés, blés qui dissimulent sans protéger, fumigènes qui coupent la vue.
+- **Nouveau, véhicules et épaves** : une caisse entre le tireur et le fantassin protège selon son blindage (0,70 blindé, 0,45 non blindé, 0,60 épave blindée). Rien si l'on est sur le côté. Les soldats choisissent d'eux-mêmes une caisse amie à l'arrêt ou une épave comme abri.
+- **Invalidation** : l'abri repart ou est détruit, le soldat le constate et en cherche un autre (sauf consigne « Tenir »).
+- **Ordre « À couvert »** (touche E) : chacun gagne le meilleur abri proche face à la menace. Sans abri à portée : arrêt, à plat ventre, dispersion ; aucune protection n'est inventée. « Quitter » reprend l'ordre précédent.
+- **Indicateur** : arc du côté de la menace sur les soldats sélectionnés, vert, orange ou rouge.
+- Mesure du scénario, 40 s debout sous une mitrailleuse à 250 px : 288 de dégâts à découvert, 88 derrière un char, 184 à côté du char.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

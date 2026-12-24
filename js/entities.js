@@ -192,10 +192,7 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   if (t.kind === 'inf') {
     const zi = cellIdx(t.x, t.y), z = zi >= 0 && d > 60 ? World.zone[zi] : 0; if (z > cover) cover = z;
     if (t.inB && cover < 0.68) cover = 0.68;   // à l'abri derrière une fenêtre
-    if (t.order && t.order.type === 'escort') {   // à l'abri derrière la caisse du blindé, si elle est entre le tireur et lui
-      const v = t.order.v;
-      if (v && !v.dead && dist(t.x, t.y, v.x, v.y) < v.r + 50 && segPt(u.x, u.y, t.x, t.y, v.x, v.y) < Math.min(v.r, 30) * 0.85) { const c = v.def.armor >= 1 ? 0.7 : 0.45; if (c > cover) { cover = c; hx = v.x + rand(-8, 8); hy = v.y + rand(-8, 8); } }
-    }
+    if (!t.inB && !t.inV) { const hc = hullCover(u.x, u.y, t.x, t.y, u.inV || u); if (hc && hc.c > cover) { cover = hc.c; hx = hc.x + rand(-8, 8); hy = hc.y + rand(-8, 8); } }   // caisse de véhicule ou épave entre le tireur et lui : la géométrie décide, pas la proximité
     ch *= (1 - cover); if (t.prone) ch *= 0.6;
   } else if (t.kind === 'air') ch *= w.aa * (t.def.kamikaze ? 0.5 : 1);
   else ch = Math.min(0.95, ch * 1.35);
@@ -352,7 +349,7 @@ function killUnit(u) {
   const d = u.def;
   if (u.obsId) { const ob = World.obstacles[u.obsId]; if (ob) { const cells = ob.cells; removeObs(ob, false); for (const i of cells) World.zone[i] = Math.max(World.zone[i], 0.35); } }
   if (u.kind === 'inf') { const g = World.gctx; if (g) { g.fillStyle = 'rgba(90,20,16,0.4)'; g.beginPath(); g.ellipse(u.x, u.y, 8, 5, rand(0, 3), 0, TAU); g.fill(); paintWreck(d.sprite, u.team, u.x, u.y, rand(0, TAU), d.scale * 0.92, 0.6); } }
-  else if (u.kind === 'veh') { explode(u.x, u.y, 60, 0, 34, -1, null, u, false); paintWreck(d.sprite, u.team, u.x, u.y, u.ang, d.scale); addZone(u.x, u.y, 20, 0.45); addFire(u.x, u.y, 13, rand(16, 28)); if (fxOn(u.x, u.y)) { addFx('explosion', u.x + rand(-12, 12), u.y + rand(-12, 12), { life: 0.4, s: 0.14, s1: 0.34, delay: rand(0.35, 0.7), rot: rand(0, TAU) }); addFx('explosion', u.x + rand(-14, 14), u.y + rand(-14, 14), { life: 0.4, s: 0.12, s1: 0.3, delay: rand(0.9, 1.5), rot: rand(0, TAU) }); } }
+  else if (u.kind === 'veh') { (G.wrecks = G.wrecks || []).push({ x: u.x, y: u.y, r: u.r, c: d.armor >= 1 ? 0.6 : 0.45 }); if (G.wrecks.length > 80) G.wrecks.shift(); explode(u.x, u.y, 60, 0, 34, -1, null, u, false); paintWreck(d.sprite, u.team, u.x, u.y, u.ang, d.scale); addZone(u.x, u.y, 20, 0.45); addFire(u.x, u.y, 13, rand(16, 28)); if (fxOn(u.x, u.y)) { addFx('explosion', u.x + rand(-12, 12), u.y + rand(-12, 12), { life: 0.4, s: 0.14, s1: 0.34, delay: rand(0.35, 0.7), rot: rand(0, TAU) }); addFx('explosion', u.x + rand(-14, 14), u.y + rand(-14, 14), { life: 0.4, s: 0.12, s1: 0.3, delay: rand(0.9, 1.5), rot: rand(0, TAU) }); } }
   else if (u.kind === 'air') { if (!d.strike) { boom(u.x, u.y, d.kamikaze ? 16 : 48, 'air'); if (!d.kamikaze && fxOn(u.x, u.y)) chunks(u.x, u.y, 10, 60, 280, ['#2e3030', '#4a4d4c'], 3); if (!d.kamikaze && !d.orbit) { paintWreck(d.sprite, u.team, u.x + rand(-30, 30), u.y + rand(-30, 30), rand(0, TAU), d.scale); } } }
   else if (u.type !== 'site' && !d.mine) { explode(u.x, u.y, 40, 0, 46, -1, null, u, false); addFire(u.x, u.y, 11, rand(8, 14)); if (fxOn(u.x, u.y)) { puffs(u.x, u.y, 6, 'dust', 20, 80, 1.6, 12, 22, { high: true }); chunks(u.x, u.y, 10, 60, 260, ['#8a857c', '#57524a', '#c8a66c'], 3.4); } if (d.fw) { const g = World.gctx; g.fillStyle = 'rgba(45,40,34,0.7)'; g.fillRect(u.x - d.fw * CELL / 2, u.y - d.fh * CELL / 2, d.fw * CELL, d.fh * CELL); } }
   if (u.team === G.view && !d.mine && u.type !== 'site' && !d.kamikaze) { if (d.hq) say('QG détruit !', 'bad'); else if (u.kind !== 'inf') say(d.name + ' perdu', 'bad'); }
@@ -433,12 +430,40 @@ function separate() {
   }
 }
 
+// ---------- Couvert dynamique : véhicules et épaves ----------
+// Une caisse protège celui qui est juste derrière elle, vu du tireur. Valeur selon le blindage. Rien si l'on est sur le côté.
+function hullCover(sx, sy, tx, ty, skip, choose) {
+  let best = null; const ds = dist(sx, sy, tx, ty);
+  const test = (vx, vy, vr, c, v) => { const dv = dist(tx, ty, vx, vy), r = Math.min(vr, 30); if (dv > vr + 50 || dv < r * 0.45 || dist(sx, sy, vx, vy) >= ds) return; if (segPt(sx, sy, tx, ty, vx, vy) < r * 0.85 && (!best || c > best.c)) best = { c, x: vx, y: vy, v }; };
+  forNear(tx, ty, 100, v => { if (v.kind !== 'veh' || v.dead || v === skip || v.def.convoy) return; if (choose !== undefined && !(v.abandoned || (v.team === choose && !v.moving))) return; test(v.x, v.y, v.r, v.def.armor >= 1 ? 0.7 : 0.45, v); });   // pour choisir un abri : seulement une caisse amie à l'arrêt ou abandonnée
+  for (const w of G.wrecks || []) if (Math.abs(w.x - tx) < 90 && Math.abs(w.y - ty) < 90) test(w.x, w.y, w.r, w.c, null);
+  return best;
+}
+// Ordre « Se mettre à couvert » : chacun gagne le meilleur abri proche face à la menace ; à défaut, à plat ventre
+function takeCover(units) {
+  let ok = 0, none = 0; const open = [];
+  for (const u of units) { if (u.dead || u.down || u.kind !== 'inf' || u.inV || u.inB || u.aid || u.carry) continue; const th = threatPoint(u), o = u.order, a = u.sq && u.sq.adv;
+    if (!u.prevOrder) u.prevOrder = a ? { x: a.x, y: a.y, type: a.type, sq: true } : o && (o.type === 'move' || o.type === 'amove') ? { x: o.x, y: o.y, type: o.type } : { none: true };   // pour « quitter le couvert »
+    u.oqId = 0; u.order = null; u.path = null; u.want = null; u.rest = false; u.manualT = G.time + 8; u.coverT = G.time + 6; u.st = null; u.tookCover = true;
+    if (seekCover(u, u.x, u.y, 180, th, 'cover')) ok++; else { let i = findCover(u, u.x, u.y, 260, th.x, th.y, true); if (i >= 0) { releaseCover(u); u.coverCell = i; World.resv[i] = u.id; u.want = { x: cellX(i), y: cellY(i) }; u.coverGo = true; ok++; } else { open.push([u, th]); none++; } } }
+  for (const u of units) if (u.sq) u.sq.adv = null;
+  // aucun abri à portée : on s'arrête, on se plaque au sol et on s'écarte les uns des autres. Aucune protection fictive : seule l'exposition baisse (cible couchée, groupe dispersé).
+  open.forEach(([u, th], k) => { u.proneT = G.time + 12; const a = Math.atan2(th.y - u.y, th.x - u.x) + Math.PI / 2, d = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 30; if (d) { const f = nearestFree(Math.floor((u.x + Math.cos(a) * d) / CELL), Math.floor((u.y + Math.sin(a) * d) / CELL), false); if (f >= 0) u.want = { x: cellX(f), y: cellY(f) }; } });
+  return { ok, none };
+}
+// « Quitter le couvert » : on se relève et on reprend l'ordre qu'on avait avant
+function leaveCover(units) { let n = 0; const sqs = new Set();
+  for (const u of units) { if (u.dead || u.down || u.kind !== 'inf' || !u.tookCover) continue; const p = u.prevOrder; u.tookCover = false; u.prevOrder = null; releaseCover(u); u.proneT = 0; u.prone = false; u.holdPos = false; n++;
+    if (p && !p.none) { if (p.sq && u.sq) { if (!sqs.has(u.sq)) { sqs.add(u.sq); squadAdvance(u.sq, p.x, p.y, p.type); } } else orderMove(u, p.x, p.y, p.type); } }
+  return n; }
+
 // ---------- Comportements autonomes ----------
 function coverThink(u) {
   if (u.inB) { u.inCover = 0.7; return; }
   if (u.order && u.order.type === 'escort') { u.inCover = 0.6; if (!u.order.v.moving) engageThink(u); return; }   // son couvert, c'est le blindé
   const th = threatPoint(u), i = cellIdx(u.x, u.y);
-  u.inCover = i >= 0 ? cellCover(i, th.x, th.y) : 0;
+  const was = u.inCover || 0; u.inCover = i >= 0 ? cellCover(i, th.x, th.y, u.team) : 0;
+  if (was >= 0.3 && u.inCover < 0.3 && u.coverCell >= 0 && !u.coverGo && !u.moving && G.time - u.fireT < 6) { releaseCover(u); G.teams[u.team].coverLost = (G.teams[u.team].coverLost || 0) + 1; if (!u.holdPos && !u.order && !u.busy && !u.aid) seekCover(u, u.x, u.y, 120, th, 'cover'); }   // l'abri a disparu (véhicule reparti, obstacle détruit) : on en cherche un autre
   if (u.inCover < 0.3 && !u.moving && G.time - u.fireT < 1.6 && !(i >= 0 && World.zone[i] >= 0.3)) u.proneT = G.time + 2.5;   // en attendant mieux, on ne reste pas debout
   if (u.coverGo || u.want || u.path || u.busy || G.time < u.coverT) return;
   const o = u.order, free = !o || (o.type === 'amove' && u.engaged);
@@ -620,7 +645,7 @@ function nerveThink(u) {
   if (!o || (o.type !== 'move' && o.type !== 'amove') || G.time < (u.forceT || 0) || u.aid || u.carry || u.coverGo || u.busy || (o.type === 'amove' && u.engaged)) return;
   if (G.time - u.fireT > 1.2) return;   // personne ne lui tire dessus
   const th = threatPoint(u), adv = Math.cos(Math.atan2(th.y - u.y, th.x - u.x) - Math.atan2(o.y - u.y, o.x - u.x)) > 0.25;
-  const i = cellIdx(u.x, u.y), cov = i >= 0 ? Math.max(cellCover(i, th.x, th.y), World.zone[i]) : 0;
+  const i = cellIdx(u.x, u.y), cov = i >= 0 ? Math.max(cellCover(i, th.x, th.y, u.team), World.zone[i]) : 0;
   const stress = u.sup + (u.shock || 0) + (u.hp < u.maxHp * 0.45 ? 0.25 : 0) + condNerve(u);
   if (adv && stress > 0.9 && (u.shock || 0) >= 0.45 && stEnter(u, 'refuse', 8)) {   // refus : on n'ira pas se faire tuer là-bas
     const a = Math.atan2(u.y - th.y, u.x - th.x); u.order = null; u.path = null; u.want = null; u.refT = G.time; u.coverT = G.time + 4; u.home = null;

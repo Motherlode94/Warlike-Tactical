@@ -16,6 +16,8 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.04c | Interface logistique | Fait | 0.12.0 |
 | WT.05 | Endurance, fatigue, moral, stress, cohésion | Fait | 0.13.0 |
 | WT.06 | Commandement : file d'ordres, patrouille, dépose, escouades, formations, panneau de commandement, touches configurables, configurateur de bataille | Fait (voir limites) | 0.14.0 |
+| WT.06 | Phase de déploiement : manuel, sandbox, enregistrement | Fait | 0.15.0 |
+| WT.06e | Couvert : véhicules et épaves, invalidation, ordres « À couvert » et « Quitter » | En cours (voir audit) | 0.15.0 |
 | WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | À faire | |
 | WT.11 | Vétérans persistants | À faire | |
@@ -54,6 +56,21 @@ Trois familles de règles, réglables dans « Bataille personnalisée » : guerr
 | Missions à effectifs limités | Missions 3 et 4, règle « opération tactique » du configurateur | Davantage de missions, éditeur (WT.16) |
 
 Nouveaux lots issus de cette direction, à planifier après WT.10 à WT.12 : WT.18 bâtiments de production et arbre technologique ; WT.19 infrastructures et zones de capture reliées ; WT.20 factions différenciées.
+
+### Audit du couvert face au découpage demandé (0.15.0)
+
+Tout se joue dans le navigateur ; aucun contrôle direct.
+
+| Système | Dans le jeu | Manque |
+|---|---|---|
+| Protection physique | Tracé du tir à travers obstacles, bâtiments, tranchées, cratères ; caisses de véhicules et épaves (0.15.0) ; fortifications construites prises en compte aussitôt | Relief et dénivelés (la carte est plate), débris comme abris |
+| Dissimulation | Blés et fumigènes coupent la vue sans protéger | Végétation dense, indicateur de dissimulation |
+| Postures | Debout, à plat ventre ; se coucher ne donne aucun couvert, seulement une cible plus petite | Posture accroupie, choix manuel |
+| Soutien entre unités | Tirs de couverture pendant un secours, escorte derrière un blindé | Ordre « Soutenir une unité », état et indicateur dédiés |
+| Réservation | Un emplacement par soldat, libéré quand il part | Affichage des emplacements libres |
+| Comportements | Mise à l'abri autonome sous le feu, changement d'abri quand il disparaît, consigne « Tenir » | Couvert derrière un véhicule en mouvement choisi exprès, réglage fin de l'autonomie |
+| Ordres | À couvert, Quitter (reprend l'ordre précédent), Tenir | Maintenir la couverture comme ordre distinct, Soutenir |
+| IA | Mêmes règles et mêmes abris que le joueur | Emploi délibéré de l'ordre « À couvert » par l'IA |
 
 ## Points ouverts
 

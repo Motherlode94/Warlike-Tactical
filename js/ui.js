@@ -391,6 +391,7 @@ function initInput() {
     else if (code === 'KeyX') { oqClear(myUnits()); for (const u of myUnits()) { orderStop(u); u.manualT = G.time + 4; if (u.sq) u.sq.adv = null; } }
     else if (code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
     else if (code === 'KeyK') cmdPanelToggle();
+    else if (code === 'KeyE') doAct('cover');
     else if (code === 'KeyT') { if (myUnits().some(u => u.kind !== 'struct')) setMode('patrol'); }
     else if (code === 'KeyJ') doAct('regroup');
     else if (code === 'KeyH') { const s = myUnits(); if (s.length) { let x = 0, y = 0; for (const m of s) { x += m.x; y += m.y; } G.cam.x = x / s.length; G.cam.y = y / s.length; } }
@@ -501,6 +502,8 @@ function doAct(act, shift) {
   else if (a === 'out') getOut();
   else if (a === 'bridge') bridgeSel();
   else if (a === 'amove') setMode('amove');
+  else if (a === 'cover') { const us = myUnits().filter(m => m.kind === 'inf'), r = takeCover(us); if (r.ok + r.none) { say(r.ok + ' à couvert' + (r.none ? ', ' + r.none + ' sans abri à portée : à plat ventre' : ''), r.none ? '' : 'good'); ordLog(ordWho(us) + ' : se mettre à couvert'); } }
+  else if (a === 'uncover') { const n = leaveCover(myUnits()); say(n ? 'On quitte le couvert : ordre précédent repris' : 'Personne n’était à couvert sur ordre'); if (n) ordLog(ordWho(myUnits()) + ' : quitter le couvert'); UI.sig = ''; }
   else if (a === 'patrol') setMode('patrol');
   else if (a === 'drop') setMode('drop');
   else if (a === 'queue') { UI.queueMode = !UI.queueMode; say(UI.queueMode ? 'File d’ordres : chaque ordre s’ajoute à la suite' : 'File d’ordres : désactivée'); UI.sig = ''; }
@@ -729,7 +732,7 @@ function condPanel(sel) {
 // ---- WT.06 : file d'ordres, patrouille, dépose, organisation des escouades ----
 function orderButtons() {
   const us = myUnits().filter(u => u.kind !== 'struct' && !u.down); if (!us.length) return ''; const sq = selSquads(), one = us.length === 1 ? us[0] : null, queued = us.some(u => u.oqId), tr = us.some(v => v.pax), gap = sq[0] ? sq[0].gap || 1 : UI.gap || 1;
-  let c = `<div class="cgrp"><span class="cl">Manœuvre</span><button class="cmd txt${UI.mode === 'patrol' ? ' on' : ''}" data-act="patrol" data-tip="Patrouille|Aller-retour entre la position actuelle et le point choisi, en engageant ce qui se présente, jusqu’à nouvel ordre.">Patrouille</button>` +
+  let c = `<div class="cgrp"><span class="cl">Manœuvre</span>` + (us.some(m => m.kind === 'inf') ? `<button class="cmd txt" data-act="cover" data-tip="Se mettre à couvert|Chacun gagne le meilleur abri proche face à la menace : muret, sacs de sable, bâtiment, véhicule ami à l’arrêt, épave. Sans abri à portée : à plat ventre. « Tenir » empêche ensuite de le quitter.">À couvert</button>` + (us.some(m => m.tookCover) ? `<button class="cmd txt" data-act="uncover" data-tip="Quitter le couvert|On se relève et on reprend l’ordre donné avant la mise à couvert.">Quitter</button>` : '') : '') + `<button class="cmd txt${UI.mode === 'patrol' ? ' on' : ''}" data-act="patrol" data-tip="Patrouille|Aller-retour entre la position actuelle et le point choisi, en engageant ce qui se présente, jusqu’à nouvel ordre.">Patrouille</button>` +
     `<button class="cmd txt${UI.queueMode ? ' on' : ''}" data-act="queue" data-tip="File d’ordres|Activée : chaque ordre de déplacement s’ajoute à la suite du précédent (douze étapes au plus). Au clavier : maintenir Maj.">File</button>` +
     (queued ? `<button class="cmd txt" data-act="queue-x" data-tip="Annuler la file|Les étapes suivantes sont abandonnées ; l’ordre en cours se termine. « Stop » arrête tout.">Annuler file</button>` : '') +
     (tr ? `<button class="cmd txt${UI.mode === 'drop' ? ' on' : ''}" data-act="drop" data-tip="Déposer|Le transport roule jusqu’au point choisi, puis tout le monde descend.">Déposer</button>` : '') + '</div>';

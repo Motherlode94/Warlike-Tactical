@@ -450,14 +450,14 @@ function draw() {
   if (selInf && UI.hoverW && UI.mouse.in && !UI.mode && !R.box && !R.preview) {
     const w = UI.hoverW, th = uiThreat(w.x, w.y), c0x = Math.floor(w.x / CELL), c0y = Math.floor(w.y / CELL);
     for (let yy = c0y - 4; yy <= c0y + 4; yy++) for (let xx = c0x - 4; xx <= c0x + 4; xx++) { if (!inb(xx, yy)) continue; const i = xx + yy * GW; if (World.block[i]) continue; const x = cellX(i), y = cellY(i), d = dist(x, y, w.x, w.y); if (d > 100) continue;
-      const c = Math.max(cellCover(i, th.x, th.y), World.zone[i]); if (c < 0.3) continue; const a = Math.atan2(th.y - y, th.x - x);
+      const c = Math.max(cellCover(i, th.x, th.y, G.view), World.zone[i]); if (c < 0.3) continue; const a = Math.atan2(th.y - y, th.x - x);
       ctx.strokeStyle = `rgba(${covCol(c)},${0.85 * (1 - d / 130)})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 8, a - 0.9, a + 0.9); ctx.stroke(); }
   }
   // aperçu de placement : une silhouette par unité, cerclée selon l'abri qu'elle trouverait là, et la direction de la formation
   if (R.preview && R.preview.slots.length) {
     const P = R.preview, th = uiThreat(P.x, P.y);
     for (const s of P.slots) { const u = s.u, i = cellIdx(s.x, s.y), bad = i < 0 || World.block[i] || (u.kind !== 'inf' && World.trench[i]);
-      if (u.kind === 'inf') { const c = bad ? 0 : Math.max(cellCover(i, th.x, th.y), World.zone[i]);
+      if (u.kind === 'inf') { const c = bad ? 0 : Math.max(cellCover(i, th.x, th.y, G.view), World.zone[i]);
         ctx.fillStyle = 'rgba(255,255,255,0.20)'; ctx.beginPath(); ctx.arc(s.x, s.y, 6, 0, TAU); ctx.fill(); ctx.strokeStyle = bad ? 'rgba(160,160,160,0.7)' : `rgba(${covCol(c)},0.95)`; ctx.lineWidth = 2; ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(s.x + Math.cos(P.a) * 6, s.y + Math.sin(P.a) * 6); ctx.lineTo(s.x + Math.cos(P.a) * 11, s.y + Math.sin(P.a) * 11); ctx.stroke();
       } else { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(P.a); const L = Math.min(u.r, 30); ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.strokeStyle = bad ? 'rgba(160,160,160,0.7)' : 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.fillRect(-L, -L * 0.6, L * 2, L * 1.2); ctx.strokeRect(-L, -L * 0.6, L * 2, L * 1.2); ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(L + 9, 0); ctx.stroke(); ctx.restore(); }
@@ -469,6 +469,8 @@ function draw() {
   for (const u of G.sel) { if (u.dead || u.team !== G.view) continue; const ls = u.op && !u.op.dead ? [[u.op, u]] : u.type === 'droneop' ? G.units.filter(x => !x.dead && x.op === u).map(x => [u, x]) : [];
     for (const [a, b] of ls) { ctx.strokeStyle = 'rgba(110,190,255,0.7)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = 'rgba(110,190,255,0.9)'; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); } }
   // missions de ravitaillement : un pointillé vert du camion vers l'unité servie, quand l'un des deux est sélectionné
+  if (!G.observer) for (const u of G.sel) { if (u.dead || u.down || u.team !== G.view || u.kind !== 'inf' || u.inV || u.inB) continue; const th = threatPoint(u), a = Math.atan2(th.y - u.y, th.x - u.x), c = u.inCover || 0;   // arc du côté de la menace : vert abrité, orange abri léger, rouge à découvert
+    ctx.strokeStyle = c >= 0.55 ? 'rgba(125,255,138,0.95)' : c >= 0.3 ? 'rgba(255,194,71,0.95)' : 'rgba(255,106,90,0.9)'; ctx.lineWidth = c >= 0.3 ? 3 : 1.6; ctx.beginPath(); ctx.arc(u.x, u.y, (u.r || 8) + 9, a - 0.6, a + 0.6); ctx.stroke(); }
   if (G.deploy && G.deploy.mode === 'manual') { ctx.fillStyle = 'rgba(8,10,6,0.42)'; const st = 96; for (let y = 0; y < WORLD_H; y += st) for (let x = 0; x < WORLD_W; x += st) if (!deployZoneOk(G.deploy.side, x + st / 2, y + st / 2)) ctx.fillRect(x, y, st + 1, st + 1); }   // zone interdite au déploiement
   if (!G.observer && G.oq) for (const c of G.oq) { const us = oqUnits(c); if (!us.length || us[0].team !== G.view || !us.some(u => G.sel.includes(u))) continue;   // file d'ordres du groupe sélectionné : étapes numérotées
     let x = 0, y = 0; for (const u of us) { x += u.x; y += u.y; } x /= us.length; y /= us.length; ctx.strokeStyle = c.loop ? 'rgba(255,194,71,0.85)' : 'rgba(140,200,255,0.85)'; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.5; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(x, y); const i0 = Math.max(0, c.i);

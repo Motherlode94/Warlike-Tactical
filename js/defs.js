@@ -4,7 +4,7 @@
 // ============================================================
 const CELL = 24, GW = 160, GH = 100;
 const WORLD_W = CELL * GW, WORLD_H = CELL * GH;
-const WT_VERSION = '0.14.0';   // 0.14 : commandement (file d'ordres, patrouille, dépose, escouades, formations, panneau) ; 0.13 : endurance, moral ; 0.12 : logistique
+const WT_VERSION = '0.15.0';   // 0.15 : déploiement, couvert dynamique ; 0.14 : commandement, bataille personnalisée ; 0.13 : endurance, moral
 const TEAM_COLORS = ['#4aa3ff', '#ff5546', '#f2c230', '#b56be8'], TEAM_DARK = ['#1b5aa3', '#a32a28', '#9a7a12', '#6d3aa0'], TEAM_NAMES = ['Bleu', 'Rouge', 'Jaune', 'Violet'];
 
 // Armes. ap = pénétration, aa = efficacité anti-aérienne (0 = impossible)
