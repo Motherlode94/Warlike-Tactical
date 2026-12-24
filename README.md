@@ -284,6 +284,39 @@ Le jeu se joue au doigt, sans clavier ni souris.
 - **Affichage** : barre du haut (camions, cargaison moyenne, missions, unités en attente, véhicules à sec), état du camion dans son panneau, pointillé vert du camion vers l'unité servie.
 - Tout l'état des missions est conservé par la sauvegarde ; une sauvegarde plus ancienne se recharge sans mission en cours.
 
+## Secours : diagnostic et correction (WT.03a) — version 0.10.1
+
+Mesure sur 90 parties IA contre IA, graines 11 à 100, identiques avant et après (`tools/med_run.sh`).
+
+| | 0.9 (avant WT.03a) | 0.10.0 | 0.10.1 |
+|---|---|---|---|
+| Soldats tombés | 5 530 | 5 408 | 5 232 |
+| Relevés | 45,6 % | 43,0 % | 47,9 % |
+| Morts à terre | 34,8 % | 36,1 % | 31,7 % |
+| dont hémorragie sans secours | 697 | 698 | 671 |
+| dont hémorragie, secours engagé | 723 | 690 | 597 |
+| dont hémorragie après stabilisation | 292 | 296 | 220 |
+| dont achevés par une explosion | 139 | 150 | 58 |
+| retirés à la capitulation de leur camp (pas des morts) | 63 | 109 | 111 |
+| Sauveteurs touchés | 571 | 554 | 542 |
+| Évacuation, tombé → relevé (moyenne / médiane) | 29,2 s / 17,1 s | 28,0 s / 16,4 s | 25,2 s / 14,6 s |
+| Calcul par pas de simulation | 0,097 ms | 0,103 ms | 0,103 ms |
+
+Ce que le diagnostic a établi :
+
+- **La hausse « 50 → 92 achevés par explosion » de la 0.10.0 était une erreur de comptage.** Le compteur mélangeait les blessés achevés et ceux retirés quand leur camp capitule. Séparés et mesurés sur 90 parties, les achevés par explosion ne bougent pas (139 puis 150).
+- **Aucun dégât n'est appliqué deux fois** (0 cas sur 90 parties).
+- **Vrai défaut n° 1 : l'IA visait les blessés.** Le choix de la cible d'une frappe aérienne comptait un blessé à terre comme un soldat valide. Un groupe de blessés stabilisés, immobile, devenait la meilleure cible : 85 blessés stabilisés achevés par frappe sur 90 parties. Corrigé : les blessés ne pèsent plus dans le choix. Une bombe qui tombe sur eux les tue toujours.
+- **Vrai défaut n° 2 : un commentaire avalait du code.** Dans `goDown`, la remise à zéro du soldat qui tombe (ordre, cible, chemin, posture, soins) était derrière un `//` sur la même ligne, donc jamais exécutée. Corrigé : c'est le plus gros gain (environ 6 points de mortalité).
+- Deux autres lignes avaient le même défaut (taille des escouades de l'IA qui ne grandissait plus, véhicule d'escouade sans place qui ne rejoignait pas le point de ralliement). Corrigées. `tools/check_comments.py` cherche ce défaut et fait échouer la suite de tests.
+- Ravitaillement et secours : pas d'effet mesurable des missions de camions sur les morts à terre (31,7 % avec, 30,2 % sans, dans le bruit).
+- Bruit de mesure : d'une partie à l'autre l'écart-type est de 6 à 8 morts à terre pour 20 en moyenne. Sur 90 parties, un écart inférieur à 2 points n'est pas interprétable ; sur 30 parties, il faut plus de 3 points.
+- À la chute, aucun sauveteur disponible à 175 px dans 31 % des cas ; infirmier le plus proche à 117 px (médiane). C'est la première cause restante.
+
+L'objectif de 25 % n'est pas atteint (31,7 %, ou 29,6 % sans compter les retirés à la capitulation). Aucun dégât n'a été réduit, aucun taux n'est imposé.
+
+Interrupteurs de diagnostic (jamais actifs en jeu, à poser sur `G` dans un test) : `ablCrawl`, `ablWait`, `ablFails`, `ablGiveup`, `ablRelease`, `ablStrike`, `ablDown`, `ablSq`, `ablLog`. Chacun rétablit l'ancien comportement d'un seul changement.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

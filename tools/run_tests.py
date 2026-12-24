@@ -15,6 +15,8 @@ with sync_playwright() as p:
     pg.goto('http://127.0.0.1:%d/index.html?test&headless' % a.port); pg.wait_for_function('window.__wtReady === true', timeout=60000)
     res = pg.evaluate('WT.runAll()'); b.close()
 srv.shutdown(); bad = 0
+import subprocess
+if subprocess.call([sys.executable, os.path.join(root, 'tools', 'check_comments.py')], cwd=root): bad += 1   # un commentaire qui avale du code fait échouer la suite
 for r in res:
     print(('OK   ' if r['ok'] else 'ECHEC') + ' ' + r['id'] + (' [reproductible]' if r['repro'] else '') + ' : ' + r['detail']); bad += 0 if r['ok'] else 1
 for e in errs: print('ERREUR PAGE :', e)

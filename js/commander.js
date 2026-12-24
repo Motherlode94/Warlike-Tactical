@@ -186,6 +186,17 @@ function aiBuild(T, u, hq) {
     const s = placeSite(type, team, x, y, Math.random() < 0.5); if (s) { orderBuild(u, s); return; }
   }
 }
+// Cible d'une frappe aérienne de l'IA : le plus gros groupe ennemi en vue. Les blessés à terre ne comptent pas.
+function aiStrikeTarget(team) {
+    let best = null, bv = 3.4;
+    for (const e of G.units) {
+      if (e.dead || e.team === team || !visibleTo(e, team) || e.kind === 'air' || e.def.mine) continue;
+      if (e.down && !G.ablStrike) continue;   // on ne vise pas un blessé à terre
+      let v = 0; forNear(e.x, e.y, 110, n => { if (n.team !== team && !n.dead && n.kind !== 'air' && (!n.down || G.ablStrike) && dist(e.x, e.y, n.x, n.y) < 110) v += n.kind === 'struct' ? 2.5 : n.kind === 'veh' ? 2 : 1; });   // les blessés ne pèsent rien dans le choix de la cible : une frappe vise la force qui combat encore
+      if (v > bv) { bv = v; best = e; }
+    }
+  return best;
+}
 function aiThink(T, dt) {
   T.aiT -= dt; if (T.aiT > 0) return; T.aiT = 1.2;
   const team = T.id, hq = teamHQ(team); if (!hq) return; const ehq = enemyHQ(team), dir = T.dir;
@@ -203,7 +214,8 @@ function aiThink(T, dt) {
   const free = mine.filter(u => u.kind !== 'struct' && u.def.weapons.length && !u.def.medic && !u.def.engineer && (!u.squad || u.squad.dead));
   if (G.time > T.firstWave && (free.length >= T.squadSize || (!T.squads.length && free.length >= 4))) {
     const s = { units: free.slice(), dead: false, objT: 0, obj: null }; for (const u of free) u.squad = s; T.squads.push(s);
-    const grd = free.filter(u => u.kind === 'inf' || u.kind === 'veh'); if (grd.length >= 2) { s.q = makeSquad(team, grd); s.q.autoMount = true; }   // vraie escouade : formation, équipes de tir, bonds au contact T.squadSize = Math.min(9, T.squadSize + 1);
+    const grd = free.filter(u => u.kind === 'inf' || u.kind === 'veh'); if (grd.length >= 2) { s.q = makeSquad(team, grd); s.q.autoMount = true; }   // vraie escouade : formation, équipes de tir, bonds au contact
+    if (!G.ablSq) T.squadSize = Math.min(9, T.squadSize + 1);
   }
   T.squads = T.squads.filter(s => { s.units = s.units.filter(u => !u.dead); if (!s.units.length) { s.dead = true; return false; } return true; });
   const defend = G.time - T.hqHitT < 12, lose = G.points.filter(p => p.owner !== team), owned = G.points.length - lose.length;
@@ -261,12 +273,7 @@ function aiThink(T, dt) {
   }
   // --- frappe aérienne ---
   if (T.hasCommand && T.strikeT <= 0 && T.supply >= ECO.strikeCost + 40) {
-    let best = null, bv = 3.4;
-    for (const e of G.units) {
-      if (e.dead || e.team === team || !visibleTo(e, team) || e.kind === 'air' || e.def.mine) continue;
-      let v = 0; forNear(e.x, e.y, 110, n => { if (n.team !== team && !n.dead && n.kind !== 'air' && dist(e.x, e.y, n.x, n.y) < 110) v += n.kind === 'struct' ? 2.5 : n.kind === 'veh' ? 2 : 1; });
-      if (v > bv) { bv = v; best = e; }
-    }
+    const best = aiStrikeTarget(team);
     if (best) callStrike(team, best.x, best.y, Math.random() < 0.4 ? 'cas' : 'bomb');
   }
 }

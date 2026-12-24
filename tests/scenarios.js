@@ -439,6 +439,27 @@ WT.scenarios = [
     return { ok: premier === 'tank' && attente >= 1 && nReq === 1 && manuel && annule && reprend === 'tank' && tDanger >= 0 && recul > 60 && tReprise > tDanger && fin > 0 && fuelSec >= 85 && retour && recharge >= 0 && servi > 0 && coupe && avant === apres && lien,
       detail: `file : ${premier === 'tank' ? 'la panne sèche d’abord' : premier}, ${attente} en attente ; demande manuelle : ${manuel ? 'prise avant le reste' : 'NON'} ; annulée : ${annule ? 'camion libéré' : 'NON'}, il repart vers ${reprend === 'tank' ? 'le char en panne' : reprend} ; ennemi à 175 px : mission suspendue à ${tDanger} s, le camion s’écarte de ${recul} px, reprise à ${tReprise} s une fois la zone dégagée, char servi à ${fin} s (${fuelSec} % de carburant) ; cargaison vide : retour au QG, rechargé en ${recharge} s, puis le blindé à court de munitions est servi ; missions automatiques coupées : ${coupe ? 'le camion ne bouge plus' : 'NON'} ; sauvegarde : mission ${avant === apres && lien ? 'reprise à l’identique' : 'PERDUE (' + avant + ' → ' + apres + ')'}` };
   } },
+  { id: 'frappe_ne_vise_pas_les_blesses', titre: 'L’IA ne choisit pas un groupe de blessés comme cible de frappe', seed: 712, run() {
+    const hq = teamHQ(0), bl = [], va = [];
+    for (let i = 0; i < 8; i++) { const u = WT.spawn('rifleman', 0, hq.x + 260 + (i % 4) * 16, hq.y - 200 + Math.floor(i / 4) * 16, true); bl.push(u); }
+    for (let i = 0; i < 5; i++) { const u = WT.spawn('rifleman', 0, hq.x + 260 + i * 16, hq.y + 320, true); u.holdFire = true; va.push(u); }
+    for (const u of G.units) if (u.team === 0 && u.kind === 'struct') u.seenAt[1] = -1;
+    for (const u of bl) { goDown(u); u.stab = true; } for (const u of va) u.holdPos = true;
+    WT.run(0.3);   // la grille de voisinage se met à jour
+    for (const u of bl.concat(va)) { u.seenAt[1] = G.time + 999; u.everSeen[1] = true; }
+    const c1 = aiStrikeTarget(1), surValides = !!c1 && va.indexOf(c1) >= 0;
+    for (const u of va) killUnit(u); const c2 = aiStrikeTarget(1), rien = !c2 || (bl.indexOf(c2) < 0 && dist(c2.x, c2.y, bl[0].x, bl[0].y) > 150);
+    // la vulnérabilité reste entière : une bombe qui tombe sur eux les achève
+    const avant = bl.filter(u => !u.dead).length; explode(bl[1].x, bl[1].y, 340, 4, 82, 1, null, null, false, 'top'); const apres = bl.filter(u => !u.dead).length;
+    return { ok: surValides && rien && apres < avant, detail: `8 blessés stabilisés groupés et 5 soldats valides ailleurs, tous en vue : la frappe vise ${surValides ? 'les valides' : 'LES BLESSÉS'} ; valides disparus : ${rien ? 'aucune frappe sur les blessés seuls' : 'FRAPPE SUR LES BLESSÉS'} ; une bombe tombée sur eux en achève quand même ${avant - apres} sur ${avant}` };
+  } },
+  { id: 'blesse_remis_a_zero', titre: 'Un soldat qui tombe abandonne ordre, cible et déplacement', seed: 713, run() {
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const u = WT.spawn('rifleman', 0, L.x, L.y, true), f = WT.spawn('rifleman', 1, L.x + 280, L.y, true); f.holdFire = true; f.hp = f.maxHp = 9e5;
+    orderMove(u, L.x + 200, L.y); WT.run(1.5); u.target = f; u.prone = true; u.treat = 2; const enRoute = !!u.order;
+    goDown(u); const net = !u.order && !u.target && !u.path && !u.want && !u.moving && !u.prone && u.treat === 0; const x0 = u.x, y0 = u.y; u.stab = true; WT.run(3); const immobile = dist(u.x, u.y, x0, y0) < 1;
+    return { ok: enRoute && net && immobile, detail: `soldat en marche avec un ordre, une cible, couché, soins entamés ; il tombe : ${net ? 'ordre, cible, chemin, posture et soins remis à zéro' : 'ÉTAT CONSERVÉ'} ; stabilisé, il ${immobile ? 'ne bouge plus' : 'CONTINUE D’AVANCER'}` };
+  } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';
     try { draw(); } catch (e) { err = String(e); }

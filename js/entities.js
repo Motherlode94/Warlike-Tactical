@@ -330,7 +330,8 @@ function shockNear(t) { if (t.sq) t.sq.lostN = (t.sq.lostN || 0) + (t.down ? 0 :
  forNear(t.x, t.y, 95, e => { if (e !== t && e.team === t.team && e.kind === 'inf' && !e.dead && !e.down && dist(e.x, e.y, t.x, t.y) < 95) e.shock = Math.min(1.2, (e.shock || 0) + 0.5); }); }
 function goDown(t) {
   shockNear(t);
-  t.down = true; t.downT = G.time; t.crawled = 0; t.hp = 0; { const g = Math.random(); t.bleed = 55 + g * g * 150; t.bleed0 = t.bleed; }   // gravité variable : de 55 s (grave) à plus de trois minutes (blessure légère), la moitié sous 95 s t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
+  t.down = true; t.downT = G.time; t.crawled = 0; t.hp = 0; { const g = Math.random(); t.bleed = 55 + g * g * 150; t.bleed0 = t.bleed; }   // gravité variable : de 55 s (grave) à plus de trois minutes (blessure légère), la moitié sous 95 s
+  if (!G.ablDown) { t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false; }
   if (t.inB) leaveBuilding(t);   // ses camarades le sortent sur le pas de la porte
   releaseCover(t); t.downAng = rand(0, TAU);
   t.stab = false; t.aidId = 0; t.carrier = null; t.bearerId = 0; t.busy = false; t.healT = null; t.fetch = null;
@@ -588,7 +589,7 @@ function squadMorale() {
     // centre de la menace (moyenne simple des ennemis vus)
     let tx = 0, ty = 0, k = 0; forNear(cx, cy, 340, e => { if (e.team === q.team || e.dead || e.down || e.kind === 'air' || e.kind === 'struct' || !e.def.weapons.length || !visibleTo(e, q.team) || dist(cx, cy, e.x, e.y) > 340) return; tx += e.x; ty += e.y; k++; }); if (!k) continue; tx /= k; ty /= k;
     const hq = teamHQ(q.team), away = Math.atan2(cy - ty, cx - tx), home = hq ? Math.atan2(hq.y - cy, hq.x - cx) : away, ang = away + angDiff(away, home) * 0.35, th = { x: tx, y: ty };
-    q.adv = null; q.secure = null; q.wdT = G.time + 45; q.refT = G.time; q.holdT = G.time + 40; q.peak = live.length; q.lostN = 0; q.wdN = (q.wdN || 0) + 1; G.teams[q.team].withdraws = (G.teams[q.team].withdraws || 0) + 1; let smoked = false;   // elle repart de son effectif du moment ; l'IA ne la relance pas avant 40 s G.teams[q.team].withdraws = (G.teams[q.team].withdraws || 0) + 1; let smoked = false;
+    q.adv = null; q.secure = null; q.wdT = G.time + 45; q.refT = G.time; q.holdT = G.time + 40; q.peak = live.length; q.lostN = 0; q.wdN = (q.wdN || 0) + 1; G.teams[q.team].withdraws = (G.teams[q.team].withdraws || 0) + 1; let smoked = false;   // elle repart de son effectif du moment ; l'IA ne la relance pas avant 40 s
     for (const u of live) {
       if (!stEnter(u, 'withdraw', 9)) continue;   // celui qui porte un blessé finit son geste
       if (!smoked) smoked = popSmoke(u, th);
@@ -753,7 +754,7 @@ function logCancelRequest(team, units) { const T = G.teams[team]; if (!T.logReq)
 function logQueue(u) {
   const T = G.teams[u.team], out = [];
   for (const r of T.logReq || []) { if (r.u.dead && !r.sq) continue; if (logDone(r) || logClaimed(u.team, r.u, r.sq, u)) continue; const p = logPoint(r); if (p) out.push({ job: r, p: 1000 - dist(u.x, u.y, p.x, p.y) / 20 }); }
-  if (u.logAuto !== false) { const sqSeen = new Set();
+  if (u.logAuto !== false && !G.ablLog) { const sqSeen = new Set();
     for (const e of G.units) { if (e.team !== u.team) continue; const nd = logNeed(e); if (!nd) continue; const d = dist(u.x, u.y, e.x, e.y); if (d > 1500) continue;
       const sq = e.kind === 'inf' && e.sq ? e.sq : null; if (sq) { if (sqSeen.has(sq)) continue; sqSeen.add(sq); }
       if (G.time < (e.logSkipT || 0) || logClaimed(u.team, e, sq, u)) continue;
@@ -1136,7 +1137,8 @@ function updateStruct(u, dt) {
           for (const wt of ud.with || []) {   // matériel de dotation
             const wd = UNITS[wt], f = nearestFree(Math.floor((u.x + dir * rand(70, 130)) / CELL), Math.floor((u.y + rand(-120, 120)) / CELL), wd.kind === 'veh');
             const x = wd.kind === 'air' ? { home: { x: r.x, y: r.y } } : {}, v = spawnUnit(wt, u.team, wd.kind === 'air' ? made[0].x : (f >= 0 ? cellX(f) : u.x), wd.kind === 'air' ? made[0].y : (f >= 0 ? cellY(f) : u.y + 80), x);
-            if (wd.uav) { v.needOp = true; linkDrone(v); } else if (wd.carry) { let free = wd.carry, k = 0; for (const m of made) { if (free > 0) { orderBoard(m, v); free--; } else orderEscort(m, v, k++); } sq.ride = v; }   // les places sont comptées : le reste suit à pied derrière le blindé else orderMove(v, r.x - dir * 50, r.y + 40);
+            if (wd.uav) { v.needOp = true; linkDrone(v); } else if (wd.carry) { let free = wd.carry, k = 0; for (const m of made) { if (free > 0) { orderBoard(m, v); free--; } else orderEscort(m, v, k++); } sq.ride = v; }   // les places sont comptées : le reste suit à pied derrière le blindé
+            else if (!G.ablSq) orderMove(v, r.x - dir * 50, r.y + 40);
           }
           if (sq.ride) { G.teams[u.team].made += made.length; if (u.team === G.view) say('Escouade ' + sq.name + ' prête, elle embarque', 'good'); return; }
           formationMove(made, r.x, r.y, sq.formation, 'move'); G.teams[u.team].made += made.length;
@@ -1426,7 +1428,7 @@ function crawlDown(u, dt) {
   if (ci >= 0 && !World.block[ci]) { u.x = nx; u.y = ny; u.crawled = (u.crawled || 0) + k; u.downAng = Math.atan2(ty - u.y, tx - u.x); }
 }
 // Secours manqué : le sauveteur renonce (ou tombe) ; l'échec est noté sur le blessé pour ne pas renvoyer quelqu'un au même endroit aussitôt
-function aidFailed(u, t) { if (t) { t.aidFails = (t.aidFails || 0) + 1; t.aidFailT = G.time; G.teams[u.team].aidFails = (G.teams[u.team].aidFails || 0) + 1; } u.prone = u.sup > 0.5; endAid(u); u.aidCd = G.time + 8; }
+function aidFailed(u, t) { if (G.ablRelease) { endAid(u); return; } if (t) { t.aidFails = (t.aidFails || 0) + 1; t.aidFailT = G.time; G.teams[u.team].aidFails = (G.teams[u.team].aidFails || 0) + 1; } u.prone = u.sup > 0.5; endAid(u); u.aidCd = G.time + 8; }
 function medNear(t) { for (const e of G.units) if (!e.dead && !e.down && e.team === t.team && (e.def.medic || e.def.medevac || e.def.tent) && dist(e.x, e.y, t.x, t.y) < 420) return true; return false; }
 function aidThink(u, dt, scan) {
   const a = u.aid;
@@ -1441,7 +1443,7 @@ function aidThink(u, dt, scan) {
       if (e.medicId) { const m = G.byId.get(e.medicId); if (m && !m.dead && !m.down && m.healT === e && dist(m.x, m.y, e.x, e.y) < 110) return; }   // l'infirmier est là
       const d0 = dist(u.x, u.y, e.x, e.y), d = d0 - (u.sq && e.sq === u.sq ? 60 : 0); if (d >= bd || (d0 > 300 && !(u.sq && e.sq === u.sq))) return;   // au-delà de 300 px, seulement pour un homme de sa propre escouade
       // Sous le feu, on ne court pas à découvert : il faut une corde lancée depuis l'abri, un écran de fumée, ou un blessé déjà abrité
-      if (!e.stab && d0 > 30 && (e.aidFails || 0) >= 2 && G.time - (e.aidFailT || -99) < 15 && aidHot(u, e) && !(d0 <= 85 && u.inCover >= 0.4) && !aidScreened(e)) { G.teams[u.team].aidHeld = (G.teams[u.team].aidHeld || 0) + 1; return; }   // deux échecs coup sur coup : on n'y retourne pas sans écran ni corde
+      if (!G.ablFails && !e.stab && d0 > 30 && (e.aidFails || 0) >= 2 && G.time - (e.aidFailT || -99) < 15 && aidHot(u, e) && !(d0 <= 85 && u.inCover >= 0.4) && !aidScreened(e)) { G.teams[u.team].aidHeld = (G.teams[u.team].aidHeld || 0) + 1; return; }   // deux échecs coup sur coup : on n'y retourne pas sans écran ni corde
       if (!e.stab && d0 > 30 && aidHot(u, e) && !(d0 <= 85 && u.inCover >= 0.4) && !aidScreened(e) && !aidSmokeHolder(e)) { G.teams[u.team].aidHeld = (G.teams[u.team].aidHeld || 0) + 1; return; }
       bd = d; best = e;
     });
@@ -1458,9 +1460,10 @@ function aidThink(u, dt, scan) {
   u.busy = true; const d = dist(u.x, u.y, t.x, t.y);
   if (a.phase === 'go') {
     a.T += dt; if (a.T > 25) { endAid(u); u.aidCd = G.time + 6; return; }
-    if (a.wait > 0) { a.wait -= dt; return; }   // le fumigène vient de partir : on laisse l'écran se former avant de sortir
-    u.prone = u.sup > 0.5 && d > 22;   // cloué par le feu, il continue en rampant plutôt que de rester debout ou de renoncer tout de suite
-    if (d > 60) { if (u.sup > 0.6) { a.pin = (a.pin || 0) + dt; if (a.pin > 8) { aidFailed(u, t); return; } } else a.pin = 0; }   // cloué en chemin : il renonce, un autre mieux placé pourra y aller
+    if (a.wait > 0 && !G.ablWait) { a.wait -= dt; return; }   // le fumigène vient de partir : on laisse l'écran se former avant de sortir
+    u.prone = !G.ablCrawl && u.sup > 0.5 && d > 22;   // cloué par le feu, il continue en rampant plutôt que de rester debout ou de renoncer tout de suite
+    if (G.ablGiveup) { if (d > 40) { if (u.sup > 0.6) { a.pin = (a.pin || 0) + dt; if (a.pin > 4) { endAid(u); u.aidCd = G.time + 5; return; } } else a.pin = 0; } }   // ancienne règle, gardée pour les essais d'ablation
+    else if (d > 60) { if (u.sup > 0.6) { a.pin = (a.pin || 0) + dt; if (a.pin > 8) { aidFailed(u, t); return; } } else a.pin = 0; }   // cloué en chemin : il renonce, un autre mieux placé pourra y aller
     if (!a.again && d > 17 && d <= 85 && u.inCover >= 0.4 && aidHot(u, t) && !aidScreened(t)) { a.phase = 'rope'; a.T = 0; u.path = null; u.want = null; t.carrier = u; G.teams[u.team].ropes = (G.teams[u.team].ropes || 0) + 1; return; }
     if (d > 17) { a.rep -= dt; if (a.rep <= 0 && !u.want) { a.rep = 1.5; u.want = { x: t.x, y: t.y }; } return; }
     u.path = null; u.want = null; a.T = 0;
@@ -1477,7 +1480,7 @@ function aidThink(u, dt, scan) {
     if (d > 15) { const k = Math.min(d - 14, 15 * dt), nx = t.x + (u.x - t.x) / d * k, ny = t.y + (u.y - t.y) / d * k, ci = cellIdx(nx, ny); if (ci >= 0 && !World.block[ci]) { t.x = nx; t.y = ny; } else a.T += dt * 3; }
     if (d <= 16 || a.T > 11) { t.carrier = null; if (d <= 30) { a.phase = 'treat'; a.T = 0; } else { endAid(u); u.aidCd = G.time + 4; } }
   } else if (a.phase === 'drag') {
-    u.prone = u.sup > 0.6;   // sous le feu, il tire le blessé en rampant
+    u.prone = !G.ablCrawl && u.sup > 0.6;   // sous le feu, il tire le blessé en rampant
     a.T += dt; const k = Math.min(1, dt * 8); t.x += (u.x - Math.cos(u.ang) * 13 - t.x) * k; t.y += (u.y - Math.sin(u.ang) * 13 - t.y) * k;
     if ((!u.path && !u.want) || a.T > (u.prone ? 26 : 14)) { u.prone = false; u.path = null; u.want = null; t.carrier = null; a.phase = 'treat'; a.T = 0; }
   } else {
