@@ -451,6 +451,41 @@ Dans « Bataille personnalisée », règle « Déploiement » : automatique, man
 - **Météo « Neige »** (accueil et bataille personnalisée) : sol enneigé sur les deux cartes, flocons, vue × 0,85, déplacements 20 % plus coûteux en souffle. Les traces de combat marquent la neige. La météo est gardée par la sauvegarde.
 - **Ordre « Soutenir »** (touche Y, ou bouton puis toucher une unité alliée) : la sélection reste près de l'unité appuyée, la suit, et prend pour cible ce qui l'attaque. L'unité soutenue y gagne un peu de moral. Un allié n'arrête jamais une balle : aucun couvert n'est accordé. « Fin soutien » ou tout autre ordre y met fin ; le soutien cesse si l'unité appuyée tombe.
 
+## Environnement et soutien collectif — version 0.17.0
+
+### Météo, nuit et cycle (`js/env.js`)
+
+| Météo | Vue | Souffle dépensé | Allure de l'infanterie |
+|---|---|---|---|
+| Clair | × 1 | × 1 | × 1 |
+| Brouillard | × 0,80 | × 1 | × 1 |
+| Pluie | × 0,90 | × 1,10 | × 1 |
+| Neige | × 0,85 | × 1,20 | × 1 |
+| Tempête de neige | × 0,60 | × 1,35 | × 0,90 |
+
+- **Intensité** légère, normale ou forte : l'écart à la normale est multiplié par 0,6, 1 ou 1,4.
+- **Heure** : jour, nuit (vue × 0,65) ou cycle jour-nuit de huit minutes, qui part du plein jour.
+- **Éclairage nocturne** : la nuit est un voile sombre percé de halos autour des véhicules, des soldats visibles, des bâtiments du camp et des incendies.
+- **Neige** : toits, arbres, décor et véhicules à l'arrêt blanchis ; minimap aux couleurs de la saison.
+- **Effets « réduits »** (configurateur) : plus d'animation ni de halos, voile de nuit simple. Pour les appareils modestes.
+- Tout se règle dans « Bataille personnalisée » ; l'accueil propose clair, brouillard, nuit, pluie, neige et tempête. La sauvegarde garde météo, intensité et cycle.
+
+### Soutien
+
+Quatre notions distinctes : **soutien** (rester près d'un groupe et engager ce qui l'attaque), **escorte** (marcher derrière un blindé), **couvert** (protection physique), **dissimulation** (être moins visible sans être protégé).
+
+- Soutien d'une escouade entière : les soutiens se répartissent en arc derrière elle, côté opposé à la menace, sans passer devant.
+- Soutien d'un blindé : on se place juste derrière la caisse, qui couvre réellement (couvert mobile).
+- Plusieurs unités peuvent soutenir le même groupe ; si le soldat désigné tombe, le soutien passe au reste de son escouade.
+- Infirmier en soutien : il suit le groupe. Camion en soutien : il est affecté à l'escouade.
+- « Fin soutien » fait reprendre l'ordre interrompu.
+- L'IA envoie une escouade inoccupée soutenir une escouade amie prise à partie à moins de 650 px, et la libère vingt secondes après le retour au calme.
+- Indicateurs : trait bleu vers le groupe appuyé de près, simple pastille de loin ; cercle pointillé violet et mention « dissimulé (non protégé) » dans les blés.
+
+### Correction
+
+Depuis la 0.14.0, l'armée d'une bataille personnalisée en déploiement automatique était éparpillée sur toute la carte au lieu d'être rangée devant son QG. Corrigé, et vérifié désormais par un scénario.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

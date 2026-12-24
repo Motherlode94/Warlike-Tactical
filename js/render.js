@@ -57,7 +57,8 @@ function shown(u) {
 
 // ---------- Obstacles dessinés à la main, dans le style des sprites ----------
 const INK = '#1b1a17';
-function drawObs(ctx, o) {
+function drawObs(ctx, o) { drawObs0(ctx, o); if (World.snow) envSnowObs(ctx, o); }
+function drawObs0(ctx, o) {
   const t = o.type;
   if (t === 'building') {
     const x = o.bx * CELL, y = o.by * CELL, w = o.bw * CELL, h = o.bh * CELL, dmg = o.hp / o.maxHp;
@@ -408,7 +409,7 @@ function draw() {
       const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(214,214,206,${0.62 * a})`); g.addColorStop(0.7, `rgba(196,196,188,${0.42 * a})`); g.addColorStop(1, 'rgba(190,190,182,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
   }
   const under = G.units.filter(u => u.team === G.view && !u.dead && u.kind !== 'air' && u.kind !== 'struct' && !u.inB && !u.inV);
-  for (const o of trees) { const R = (o.rad || 24) + 8; let f = false; for (const u of under) { const dx = u.x - o.x, dy = u.y - o.y; if (dx * dx + dy * dy < R * R) { f = true; break; } } drawCanopy(ctx, o, f); }
+  for (const o of trees) { const R = (o.rad || 24) + 8; let f = false; for (const u of under) { const dx = u.x - o.x, dy = u.y - o.y; if (dx * dx + dy * dy < R * R) { f = true; break; } } drawCanopy(ctx, o, f); if (World.snow) envSnowTree(ctx, o, f); }
   if (World.wires.length) { ctx.strokeStyle = 'rgba(20,20,18,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); for (const wv of World.wires) { if (!inView((wv[0] + wv[2]) / 2, wv[1], 120)) continue; for (const off of [-7, 7]) { ctx.moveTo(wv[0] + off, wv[1]); ctx.quadraticCurveTo((wv[0] + wv[2]) / 2 + off, wv[1] + 7, wv[2] + off, wv[3]); } } ctx.stroke(); }
   // foyers : lueur vacillante au sol
   if (G.fires.length) { ctx.globalCompositeOperation = 'lighter'; for (const f of G.fires) { if (!inView(f.x, f.y, 80)) continue; const r = f.r * (2.6 + 0.5 * Math.sin(G.time * 17 + f.x)), a = Math.min(1, f.life / 3) * 0.34, gr = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r); gr.addColorStop(0, `rgba(255,170,60,${a})`); gr.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill(); } ctx.globalCompositeOperation = 'source-over'; }
@@ -470,9 +471,13 @@ function draw() {
     for (const [a, b] of ls) { ctx.strokeStyle = 'rgba(110,190,255,0.7)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = 'rgba(110,190,255,0.9)'; ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 5, 0, TAU); ctx.stroke(); } }
   // missions de ravitaillement : un pointillé vert du camion vers l'unité servie, quand l'un des deux est sélectionné
   if (!G.observer) for (const u of G.sel) { if (u.dead || u.down || u.team !== G.view || u.kind !== 'inf' || u.inV || u.inB) continue; const th = threatPoint(u), a = Math.atan2(th.y - u.y, th.x - u.x), c = u.inCover || 0;   // arc du côté de la menace : vert abrité, orange abri léger, rouge à découvert
-    ctx.strokeStyle = c >= 0.55 ? 'rgba(125,255,138,0.95)' : c >= 0.3 ? 'rgba(255,194,71,0.95)' : 'rgba(255,106,90,0.9)'; ctx.lineWidth = c >= 0.3 ? 3 : 1.6; ctx.beginPath(); ctx.arc(u.x, u.y, (u.r || 8) + 9, a - 0.6, a + 0.6); ctx.stroke(); }
-  if (!G.observer) for (const u of G.units) { const a = u.support; if (!a || u.dead || a.dead || u.team !== G.view || !(G.sel.includes(u) || G.sel.includes(a))) continue; const t = a.inV || a;   // lien de soutien : trait bleu vers l'unité appuyée
-    ctx.strokeStyle = 'rgba(110,190,255,0.9)'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(t.x, t.y); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(t.x, t.y, (t.r || 8) + 12, 0, TAU); ctx.stroke(); }
+    ctx.strokeStyle = c >= 0.55 ? 'rgba(125,255,138,0.95)' : c >= 0.3 ? 'rgba(255,194,71,0.95)' : 'rgba(255,106,90,0.9)'; ctx.lineWidth = c >= 0.3 ? 3 : 1.6; ctx.beginPath(); ctx.arc(u.x, u.y, (u.r || 8) + 9, a - 0.6, a + 0.6); ctx.stroke();
+    const ci = cellIdx(u.x, u.y); if (ci >= 0 && World.conceal[ci]) { ctx.strokeStyle = 'rgba(208,139,255,0.9)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.arc(u.x, u.y, (u.r || 8) + 13, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } }   // cercle pointillé violet : dissimulé, pas protégé
+  if (!G.observer) { const zf = G.cam.z, done = new Set();   // soutien : trait vers le groupe appuyé si l'on voit d'assez près, simple pastille sinon
+    for (const u of G.units) { const a = u.support; if (!a || u.dead || a.dead || u.team !== G.view) continue; const sel = G.sel.includes(u) || G.sel.includes(a) || (a.sq && a.sq.members.some(m => G.sel.includes(m))); const g = supGroup(a);
+      if (sel && zf >= 0.55) { ctx.strokeStyle = 'rgba(110,190,255,0.9)'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(g.x, g.y); ctx.stroke(); ctx.setLineDash([]); if (!done.has(a.sq || a)) { done.add(a.sq || a); ctx.beginPath(); ctx.arc(g.x, g.y, g.r + 8, 0, TAU); ctx.stroke(); } }
+      else if (inView(u.x, u.y, 20)) { ctx.fillStyle = 'rgba(110,190,255,0.95)'; ctx.beginPath(); ctx.arc(u.x - (u.r || 8) - 2, u.y - (u.r || 8) - 2, 2.6 / Math.max(0.5, zf), 0, TAU); ctx.fill(); } } }
+  if (World.snow && !EnvFx.low) { ctx.fillStyle = 'rgba(244,247,250,0.4)'; for (const u of G.units) { if (u.dead || u.kind !== 'veh' || u.moving || u.inV || !inView(u.x, u.y, 60) || !shown(u)) continue; ctx.beginPath(); ctx.ellipse(u.x, u.y, (u.r || 16) * 0.7, (u.r || 16) * 0.42, u.ang || 0, 0, TAU); ctx.fill(); } }   // la neige se pose sur les véhicules à l'arrêt
   if (G.deploy && G.deploy.mode === 'manual') { ctx.fillStyle = 'rgba(8,10,6,0.42)'; const st = 96; for (let y = 0; y < WORLD_H; y += st) for (let x = 0; x < WORLD_W; x += st) if (!deployZoneOk(G.deploy.side, x + st / 2, y + st / 2)) ctx.fillRect(x, y, st + 1, st + 1); }   // zone interdite au déploiement
   if (!G.observer && G.oq) for (const c of G.oq) { const us = oqUnits(c); if (!us.length || us[0].team !== G.view || !us.some(u => G.sel.includes(u))) continue;   // file d'ordres du groupe sélectionné : étapes numérotées
     let x = 0, y = 0; for (const u of us) { x += u.x; y += u.y; } x /= us.length; y /= us.length; ctx.strokeStyle = c.loop ? 'rgba(255,194,71,0.85)' : 'rgba(140,200,255,0.85)'; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.5; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(x, y); const i0 = Math.max(0, c.i);
@@ -602,3 +607,6 @@ function drawParts(ctx, high, inView) {
   }
   ctx.globalAlpha = 1;
 }
+
+// habillage météo et nuit, par-dessus la scène
+const drawScene = draw; draw = function () { drawScene(); if (typeof document !== 'undefined') { envNight(); envOverlay(); } };

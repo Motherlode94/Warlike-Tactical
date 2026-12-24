@@ -49,12 +49,13 @@ Save.apply = function (data) {
   const st = Save.unsnap(data.state), g = st.G, w = st.W;
   Save.replaying = true;
   try {
-    G.weather = g.weather;   // le sol enneigé se repeint d'après la météo de la partie rechargée
+    G.weather = g.weather; G.env = g.env;   // le sol enneigé se repeint d'après la météo de la partie rechargée
     genMap(g.seed, g.teams.length, typeof MISSIONS !== 'undefined' && MISSIONS[g.mode] ? MISSIONS[g.mode].map : g.custom ? g.custom.map : undefined);   // sol de base, identique puisque la carte vient de sa graine
     for (const k in w) { const cur = World[k], nv = w[k]; if (ArrayBuffer.isView(cur) && ArrayBuffer.isView(nv) && cur.length === nv.length) cur.set(nv); else World[k] = nv; }
     for (const d of World.decals || []) { const f = window[d[0]]; if (f && f.orig) { try { f.orig.apply(null, d[1]); } catch (e) { } } }   // traces rejouées dans l'ordre
   } finally { Save.replaying = false; }
   for (const k of Object.keys(G)) delete G[k]; Object.assign(G, g);
+  if (!G.env) envSet(G.weather || 'clear', G.night ? 'night' : 'day', 1);   // sauvegarde d'avant la 0.17 : météo reconstituée
   for (const u of G.units) if (u.def && u.def.fuel && u.fuel === undefined) u.fuel = u.def.fuel;   // sauvegarde d'avant le carburant : réservoirs pleins
   World.navDirty = true; rebuildNav();
   return data;

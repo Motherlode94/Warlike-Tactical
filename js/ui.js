@@ -29,7 +29,7 @@ function selSquads() {
   for (const u of G.sel) { const q = u.sq; if (q && q.team === G.view && !out.includes(q) && q.members.every(m => m.dead || set.has(m))) out.push(q); }
   return out;
 }
-function manualFlags(units) { for (const u of units) { u.oqId = 0; u.support = null; u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; if (u.sq) u.sq.adv = null; } }
+function manualFlags(units) { for (const u of units) { u.oqId = 0; if (u.support) supportClear([u], false); u.supAuto = false; u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; if (u.sq) u.sq.adv = null; } }
 // Chaque escouade complète garde sa formation ; les unités isolées forment un groupe à part. Les groupes se rangent côte à côte.
 // Aperçu : où irait chacun si l'ordre était donné ici, avec cette orientation (rien n'est ordonné)
 function previewSlots(units, x, y, ang, form) {
@@ -507,7 +507,7 @@ function doAct(act, shift) {
   else if (a === 'cover') { const us = myUnits().filter(m => m.kind === 'inf'), r = takeCover(us); if (r.ok + r.none) { say(r.ok + ' à couvert' + (r.none ? ', ' + r.none + ' sans abri à portée : à plat ventre' : ''), r.none ? '' : 'good'); ordLog(ordWho(us) + ' : se mettre à couvert'); } }
   else if (a === 'uncover') { const n = leaveCover(myUnits()); say(n ? 'On quitte le couvert : ordre précédent repris' : 'Personne n’était à couvert sur ordre'); if (n) ordLog(ordWho(myUnits()) + ' : quitter le couvert'); UI.sig = ''; }
   else if (a === 'support') setMode('support');
-  else if (a === 'support-x') { supportClear(myUnits()); say('Fin du soutien'); UI.sig = ''; }
+  else if (a === 'support-x') { supportClear(myUnits()); say('Fin du soutien : ordre précédent repris'); UI.sig = ''; }
   else if (a === 'patrol') setMode('patrol');
   else if (a === 'drop') setMode('drop');
   else if (a === 'queue') { UI.queueMode = !UI.queueMode; say(UI.queueMode ? 'File d’ordres : chaque ordre s’ajoute à la suite' : 'File d’ordres : désactivée'); UI.sig = ''; }
@@ -601,10 +601,11 @@ function rebuildPanel() {
   info.innerHTML = h; cmds.innerHTML = c;
 }
 function unitState(u) {
-  if (u.support && !u.support.dead && !u.down && !u.aid) return 'Soutient ' + (u.support.sq ? 'l’escouade ' + u.support.sq.name : u.support.def.name.toLowerCase()) + (u.supFoe ? ' — engage son agresseur' : '') + ' — ' + unitState0(u);
+  if (u.support && !u.support.dead && !u.down && !u.aid) return (u.def.medic ? 'Soutien médical : ' : u.def.supply ? 'Soutien logistique : ' : 'Soutient ') + (u.support.sq ? 'l’escouade ' + u.support.sq.name : u.support.def.name.toLowerCase()) + (u.supFoe ? ' — engage son agresseur' : '') + ' — ' + unitState0(u);
   { const c = u.oqId ? oqOf(u) : null; if (c && !u.down && !u.aid) { const s = unitState0(u); return (c.loop ? 'Patrouille' : 'File d’ordres : étape ' + Math.max(1, c.i + 1) + ' sur ' + c.pts.length) + ' — ' + s; } } return unitState0(u);
 }
-function unitState0(u) {
+function unitState0(u) { const s = unitState1(u); if (u.kind === 'inf' && !u.down && !u.inV && !u.inB) { const i = cellIdx(u.x, u.y); if (i >= 0 && World.conceal[i]) return s + ' · dissimulé (non protégé)'; } return s; }
+function unitState1(u) {
   if (u.down) return u.stab ? (u.carrier ? 'Blessé — transporté vers la tente' : 'Blessé stabilisé — attend infirmier ou brancardiers') : u.carrier ? 'Blessé — un camarade le tire à couvert' : 'Blessé — saignement ' + Math.ceil(u.bleed) + ' s';
   if (u.aid) return { go: 'Court secourir un camarade', drag: 'Tire un blessé à couvert', treat: 'Premiers soins' }[u.aid.phase];
   if (u.tent) return u.carry ? 'Brancardier — ramène un blessé' : u.fetch ? 'Brancardier — va chercher un blessé' : 'Brancardier — en attente à la tente';

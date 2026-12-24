@@ -3,7 +3,7 @@
 //  - « autonomie » : soldats autonomes, base, production, ravitaillement (carte classique) ;
 //  - « opération » : force fixe sans production, objectifs par phases, renforts à l'horaire (carte aérodrome).
 // Lieux et camps fictifs. L'état d'une mission (G.mission) n'est fait que de données : il passe dans la sauvegarde.
-function mSpawn(type, team, cx, cy, o) { const d = UNITS[type]; if (d.kind === 'air') return spawnUnit(type, team, cx * CELL, cy * CELL, o || {}); const f = nearestFree(cx, cy, d.kind === 'veh'); return spawnUnit(type, team, cellX(f), cellY(f), o || {}); }
+function mSpawn(type, team, cx, cy, o) { const d = UNITS[type]; if (d.kind === 'air') return spawnUnit(type, team, cx * CELL, cy * CELL, o || {}); const f = nearestFree(Math.round(cx), Math.round(cy), d.kind === 'veh'); return spawnUnit(type, team, cellX(f), cellY(f), o || {}); }
 function mGroup(team, types, cx, cy, squad) { const us = types.map((ty, k) => mSpawn(ty, team, cx + (k % 4) - 1, cy + Math.floor(k / 4))); const inf = us.filter(u => u.kind === 'inf'); if (squad !== false && inf.length >= 2) makeSquad(team, inf); return us; }
 function mOwn(i, team) { const p = G.points[i]; p.owner = team; p.cap = team; p.prog = 1; p.v = team === 0 ? 1 : -1; }
 function mHeld(team, idx) { return idx.filter(i => G.points[i].owner === team).length; }

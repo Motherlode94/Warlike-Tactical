@@ -14,13 +14,13 @@ function condInit(u) { if (u.stam === undefined) { u.stam = 1; u.fat = 0; u.mor 
 function condMove(u, moved, sprint, slow) {
   if (!moved || u.kind !== 'inf') return; condInit(u);
   let k = sprint ? 2.6 : slow ? 0.35 : 1; u.gait = sprint ? 2 : slow ? 0 : 1;
-  if (G.weather === 'snow') k *= 1.2;   // la neige fatigue
+  k *= G.envCost || 1;   // pluie, neige, tempête : on se fatigue plus vite
   if (u.wade) k *= 1.8; else { const i = cellIdx(u.x, u.y); if (i >= 0 && World.conceal[i]) k *= 1.2; }
   if (u.hp < u.maxHp * 0.5) k *= 1.4; k *= COND.heavy[u.type] || 1; if (u.carry || (u.aid && u.aid.phase === 'drag')) k *= 1.5;
   u.runD = (u.runD || 0) + moved * k;
 }
 function condCanSprint(u) { return !(u.stam < 0.25) && !(u.fat > 0.85); }
-function condSpeed(u) { if (u.stam === undefined) return 1; return (u.stam < 0.08 ? 0.62 : u.stam < 0.25 ? 0.82 : 1) * (1 - 0.15 * Math.max(0, u.fat - 0.4) / 0.6); }
+function condSpeed(u) { if (u.stam === undefined) return G.envSpd || 1; return (G.envSpd || 1) * (u.stam < 0.08 ? 0.62 : u.stam < 0.25 ? 0.82 : 1) * (1 - 0.15 * Math.max(0, u.fat - 0.4) / 0.6); }
 function condAcc(u) { if (u.stam === undefined) return 1; return (1 - 0.18 * u.fat) * (u.stam < 0.3 ? 0.88 : 1) * (u.cond === 'panique' ? 0.6 : u.cond === 'desorg' ? 0.85 : 1); }
 function condNerve(u) { return u.mor === undefined ? 0 : Math.max(0, 0.4 - u.mor) * 0.8 + 0.2 * (u.strs || 0); }   // ce que le moral et le stress ajoutent au risque de refus
 function condBase(u) { for (const e of G.units) if (!e.dead && e.team === u.team && e.kind === 'struct' && (e.def.hq || e.def.tent) && dist2(u.x, u.y, e.x, e.y) < 90000) return true; return false; }
@@ -43,6 +43,7 @@ function squadCohesion() {
 }
 // Toutes les demi-secondes
 function conditionTick(dt) {
+  envTick();
   G.cohT = (G.cohT || 0) - dt; if (G.cohT <= 0) { G.cohT = 1; squadCohesion(); }
   const ptsOf = G.teams.map(T => G.points.filter(p => p.owner === T.id).length);
   for (const u of G.units) {

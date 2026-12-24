@@ -19,6 +19,9 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.06 | Phase de déploiement : manuel, sandbox, enregistrement | Fait | 0.15.0 |
 | WT.06e | Couvert : véhicules et épaves, invalidation, ordres « À couvert » et « Quitter » | En cours (voir audit) | 0.15.0 |
 | WT.06e | Ordre « Soutenir une unité » ; météo de neige | Fait | 0.16.0 |
+| WT.ENV | Météo (brouillard, pluie, neige, tempête), intensité, nuit, cycle, éclairage nocturne, effets réglables | Fait (voir limites) | 0.17.0 |
+| WT.SUPPORT | Soutien entre escouades, derrière un blindé, médical et logistique, reprise de l'ordre, emploi par l'IA | Fait | 0.17.0 |
+| WT.COVER | Indicateur de dissimulation, couvert mobile derrière un blindé soutenu | En cours | 0.17.0 |
 | WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | À faire | |
 | WT.11 | Vétérans persistants | À faire | |
@@ -65,9 +68,9 @@ Tout se joue dans le navigateur ; aucun contrôle direct.
 | Système | Dans le jeu | Manque |
 |---|---|---|
 | Protection physique | Tracé du tir à travers obstacles, bâtiments, tranchées, cratères ; caisses de véhicules et épaves (0.15.0) ; fortifications construites prises en compte aussitôt | Relief et dénivelés (la carte est plate), débris comme abris |
-| Dissimulation | Blés et fumigènes coupent la vue sans protéger | Végétation dense, indicateur de dissimulation |
+| Dissimulation | Blés et fumigènes coupent la vue sans protéger ; météo et nuit réduisent la portée de vue ; indicateur sur la carte et dans le panneau (0.17.0) | Végétation dense |
 | Postures | Debout, à plat ventre ; se coucher ne donne aucun couvert, seulement une cible plus petite | Posture accroupie, choix manuel |
-| Soutien entre unités | Tirs de couverture pendant un secours, escorte derrière un blindé, ordre « Soutenir » avec état et lien affiché (0.16.0) | Emploi du soutien par l'IA |
+| Soutien entre unités | Soutien d'une unité, d'une escouade ou d'un blindé, médical et logistique, emploi par l'IA (0.17.0) | Soutien décidé par l'IA pour ses véhicules |
 | Réservation | Un emplacement par soldat, libéré quand il part | Affichage des emplacements libres |
 | Comportements | Mise à l'abri autonome sous le feu, changement d'abri quand il disparaît, consigne « Tenir » | Couvert derrière un véhicule en mouvement choisi exprès, réglage fin de l'autonomie |
 | Ordres | À couvert, Quitter (reprend l'ordre précédent), Tenir | Maintenir la couverture comme ordre distinct, Soutenir |
@@ -78,6 +81,8 @@ Tout se joue dans le navigateur ; aucun contrôle direct.
 - **Aucune plateforme n'est certifiée.** Les essais tactiles sont émulés ; Firefox, Edge, Chrome Android et Samsung Internet n'ont pas été essayés.
 - **Mortalité à terre : 31,7 %** sur 90 parties. La cible de 25 % reste un objectif d'amélioration, à reprendre avec WT.13, sans réduire les dégâts.
 - **Équilibrage des missions** : mission 1 inchangée en attendant des essais humains. Mission 3, essai d'une garnison qui tient ses positions (30 graines, IA dans le camp du joueur) : 26 victoires sur 30 contre 25 sans, durée médiane 291 s contre 298 s. Pas de différence : le comportement actuel est conservé, l'essai reste disponible (`G.expGarrison`).
+- **WT.ENV, ce qui n'est pas fait** : la pluie et la neige ne changent pas l'adhérence des véhicules ni la précision des tirs ; pas de vent ; l'éclairage nocturne est un habillage (la portée de vue de nuit est la même près ou loin d'un halo) ; le réglage « effets réduits » est manuel.
+- **WT.COVER, ce qui reste** : posture accroupie, relief, affichage des emplacements libres, ordre « Maintenir la couverture » distinct de « Tenir ».
 - **WT.06, ce qui n'est pas fait** : rotation de la caméra (le rendu en vue de dessus fixe ne s'y prête pas), secteurs de surveillance assignés par le joueur, choix manuel de la posture, remplacement d'équipage nominatif, groupes de commandement numérotés au toucher (ils existent au clavier, Ctrl+chiffre).
 - **Configurateur** : deux cartes seulement ; les drones ne sont pas proposés (ils dépendent d'un opérateur) ; 150 unités au plus par armée.
 - **Dépôts** : le QG est le seul dépôt. Les dépôts avancés et les transferts entre dépôts sont le lot WT.04d.

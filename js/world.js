@@ -187,7 +187,7 @@ function findPath(sx, sy, tx, ty, veh) {
 //  Génération de la carte (symétrique gauche / droite)
 // ============================================================
 function genMap(seed, nTeams, kind) {
-  World.snow = typeof G !== 'undefined' && G.weather === 'snow';
+  World.snow = typeof G !== 'undefined' && typeof envSnowy === 'function' && envSnowy();
   World.map = kind || 'classic'; if (kind === 'airfield') return genAirfield(seed);
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
   World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;

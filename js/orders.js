@@ -50,17 +50,51 @@ function squadSplit(q) { const live = q.members.filter(m => !m.dead); if (live.l
 function squadSetChief(u) { const q = u.sq; if (!q || u.dead || u.down || u.kind !== 'inf') return false; q.chief = u; q.chiefSet = true; q.chiefLostT = undefined; return true; }
 function squadRegroup(q) { const live = q.members.filter(m => !m.dead && !m.down && !m.inV); if (live.length < 2) return false; const c = q.chief && !q.chief.dead && !q.chief.down ? q.chief : live[0]; q.adv = null; oqClear(live); formationMove(live, c.x, c.y, q.formation, 'move'); for (const u of live) { u.manualT = G.time + 6; u.rest = false; } return true; }
 
-// ---- Soutien entre unités (WT.06e) ----
-// Un état de simulation à part entière, distinct du couvert : l'unité qui soutient reste près de celle qu'elle appuie et prend pour cible ce qui l'attaque.
-// Un soldat allié n'arrête jamais une balle : le soutien n'apporte que du feu et de la présence (moral), aucune protection physique.
-function orderSupport(units, ally) { let n = 0; if (!ally || ally.dead) return 0; for (const u of units) { if (u.dead || u.down || u === ally || u.team !== ally.team || u.kind === 'struct' || u.inV || !(u.def.weapons && u.def.weapons.length)) continue; u.support = ally; u.oqId = 0; u.rest = false; u.supMoveT = 0; u.manualT = G.time + 4; n++; } return n; }
-function supportClear(units) { for (const u of units) u.support = null; }
+// ---- Soutien entre unités (WT.SUPPORT) ----
+// Quatre notions distinctes dans la simulation :
+//   soutien       : rester près d'une unité ou d'une escouade et engager ce qui l'attaque (u.support) ;
+//   escorte       : marcher derrière la caisse d'un blindé (ordre « escort », existant) ;
+//   couvert       : protection physique donnée par un obstacle, une caisse ou une épave (cellCover, hullCover) ;
+//   dissimulation : être moins visible sans être protégé (blés, fumée, nuit).
+// Un soldat allié n'arrête jamais une balle : le soutien n'apporte que du feu, de la présence (moral), des soins ou du ravitaillement.
+function supGroup(a) { const q = a.sq; if (q) { const l = q.members.filter(m => !m.dead && !m.down); if (l.length) { let x = 0, y = 0; for (const m of l) { x += m.x; y += m.y; } return { x: x / l.length, y: y / l.length, r: 40 + l.length * 6, units: l, veh: false }; } } const t = a.inV || a; return { x: t.x, y: t.y, r: (t.r || 10) + 20, units: [t], veh: t.kind === 'veh' }; }
+function orderSupport(units, ally) { let n = 0; if (!ally || ally.dead) return 0;
+  for (const u of units) { if (u.dead || u.down || u === ally || u.team !== ally.team || u.kind === 'struct' || u.inV || (ally.sq && u.sq === ally.sq)) continue; const armed = u.def.weapons && u.def.weapons.length; if (!armed && !u.def.medic && !u.def.supply) continue;
+    if (!u.support) { const a = u.sq && u.sq.adv, o = u.order; u.supPrev = a ? { x: a.x, y: a.y, type: a.type, sq: true } : o && (o.type === 'move' || o.type === 'amove') ? { x: o.x, y: o.y, type: o.type } : null; }   // pour reprendre l'ordre interrompu
+    if (u.sq) u.sq.adv = null; u.support = ally; u.oqId = 0; u.rest = false; u.supMoveT = 0; u.supCalmT = G.time; u.manualT = G.time + 4;
+    if (u.def.supply && ally.sq) logAssign(u, ally.sq);   // un camion en soutien d'une escouade lui est affecté
+    n++; }
+  return n; }
+// Fin du soutien : chacun reprend l'ordre qu'il avait avant
+function supportClear(units, resume) { const sqs = new Set(); for (const u of units) { if (!u.support) continue; const p = u.supPrev; u.support = null; u.supPrev = null; u.supFoe = null; if (u.def.supply && u.logFor) logAssign(u, null);
+    if (resume !== false && p && !u.dead && !u.down) { if (p.sq && u.sq) { if (!sqs.has(u.sq)) { sqs.add(u.sq); squadAdvance(u.sq, p.x, p.y, p.type); } } else orderMove(u, p.x, p.y, p.type); } } }
 function supportTick() {
-  for (const u of G.units) { const a = u.support; if (!a) continue; if (u.dead || a.dead || u.down || u.team !== a.team) { u.support = null; continue; }
-    const tgt = a.inV || a; tgt.supByT = G.time; const foe = a.hitFrom && !a.hitFrom.dead && G.time - (a.lastHitT || -99) < 6 ? a.hitFrom : a.target && !a.target.dead ? a.target : null;
-    if (foe && foe.team !== u.team) { if (!u.target || u.target.dead) { u.hitFrom = foe; u.lastHitT = G.time; } u.supFoe = foe; } else u.supFoe = null;
-    if (G.time < (u.supMoveT || 0) || u.busy || u.aid || u.carry || u.inB) continue; const d = dist(u.x, u.y, tgt.x, tgt.y), far = u.kind === 'veh' ? 190 : 130;
-    if (foe && dist(u.x, u.y, foe.x, foe.y) > rangeVs(u, foe) * 0.95) { u.supMoveT = G.time + 2.5; const an = Math.atan2(tgt.y - foe.y, tgt.x - foe.x) + (u.id % 2 ? 0.6 : -0.6); orderMove(u, tgt.x + Math.cos(an) * 60, tgt.y + Math.sin(an) * 60, 'amove'); }   // se porter à portée, de part et d'autre de l'unité soutenue
-    else if (d > far && G.time - u.fireT > 2) { u.supMoveT = G.time + 2.5; const th = foe || threatPoint(tgt), an = Math.atan2(tgt.y - th.y, tgt.x - th.x) + (u.id % 3 - 1) * 0.7; orderMove(u, tgt.x + Math.cos(an) * 70, tgt.y + Math.sin(an) * 70, foe ? 'amove' : 'move'); }
+  const by = new Map();   // soutiens regroupés par groupe appuyé, pour se répartir autour sans s'entasser
+  for (const u of G.units) { const a = u.support; if (!a) continue; if (u.dead || u.down) { u.support = null; continue; }
+    let t = a; if (t.dead || t.team !== u.team) { const q = t.sq; t = q ? q.members.find(m => !m.dead && !m.down) : null; if (!t) { supportClear([u]); continue; } u.support = t; }   // le soldat appuyé tombe : on soutient le reste de son escouade
+    const key = t.sq || (t.inV || t); let l = by.get(key); if (!l) by.set(key, l = { a: t, us: [] }); l.us.push(u); }
+  for (const { a, us } of by.values()) {
+    const g = supGroup(a); let foe = null, hot = false; for (const m of g.units) { m.supByT = G.time; if (G.time - m.fireT < 4) hot = true; const f = m.hitFrom && !m.hitFrom.dead && G.time - (m.lastHitT || -99) < 6 ? m.hitFrom : m.target && !m.target.dead ? m.target : null; if (f && f.team !== m.team && (!foe || dist(f.x, f.y, g.x, g.y) < dist(foe.x, foe.y, g.x, g.y))) foe = f; }
+    const th = foe || threatPoint(g.units[0]), back = Math.atan2(g.y - th.y, g.x - th.x); us.sort((p, q) => p.id - q.id);
+    us.forEach((u, k) => { u.supFoe = foe; if (hot) u.supCalmT = G.time;
+      if (foe && (!u.target || u.target.dead) && !u.holdFire && u.def.weapons && u.def.weapons.length && dist(u.x, u.y, foe.x, foe.y) <= rangeVs(u, foe) && !ray(u.x, u.y, foe.x, foe.y, u.obsId, foe.obsId).blocked) u.target = foe;   // l'agresseur du groupe appuyé devient la cible, sans faire croire au soutien qu'il est lui-même touché
+      if (G.teams[u.team].ai && u.supAuto && G.time - (u.supCalmT || 0) > 20) { supportClear([u]); return; }   // soutien décidé par l'IA : levé quand le calme revient
+      if (G.time < (u.supMoveT || 0) || u.busy || u.aid || u.carry || u.inB || u.def.supply) return;
+      const veh = u.kind === 'veh', sup = u.def.medic || !(u.def.weapons && u.def.weapons.length), n = us.length, arc = sup ? 0 : g.veh && !veh ? (k % 2 ? 0.3 : -0.3) * Math.ceil((k % 3) / 2) : (k - (n - 1) / 2) * Math.min(0.75, 2.4 / n);
+      // place : en arc derrière le groupe appuyé, côté opposé à la menace ; derrière la caisse si c'est un blindé (couvert mobile réel) ; véhicules plus loin
+      const R0 = g.veh && !veh ? g.r + 26 + Math.floor(k / 3) * 16 : g.r + (veh ? 95 : sup ? 18 : 48 + Math.floor(k / 5) * 26), px = g.x + Math.cos(back + arc) * R0, py = g.y + Math.sin(back + arc) * R0, d = dist(u.x, u.y, px, py), band = veh ? 80 : g.veh ? 26 : 46;
+      if (foe && !sup && dist(u.x, u.y, foe.x, foe.y) > rangeVs(u, foe) * 0.95 && !g.veh) { u.supMoveT = G.time + 2.5; const side = back + (k % 2 ? 1 : -1) * (1.1 + 0.25 * Math.floor(k / 2)), R1 = g.r + 40; orderMove(u, g.x + Math.cos(side) * R1, g.y + Math.sin(side) * R1, 'amove'); }   // hors de portée : se porter sur un flanc du groupe, pas devant lui
+      else if (d > band && (G.time - u.fireT > 2 || g.veh)) { const p = u.supP, going = p && ((u.path && u.path.length) || u.want) && dist(p.x, p.y, px, py) < 22; u.supMoveT = G.time + (g.veh ? 1.2 : 2.5); if (!going) { u.supP = { x: px, y: py }; orderMove(u, px, py, foe && !g.veh ? 'amove' : 'move'); } }   // on ne redonne pas l'ordre tant que la place visée n'a pas bougé
+    });
   }
+}
+// L'IA emploie le soutien : une escouade inoccupée vient appuyer une escouade amie prise à partie à moins de 650 px
+function aiSquadSupport(T) {
+  const sq = G.squads.filter(q => q.team === T.id), live = q => q.members.filter(m => !m.dead && !m.down && m.kind === 'inf'); let n = 0;
+  const hot = sq.filter(q => { const l = live(q); return l.length && l.some(m => G.time - m.fireT < 3) && l.length < (q.peak || l.length) + 1; });
+  if (!hot.length) return 0;
+  for (const q of sq) { const l = live(q); if (l.length < 3 || hot.includes(q) || q.adv || q.resting || l.some(m => m.support || m.order || m.aid || G.time - m.fireT < 8 || m.holdPos)) continue;
+    let best = null, bd = 650; for (const h of hot) { if ([...G.units].some(u => u.support && u.support.sq === h && u.sq !== q && !u.dead)) continue; const d = dist(q.cx || l[0].x, q.cy || l[0].y, h.cx || live(h)[0].x, h.cy || live(h)[0].y); if (d < bd) { bd = d; best = h; } }
+    if (!best) continue; const k = orderSupport(l, best.chief && !best.chief.dead && !best.chief.down ? best.chief : live(best)[0]); if (k) { for (const m of l) m.supAuto = true; T.supports = (T.supports || 0) + 1; n++; } }
+  return n;
 }
