@@ -2,7 +2,7 @@
 // WT.06g/h — Panneau de commandement : escouades, équipages, journal des ordres, sélection par catégorie, touches configurables.
 const CmdP = { open: false, tab: 'squads', t: 0, html: '' };
 // ---- Touches configurables : action → touche physique, gardé dans le navigateur ----
-const KEY_ACTIONS = { KeyQ: 'Attaque-déplacement', KeyX: 'Stop', KeyG: 'Former une escouade', KeyU: 'Débarquer', KeyV: 'Sécuriser', KeyC: 'Formation suivante', KeyT: 'Patrouille', KeyE: 'Se mettre à couvert', KeyJ: 'Regrouper', KeyH: 'Centrer sur la sélection', KeyF: 'Frappe aérienne', KeyP: 'Pause', KeyL: 'Logistique', KeyK: 'Commandement', Space: 'Aller au QG', Backspace: 'Aller à l’alerte' };
+const KEY_ACTIONS = { KeyQ: 'Attaque-déplacement', KeyX: 'Stop', KeyG: 'Former une escouade', KeyU: 'Débarquer', KeyV: 'Sécuriser', KeyC: 'Formation suivante', KeyT: 'Patrouille', KeyE: 'Se mettre à couvert', KeyY: 'Soutenir une unité', KeyJ: 'Regrouper', KeyH: 'Centrer sur la sélection', KeyF: 'Frappe aérienne', KeyP: 'Pause', KeyL: 'Logistique', KeyK: 'Commandement', Space: 'Aller au QG', Backspace: 'Aller à l’alerte' };
 const KeyMap = { map: {}, inv: {}, waiting: null };
 function keyMapBuild() { KeyMap.inv = {}; for (const a in KeyMap.map) KeyMap.inv[KeyMap.map[a]] = a; }
 function keyMapLoad() { try { const m = JSON.parse(localStorage.getItem('warlike.keys') || '{}'); for (const a in m) if (KEY_ACTIONS[a] && typeof m[a] === 'string') KeyMap.map[a] = m[a]; } catch (e) { } keyMapBuild(); }

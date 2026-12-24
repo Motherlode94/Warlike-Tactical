@@ -18,6 +18,7 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.06 | Commandement : file d'ordres, patrouille, dépose, escouades, formations, panneau de commandement, touches configurables, configurateur de bataille | Fait (voir limites) | 0.14.0 |
 | WT.06 | Phase de déploiement : manuel, sandbox, enregistrement | Fait | 0.15.0 |
 | WT.06e | Couvert : véhicules et épaves, invalidation, ordres « À couvert » et « Quitter » | En cours (voir audit) | 0.15.0 |
+| WT.06e | Ordre « Soutenir une unité » ; météo de neige | Fait | 0.16.0 |
 | WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | À faire | |
 | WT.11 | Vétérans persistants | À faire | |
@@ -66,7 +67,7 @@ Tout se joue dans le navigateur ; aucun contrôle direct.
 | Protection physique | Tracé du tir à travers obstacles, bâtiments, tranchées, cratères ; caisses de véhicules et épaves (0.15.0) ; fortifications construites prises en compte aussitôt | Relief et dénivelés (la carte est plate), débris comme abris |
 | Dissimulation | Blés et fumigènes coupent la vue sans protéger | Végétation dense, indicateur de dissimulation |
 | Postures | Debout, à plat ventre ; se coucher ne donne aucun couvert, seulement une cible plus petite | Posture accroupie, choix manuel |
-| Soutien entre unités | Tirs de couverture pendant un secours, escorte derrière un blindé | Ordre « Soutenir une unité », état et indicateur dédiés |
+| Soutien entre unités | Tirs de couverture pendant un secours, escorte derrière un blindé, ordre « Soutenir » avec état et lien affiché (0.16.0) | Emploi du soutien par l'IA |
 | Réservation | Un emplacement par soldat, libéré quand il part | Affichage des emplacements libres |
 | Comportements | Mise à l'abri autonome sous le feu, changement d'abri quand il disparaît, consigne « Tenir » | Couvert derrière un véhicule en mouvement choisi exprès, réglage fin de l'autonomie |
 | Ordres | À couvert, Quitter (reprend l'ordre précédent), Tenir | Maintenir la couverture comme ordre distinct, Soutenir |

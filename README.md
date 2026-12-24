@@ -446,6 +446,11 @@ Dans « Bataille personnalisée », règle « Déploiement » : automatique, man
 - **Indicateur** : arc du côté de la menace sur les soldats sélectionnés, vert, orange ou rouge.
 - Mesure du scénario, 40 s debout sous une mitrailleuse à 250 px : 288 de dégâts à découvert, 88 derrière un char, 184 à côté du char.
 
+## Neige et ordre « Soutenir » — version 0.16.0
+
+- **Météo « Neige »** (accueil et bataille personnalisée) : sol enneigé sur les deux cartes, flocons, vue × 0,85, déplacements 20 % plus coûteux en souffle. Les traces de combat marquent la neige. La météo est gardée par la sauvegarde.
+- **Ordre « Soutenir »** (touche Y, ou bouton puis toucher une unité alliée) : la sélection reste près de l'unité appuyée, la suit, et prend pour cible ce qui l'attaque. L'unité soutenue y gagne un peu de moral. Un allié n'arrête jamais une balle : aucun couvert n'est accordé. « Fin soutien » ou tout autre ordre y met fin ; le soutien cesse si l'unité appuyée tombe.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

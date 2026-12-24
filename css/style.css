@@ -310,3 +310,9 @@ body.touch #cheat { top: 46px; z-index: 8; }
 body.deploying #rail, body.deploying #msgs { top: 190px !important; } body.deploying #obj { display: none; }
 @media (max-width: 720px), (max-height: 520px) { #dep { top: 38px; padding: 3px 6px; } #dep .uc { width: 72px; height: 58px; } #dep .uc img { height: 32px; } #dep .dh { display: none; } #dep .dc { display: none; } body.deploying #rail, body.deploying #msgs { top: 176px !important; } }
 @media (max-width: 520px) { #dep { top: 76px; } body.deploying #rail, body.deploying #msgs { top: 250px !important; } }
+
+/* hiver : la neige tombe */
+#wx.wx-snow { background-image: radial-gradient(circle, rgba(255,255,255,0.9) 1.4px, transparent 2px), radial-gradient(circle, rgba(255,255,255,0.7) 1px, transparent 1.6px), radial-gradient(circle, rgba(255,255,255,0.55) 2px, transparent 2.8px), linear-gradient(rgba(214,224,234,0.14), rgba(214,224,234,0.14)); background-size: 190px 190px, 130px 130px, 260px 260px, 100% 100%; animation: wt-snow 9s linear infinite; }
+#wx.wx-snow.night { background-color: rgba(8, 16, 44, 0.38); }
+@keyframes wt-snow { from { background-position: 0 0, 40px 20px, 90px 60px, 0 0; } to { background-position: 60px 380px, 10px 280px, 170px 580px, 0 0; } }
+@media (prefers-reduced-motion: reduce) { #wx.wx-snow { animation: none; } }

@@ -17,13 +17,13 @@ function mkTeam(t, ai, mult) {
 function initGame(opts) {
   opts = opts || {};
   G.parts = []; G.fires = []; G.squads = []; G.nextSq = 1; G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
-  G.lastMin = false; G.cheat = { used: false }; G.alert = null; G.visMul = { clear: 1, mist: 0.8, night: 0.65 }[opts.weather] || 1; G.weather = opts.weather || 'clear';
+  G.lastMin = false; G.cheat = { used: false }; G.alert = null; G.visMul = { clear: 1, mist: 0.8, night: 0.65, snow: 0.85 }[opts.weather] || 1; G.weather = opts.weather || 'clear';
   G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.condT = 0; G.cohT = 0; G.oq = []; G.oqN = 0; G.oqT = 0; G.orderLog = []; G.deploy = null; G.sandbox = false; G.wrecks = []; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
   const CU = opts.custom ? JSON.parse(JSON.stringify(opts.custom)) : null; G.custom = CU;   // bataille personnalisée : carte, armées et règles choisies par le joueur
   const mode = G.mode = CU ? 'custom' : opts.mode || 'classic', NT = mode === 'skirmish' ? 4 : 2;
-  if (CU) { G.visMul = (CU.mist ? 0.8 : 1) * (CU.night ? 0.65 : 1); G.weather = CU.night ? 'night' : CU.mist ? 'mist' : 'clear'; }
+  if (CU) { G.visMul = (CU.mist ? 0.8 : CU.snow ? 0.85 : 1) * (CU.night ? 0.65 : 1); G.weather = CU.snow ? 'snow' : CU.night ? 'night' : CU.mist ? 'mist' : 'clear'; G.night = !!CU.night; }
   const MI = (typeof MISSIONS !== 'undefined' && MISSIONS[mode]) || null; G.mission = MI ? { id: mode, done: {}, ev: 0, hold: 0, lose: 0 } : null;
   genMap(G.seed, NT, MI ? MI.map : CU ? CU.map : undefined); World.decals = [];
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;

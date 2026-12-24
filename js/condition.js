@@ -14,6 +14,7 @@ function condInit(u) { if (u.stam === undefined) { u.stam = 1; u.fat = 0; u.mor 
 function condMove(u, moved, sprint, slow) {
   if (!moved || u.kind !== 'inf') return; condInit(u);
   let k = sprint ? 2.6 : slow ? 0.35 : 1; u.gait = sprint ? 2 : slow ? 0 : 1;
+  if (G.weather === 'snow') k *= 1.2;   // la neige fatigue
   if (u.wade) k *= 1.8; else { const i = cellIdx(u.x, u.y); if (i >= 0 && World.conceal[i]) k *= 1.2; }
   if (u.hp < u.maxHp * 0.5) k *= 1.4; k *= COND.heavy[u.type] || 1; if (u.carry || (u.aid && u.aid.phase === 'drag')) k *= 1.5;
   u.runD = (u.runD || 0) + moved * k;
@@ -68,6 +69,7 @@ function conditionTick(dt) {
     if (!allies) add(-0.12, 'isolé'); else if (allies >= 3) add(0.05, '');
     if (u.def.ammo && u.ammo < u.def.ammo * 0.15) add(-0.10, 'munitions presque épuisées');
     if (lead) add(0.08, '');
+    if (G.time - (u.supByT || -9) < 2) add(0.05, '');   // une unité le soutient
     add(-0.15 * u.strs, 'stress'); add(-0.10 * u.fat, 'fatigue'); if (u.engT > 60) add(-Math.min(0.12, u.engT / 600), 'combat prolongé');
     if (ptsOf[u.team] >= 3) add(0.04, ''); else if (!ptsOf[u.team] && G.time > 120) add(-0.06, 'aucun point tenu');
     tg = clamp(tg, 0, 1); u.mor += clamp(tg - u.mor, -0.008, 0.006); causes.sort((a, b) => a[0] - b[0]); u.morWhy = causes.length ? causes[0][1] : '';

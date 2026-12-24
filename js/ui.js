@@ -29,7 +29,7 @@ function selSquads() {
   for (const u of G.sel) { const q = u.sq; if (q && q.team === G.view && !out.includes(q) && q.members.every(m => m.dead || set.has(m))) out.push(q); }
   return out;
 }
-function manualFlags(units) { for (const u of units) { u.oqId = 0; u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; if (u.sq) u.sq.adv = null; } }
+function manualFlags(units) { for (const u of units) { u.oqId = 0; u.support = null; u.manualT = G.time + 6; u.returning = false; u.post = null; u.fixT = null; if (u.sq) u.sq.adv = null; } }
 // Chaque escouade complète garde sa formation ; les unités isolées forment un groupe à part. Les groupes se rangent côte à côte.
 // Aperçu : où irait chacun si l'ordre était donné ici, avec cette orientation (rien n'est ordonné)
 function previewSlots(units, x, y, ang, form) {
@@ -134,7 +134,8 @@ function ordWho(us) { const q = [...new Set(us.map(m => m.sq).filter(Boolean))];
 function modeClick(w) {   // ordres qui attendent un point sur la carte
   if (G.deploy && !UI.mode && Dep.type) return depTap(w);
   const us = myUnits().filter(u => u.kind !== 'struct' && !u.down);
-  if (UI.mode === 'amove') { if (queueOn() && us.length) { const c = oqAdd(us, { x: w.x, y: w.y, type: 'amove' }, { f: UI.formation }); marker('amove', w.x, w.y); if (c) ordLog(ordWho(us) + ' : attaque ajoutée à la file'); } else groupMove(myUnits(), w.x, w.y, 'amove'); }
+  if (UI.mode === 'support') { const a = pickUnit(w.x, w.y, true); if (!a || a.team !== G.view || a.kind === 'struct') say('Touchez l’unité alliée à soutenir', 'bad'); else { const n = orderSupport(us, a); say(n ? n + ' en soutien de ' + (a.sq ? 'l’escouade ' + a.sq.name : a.def.name.toLowerCase()) : 'Aucune unité armée à envoyer en soutien', n ? 'good' : 'bad'); if (n) ordLog(ordWho(us) + ' : soutien de ' + (a.sq ? a.sq.name : a.def.name)); } }
+  else if (UI.mode === 'amove') { if (queueOn() && us.length) { const c = oqAdd(us, { x: w.x, y: w.y, type: 'amove' }, { f: UI.formation }); marker('amove', w.x, w.y); if (c) ordLog(ordWho(us) + ' : attaque ajoutée à la file'); } else groupMove(myUnits(), w.x, w.y, 'amove'); }
   else if (UI.mode === 'patrol') { manualFlags(us); const c = oqPatrol(us, w.x, w.y, UI.formation); marker('amove', w.x, w.y); if (c) { say('Patrouille : aller-retour jusqu’à nouvel ordre', 'good'); ordLog(ordWho(us) + ' : patrouille'); } }
   else if (UI.mode === 'drop') { const tr = us.filter(v => v.pax); if (!tr.length) say('Aucun transport sélectionné', 'bad'); else { manualFlags(tr); oqDrop(tr, w.x, w.y, UI.formation); marker('move', w.x, w.y); say('Transport : débarquement à l’arrivée', 'good'); ordLog(ordWho(tr) + ' : dépose à destination'); } }
   else return false;
@@ -392,6 +393,7 @@ function initInput() {
     else if (code === 'Tab') { e.preventDefault(); const q = selTeamSquad(); if (q) { const all = q.members.filter(m => !m.dead && !m.down), cur = G.sel.length >= all.length ? 0 : (G.sel[0] && G.sel[0].ft) || 0; selectTeam(q, cur === 0 ? 1 : cur === 1 ? 2 : 0); } }
     else if (code === 'KeyK') cmdPanelToggle();
     else if (code === 'KeyE') doAct('cover');
+    else if (code === 'KeyY') { if (myUnits().some(m => m.kind !== 'struct')) setMode('support'); }
     else if (code === 'KeyT') { if (myUnits().some(u => u.kind !== 'struct')) setMode('patrol'); }
     else if (code === 'KeyJ') doAct('regroup');
     else if (code === 'KeyH') { const s = myUnits(); if (s.length) { let x = 0, y = 0; for (const m of s) { x += m.x; y += m.y; } G.cam.x = x / s.length; G.cam.y = y / s.length; } }
@@ -504,6 +506,8 @@ function doAct(act, shift) {
   else if (a === 'amove') setMode('amove');
   else if (a === 'cover') { const us = myUnits().filter(m => m.kind === 'inf'), r = takeCover(us); if (r.ok + r.none) { say(r.ok + ' à couvert' + (r.none ? ', ' + r.none + ' sans abri à portée : à plat ventre' : ''), r.none ? '' : 'good'); ordLog(ordWho(us) + ' : se mettre à couvert'); } }
   else if (a === 'uncover') { const n = leaveCover(myUnits()); say(n ? 'On quitte le couvert : ordre précédent repris' : 'Personne n’était à couvert sur ordre'); if (n) ordLog(ordWho(myUnits()) + ' : quitter le couvert'); UI.sig = ''; }
+  else if (a === 'support') setMode('support');
+  else if (a === 'support-x') { supportClear(myUnits()); say('Fin du soutien'); UI.sig = ''; }
   else if (a === 'patrol') setMode('patrol');
   else if (a === 'drop') setMode('drop');
   else if (a === 'queue') { UI.queueMode = !UI.queueMode; say(UI.queueMode ? 'File d’ordres : chaque ordre s’ajoute à la suite' : 'File d’ordres : désactivée'); UI.sig = ''; }
@@ -597,6 +601,7 @@ function rebuildPanel() {
   info.innerHTML = h; cmds.innerHTML = c;
 }
 function unitState(u) {
+  if (u.support && !u.support.dead && !u.down && !u.aid) return 'Soutient ' + (u.support.sq ? 'l’escouade ' + u.support.sq.name : u.support.def.name.toLowerCase()) + (u.supFoe ? ' — engage son agresseur' : '') + ' — ' + unitState0(u);
   { const c = u.oqId ? oqOf(u) : null; if (c && !u.down && !u.aid) { const s = unitState0(u); return (c.loop ? 'Patrouille' : 'File d’ordres : étape ' + Math.max(1, c.i + 1) + ' sur ' + c.pts.length) + ' — ' + s; } } return unitState0(u);
 }
 function unitState0(u) {
@@ -658,7 +663,7 @@ function updateHud(dt) {
     const cells = UI.stroke ? UI.stroke.cells : [cellIdx(w.x, w.y)].filter(i => i >= 0), pend = pendingTrench(), ok = new Set(cells.filter(i => trenchCellOK(i, pend)));
     R.trench = { cells, ok, cost: ok.size * UNITS.trench.cost, afford: G.teams[G.view].supply >= ok.size * UNITS.trench.cost };
   } else R.trench = null;
-  if ((UI.mode === 'amove' || UI.mode === 'patrol' || UI.mode === 'drop') && !myUnits().some(u => u.kind !== 'struct')) setMode(null);
+  if ((UI.mode === 'amove' || UI.mode === 'patrol' || UI.mode === 'drop' || UI.mode === 'support') && !myUnits().some(u => u.kind !== 'struct')) setMode(null);
   R.strikeAim = UI.mode === 'strike' ? w : null;
   R.cv.style.cursor = UI.mode ? 'cell' : 'crosshair';
   if (UI.hudT > 0) return; UI.hudT = 0.2;
@@ -733,6 +738,7 @@ function condPanel(sel) {
 function orderButtons() {
   const us = myUnits().filter(u => u.kind !== 'struct' && !u.down); if (!us.length) return ''; const sq = selSquads(), one = us.length === 1 ? us[0] : null, queued = us.some(u => u.oqId), tr = us.some(v => v.pax), gap = sq[0] ? sq[0].gap || 1 : UI.gap || 1;
   let c = `<div class="cgrp"><span class="cl">Manœuvre</span>` + (us.some(m => m.kind === 'inf') ? `<button class="cmd txt" data-act="cover" data-tip="Se mettre à couvert|Chacun gagne le meilleur abri proche face à la menace : muret, sacs de sable, bâtiment, véhicule ami à l’arrêt, épave. Sans abri à portée : à plat ventre. « Tenir » empêche ensuite de le quitter.">À couvert</button>` + (us.some(m => m.tookCover) ? `<button class="cmd txt" data-act="uncover" data-tip="Quitter le couvert|On se relève et on reprend l’ordre donné avant la mise à couvert.">Quitter</button>` : '') : '') + `<button class="cmd txt${UI.mode === 'patrol' ? ' on' : ''}" data-act="patrol" data-tip="Patrouille|Aller-retour entre la position actuelle et le point choisi, en engageant ce qui se présente, jusqu’à nouvel ordre.">Patrouille</button>` +
+    `<button class="cmd txt${UI.mode === 'support' ? ' on' : ''}" data-act="support" data-tip="Soutenir|Touchez ensuite une unité alliée : la sélection reste près d’elle et prend pour cible ce qui l’attaque. Aucune protection physique : du feu et de la présence.">Soutenir</button>` + (us.some(m => m.support) ? `<button class="cmd txt" data-act="support-x" data-tip="Fin du soutien|Les unités reprennent leur autonomie.">Fin soutien</button>` : '') +
     `<button class="cmd txt${UI.queueMode ? ' on' : ''}" data-act="queue" data-tip="File d’ordres|Activée : chaque ordre de déplacement s’ajoute à la suite du précédent (douze étapes au plus). Au clavier : maintenir Maj.">File</button>` +
     (queued ? `<button class="cmd txt" data-act="queue-x" data-tip="Annuler la file|Les étapes suivantes sont abandonnées ; l’ordre en cours se termine. « Stop » arrête tout.">Annuler file</button>` : '') +
     (tr ? `<button class="cmd txt${UI.mode === 'drop' ? ' on' : ''}" data-act="drop" data-tip="Déposer|Le transport roule jusqu’au point choisi, puis tout le monde descend.">Déposer</button>` : '') + '</div>';

@@ -16,7 +16,7 @@ const MODE_NOTES = { classic: 'Deux camps. Tenez les points, montez votre armée
 function resumeGame(data) {
   try { Save.apply(data); } catch (e) { say(String(e.message || e), 'bad'); return false; }
   const demo = !!G.observer;
-  $('wx').className = 'wx-' + (G.weather || 'clear'); toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
+  $('wx').className = 'wx-' + (G.weather || 'clear') + (G.night && G.weather === 'snow' ? ' night' : ''); toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
   $('obs-note').classList.toggle('hidden', !demo); Main.speed = data.speed || 1; Main.demo = demo;
   $('b-speed').classList.remove('hidden'); $('obs').classList.toggle('hidden', !demo); $('b-speed').textContent = 'Vitesse ×' + Main.speed;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('help').classList.add('hidden'); $('hud').classList.remove('hidden');
@@ -36,7 +36,7 @@ function startGame() {
   if (CU) initGame({ custom: CU, demo, reveal: demo || CU.rules.fog === false, diff: CU.rules.diff || 'normal', seed: +CU.seed || +params.get('seed') || 0, swap: CU.side === 1 }); else
   initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: (m => demo && MISSIONS[m] ? 'classic' : m)(params.get('mode') || Main.mode || 'classic'), weather: params.get('weather') || Main.weather || 'clear' });
   if (params.has('fps')) { UI.showFps = true; $('fps').classList.remove('hidden'); }
-  $('wx').className = 'wx-' + G.weather; toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
+  $('wx').className = 'wx-' + G.weather + (G.night && G.weather === 'snow' ? ' night' : ''); toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
   G.observer = demo;   // IA contre IA : le joueur regarde, il ne commande pas
   $('obs-note').classList.toggle('hidden', !demo);
   Main.speed = +params.get('speed') || 1;

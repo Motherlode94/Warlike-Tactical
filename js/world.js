@@ -187,6 +187,7 @@ function findPath(sx, sy, tx, ty, veh) {
 //  Génération de la carte (symétrique gauche / droite)
 // ============================================================
 function genMap(seed, nTeams, kind) {
+  World.snow = typeof G !== 'undefined' && G.weather === 'snow';
   World.map = kind || 'classic'; if (kind === 'airfield') return genAirfield(seed);
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
   World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
@@ -428,6 +429,15 @@ function paintGround(seed) {
     for (const y of [y0, y1]) { g.strokeStyle = '#1c1a17'; g.lineWidth = 8; g.beginPath(); g.moveTo(x0 - 4, y); g.lineTo(x1 + 4, y); g.stroke(); g.strokeStyle = '#5d4326'; g.lineWidth = 4.5; g.stroke(); }
   }
   for (let i = 0; i < 9000; i++) { g.globalAlpha = rr(0.05, 0.16); g.fillStyle = Rn() < 0.5 ? '#3f4a24' : '#c9c07a'; const sz = rr(1.5, 4); g.fillRect(rr(0, WORLD_W), rr(0, WORLD_H), sz, sz); }
+  g.globalAlpha = 1;
+  if (World.snow) paintSnow(g, seed);
+}
+// Hiver : un manteau de neige inégal sur tout le terrain. Les traces de combat viendront ensuite le noircir.
+function paintSnow(g, seed) {
+  const Rn = mulberry32(seed + 77), rr = (a, b) => a + Rn() * (b - a);
+  g.globalAlpha = 0.66; g.fillStyle = '#e9eef2'; g.fillRect(0, 0, WORLD_W, WORLD_H);
+  for (let i = 0; i < 520; i++) { g.globalAlpha = rr(0.08, 0.2); g.fillStyle = Rn() < 0.6 ? '#ffffff' : '#c3ccd6'; g.beginPath(); g.ellipse(rr(0, WORLD_W), rr(0, WORLD_H), rr(30, 130), rr(16, 60), rr(0, 3.14), 0, 6.283); g.fill(); }
+  for (let i = 0; i < 2600; i++) { g.globalAlpha = rr(0.1, 0.3); g.fillStyle = '#7f8a78'; const s = rr(1.5, 3.5); g.fillRect(rr(0, WORLD_W), rr(0, WORLD_H), s, s); }   // touffes d'herbe qui dépassent
   g.globalAlpha = 1;
 }
 function paintCrater(x, y, r) {

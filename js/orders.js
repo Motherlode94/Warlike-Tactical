@@ -31,6 +31,7 @@ function oqPatrol(units, x, y, f) { units = units.filter(u => !u.dead && !u.down
 // Transport : rouler jusqu'au point, puis faire descendre tout le monde
 function oqDrop(units, x, y, f) { return oqAdd(units, { x, y, type: 'move', unload: true }, { fresh: true, f }); }
 function oqTick() {
+  supportTick();
   if (!G.oq || !G.oq.length) return;
   for (const c of G.oq.slice()) {
     const us = oqUnits(c); if (!us.length) { G.oq.splice(G.oq.indexOf(c), 1); continue; }
@@ -48,3 +49,18 @@ function squadSplit(q) { const live = q.members.filter(m => !m.dead); if (live.l
   const n = makeSquad(q.team, half); n.formation = q.formation; n.gap = q.gap; assignTeams(q); pruneSquads(); return n; }
 function squadSetChief(u) { const q = u.sq; if (!q || u.dead || u.down || u.kind !== 'inf') return false; q.chief = u; q.chiefSet = true; q.chiefLostT = undefined; return true; }
 function squadRegroup(q) { const live = q.members.filter(m => !m.dead && !m.down && !m.inV); if (live.length < 2) return false; const c = q.chief && !q.chief.dead && !q.chief.down ? q.chief : live[0]; q.adv = null; oqClear(live); formationMove(live, c.x, c.y, q.formation, 'move'); for (const u of live) { u.manualT = G.time + 6; u.rest = false; } return true; }
+
+// ---- Soutien entre unités (WT.06e) ----
+// Un état de simulation à part entière, distinct du couvert : l'unité qui soutient reste près de celle qu'elle appuie et prend pour cible ce qui l'attaque.
+// Un soldat allié n'arrête jamais une balle : le soutien n'apporte que du feu et de la présence (moral), aucune protection physique.
+function orderSupport(units, ally) { let n = 0; if (!ally || ally.dead) return 0; for (const u of units) { if (u.dead || u.down || u === ally || u.team !== ally.team || u.kind === 'struct' || u.inV || !(u.def.weapons && u.def.weapons.length)) continue; u.support = ally; u.oqId = 0; u.rest = false; u.supMoveT = 0; u.manualT = G.time + 4; n++; } return n; }
+function supportClear(units) { for (const u of units) u.support = null; }
+function supportTick() {
+  for (const u of G.units) { const a = u.support; if (!a) continue; if (u.dead || a.dead || u.down || u.team !== a.team) { u.support = null; continue; }
+    const tgt = a.inV || a; tgt.supByT = G.time; const foe = a.hitFrom && !a.hitFrom.dead && G.time - (a.lastHitT || -99) < 6 ? a.hitFrom : a.target && !a.target.dead ? a.target : null;
+    if (foe && foe.team !== u.team) { if (!u.target || u.target.dead) { u.hitFrom = foe; u.lastHitT = G.time; } u.supFoe = foe; } else u.supFoe = null;
+    if (G.time < (u.supMoveT || 0) || u.busy || u.aid || u.carry || u.inB) continue; const d = dist(u.x, u.y, tgt.x, tgt.y), far = u.kind === 'veh' ? 190 : 130;
+    if (foe && dist(u.x, u.y, foe.x, foe.y) > rangeVs(u, foe) * 0.95) { u.supMoveT = G.time + 2.5; const an = Math.atan2(tgt.y - foe.y, tgt.x - foe.x) + (u.id % 2 ? 0.6 : -0.6); orderMove(u, tgt.x + Math.cos(an) * 60, tgt.y + Math.sin(an) * 60, 'amove'); }   // se porter à portée, de part et d'autre de l'unité soutenue
+    else if (d > far && G.time - u.fireT > 2) { u.supMoveT = G.time + 2.5; const th = foe || threatPoint(tgt), an = Math.atan2(tgt.y - th.y, tgt.x - th.x) + (u.id % 3 - 1) * 0.7; orderMove(u, tgt.x + Math.cos(an) * 70, tgt.y + Math.sin(an) * 70, foe ? 'amove' : 'move'); }
+  }
+}
