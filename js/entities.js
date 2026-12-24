@@ -329,7 +329,7 @@ function shockNear(t) { if (t.sq) t.sq.lostN = (t.sq.lostN || 0) + (t.down ? 0 :
  forNear(t.x, t.y, 95, e => { if (e !== t && e.team === t.team && e.kind === 'inf' && !e.dead && !e.down && dist(e.x, e.y, t.x, t.y) < 95) e.shock = Math.min(1.2, (e.shock || 0) + 0.5); }); }
 function goDown(t) {
   shockNear(t);
-  t.down = true; t.hp = 0; t.bleed = 65; t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
+  t.down = true; t.downT = G.time; t.crawled = 0; t.hp = 0; t.bleed = 65; t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
   if (t.inB) leaveBuilding(t);   // ses camarades le sortent sur le pas de la porte
   releaseCover(t); t.downAng = rand(0, TAU);
   t.stab = false; t.aidId = 0; t.carrier = null; t.bearerId = 0; t.busy = false; t.healT = null; t.fetch = null;
@@ -1310,25 +1310,47 @@ function updateBounds() {
 // ============================================================
 function endAid(u) { const a = u.aid; if (!a) return; const t = a.t; if (t) { if (t.aidId === u.id) t.aidId = 0; if (t.carrier === u) t.carrier = null; } u.aid = null; u.busy = false; }
 // Tout soldat valide secourt un camarade tombé près de lui : il le rejoint, le tire à couvert, puis stoppe le saignement.
+// Le secteur du blessé est-il battu par le feu ? (il vient de tomber, ou le sauveteur est lui-même pris à partie)
+function aidHot(u, e) {
+  if (G.time - (e.downT || -99) < 5 || G.time - (u.fireT || -99) < 2.5 || u.sup > 0.45) return true;
+  let hot = false; forNear(e.x, e.y, 420, o => { if (hot || o.team === e.team || o.dead || o.down || !o.def.weapons || !o.def.weapons.length) return; const tg = o.target; if (tg && !tg.dead && !tg.down && tg.team === e.team && dist(tg.x, tg.y, e.x, e.y) < 110 && G.time - (tg.fireT || -99) < 4) hot = true; });   // un ennemi a pris pour cible quelqu'un tout près de lui
+  return hot;
+}
+function aidScreened(e) { for (const m of G.smokes) if (m.t < m.T - 2 && dist(m.x, m.y, e.x, e.y) < 80) return true; const th = (e.hitFrom && !e.hitFrom.dead) ? e.hitFrom : null; if (!th) return false; const ci = cellIdx(e.x, e.y); return ci >= 0 && cellCover(ci, th.x, th.y) >= 0.4; }
+function aidSmokeHolder(e) { let who = null; forNear(e.x, e.y, 150, o => { if (!who && o.team === e.team && o.kind === 'inf' && !o.dead && !o.down && o.smoke > 0 && dist(o.x, o.y, e.x, e.y) < 140) who = o; }); return who; }
+// Un blessé qui en a la force rampe vers les siens, ou à défaut s'éloigne de la menace
+function crawlDown(u, dt) {
+  if (u.stab || u.carrier || u.inTent || u.bleed < 10 || (u.crawled || 0) > 70) return;
+  u.crawlT = (u.crawlT || 0) - dt; if (u.crawlT <= 0) { u.crawlT = 1.2; let b = null, bd = 230; forNear(u.x, u.y, 230, e => { if (e.team !== u.team || e.kind !== 'inf' || e.dead || e.down) return; const d = dist(u.x, u.y, e.x, e.y); if (d < bd) { bd = d; b = e; } }); u.crawlTo = b; }
+  let tx, ty; const b = u.crawlTo;
+  if (b && !b.dead && !b.down) { if (dist(u.x, u.y, b.x, b.y) < 22) return; tx = b.x; ty = b.y; }
+  else { const th = u.hitFrom && !u.hitFrom.dead ? u.hitFrom : null; if (!th) return; tx = u.x * 2 - th.x; ty = u.y * 2 - th.y; }
+  const d = dist(u.x, u.y, tx, ty) || 1, k = 5.5 * dt, nx = u.x + (tx - u.x) / d * k, ny = u.y + (ty - u.y) / d * k, ci = cellIdx(nx, ny);
+  if (ci >= 0 && !World.block[ci]) { u.x = nx; u.y = ny; u.crawled = (u.crawled || 0) + k; u.downAng = Math.atan2(ty - u.y, tx - u.x); }
+}
 function medNear(t) { for (const e of G.units) if (!e.dead && !e.down && e.team === t.team && (e.def.medic || e.def.medevac || e.def.tent) && dist(e.x, e.y, t.x, t.y) < 420) return true; return false; }
 function aidThink(u, dt, scan) {
   const a = u.aid;
   if (!a) {
     if (!scan || u.busy || G.time < u.manualT || G.time < (u.aidCd || 0) || u.sup > 0.85 || u.def.crew) return;   // couché ou en route vers un abri, on se relève pour un camarade ; cloué au sol, non
-    let best = null, bd = u.sq ? 175 : 120;
-    forNear(u.x, u.y, 240, e => {
+    let best = null, bd = u.sq ? 175 : 120; const calm = G.time - (u.fireT || -99) > 6 && u.sup < 0.2;   // au calme, on va chercher plus loin
+    if (calm) bd = 300;
+    forNear(u.x, u.y, calm ? 330 : 240, e => {
       if (e.team !== u.team || !e.down || e.dead || e.carrier || e.inTent) return;
       if (e.stab && (G.time - (e.fireT || -99) < 6 || G.time - (u.fireT || -99) < 4 || medNear(e))) return;   // stabilisé : on n'y retourne que si aucun infirmier ne viendra et que le coin est calme
       if (e.aidId) { const o = G.byId.get(e.aidId); if (o && !o.dead && !o.down && o.aid && o.aid.t === e) { if (!(o.aid.phase === 'go' && dist(o.x, o.y, e.x, e.y) > 110 && dist(u.x, u.y, e.x, e.y) < 70)) return; endAid(o); o.aidCd = G.time + 4; } }   // un camarade bien plus proche prend le relais d'un sauveteur encore loin
       if (e.medicId) { const m = G.byId.get(e.medicId); if (m && !m.dead && !m.down && m.healT === e && dist(m.x, m.y, e.x, e.y) < 110) return; }   // l'infirmier est là
-      const d = dist(u.x, u.y, e.x, e.y) - (u.sq && e.sq === u.sq ? 60 : 0); if (d < bd) { bd = d; best = e; }
+      const d0 = dist(u.x, u.y, e.x, e.y), d = d0 - (u.sq && e.sq === u.sq ? 60 : 0); if (d >= bd) return;
+      // Sous le feu, on ne court pas à découvert : il faut une corde lancée depuis l'abri, un écran de fumée, ou un blessé déjà abrité
+      if (!e.stab && d0 > 30 && aidHot(u, e) && !(d0 <= 85 && u.inCover >= 0.4) && !aidScreened(e) && !aidSmokeHolder(e)) { G.teams[u.team].aidHeld = (G.teams[u.team].aidHeld || 0) + 1; return; }
+      bd = d; best = e;
     });
     if (!best) return;
     best.aidId = u.id; u.aid = { t: best, phase: 'go', T: 0, rep: 0, again: best.stab }; u.busy = true; u.prone = false; u.coverGo = false; releaseCover(u); u.path = null; u.want = null;
     // Les autres couvrent : feu nourri sur celui qui a touché le blessé, et un fumigène entre le blessé et la menace si l'on est sous le feu
     const foe = best.hitFrom && !best.hitFrom.dead ? best.hitFrom : null, th = foe || threatPoint(best), hot = G.time - (best.lastHitT || -99) < 12 || G.time - (best.fireT || -99) < 4;
     if (hot) { forNear(best.x, best.y, 230, e => { if (e.team === u.team && e !== u && e.kind === 'inf' && !e.dead && !e.down && !e.aid && !e.def.medic && dist(e.x, e.y, best.x, best.y) < 220) { e.supT = G.time + 12; e.supFoe = foe; } });
-      if (dist(best.x, best.y, th.x, th.y) > 70) { if (popSmoke(best, th)) G.teams[u.team].aidSmokes = (G.teams[u.team].aidSmokes || 0) + 1; } }
+      if (dist(best.x, best.y, th.x, th.y) > 70 && !aidScreened(best)) { const h = aidSmokeHolder(best); if (h) { h.smoke--; const dd = dist(best.x, best.y, th.x, th.y) || 1; G.smokes.push({ x: best.x + (th.x - best.x) / dd * 42, y: best.y + (th.y - best.y) / dd * 42, r: 58, t: 0, T: 16, team: u.team, seed: Math.random() }); G.teams[u.team].smokes = (G.teams[u.team].smokes || 0) + 1; G.teams[u.team].aidSmokes = (G.teams[u.team].aidSmokes || 0) + 1; } } }
     return;
   }
   const t = a.t;
@@ -1336,6 +1358,7 @@ function aidThink(u, dt, scan) {
   u.busy = true; const d = dist(u.x, u.y, t.x, t.y);
   if (a.phase === 'go') {
     a.T += dt; if (a.T > 25) { endAid(u); u.aidCd = G.time + 6; return; }
+    if (!a.again && d > 17 && d <= 85 && u.inCover >= 0.4 && aidHot(u, t) && !aidScreened(t)) { a.phase = 'rope'; a.T = 0; u.path = null; u.want = null; t.carrier = u; G.teams[u.team].ropes = (G.teams[u.team].ropes || 0) + 1; return; }
     if (d > 17) { a.rep -= dt; if (a.rep <= 0 && !u.want) { a.rep = 1.5; u.want = { x: t.x, y: t.y }; } return; }
     u.path = null; u.want = null; a.T = 0;
     if (a.again) { a.phase = 'tend'; a.T = 3.5; return; }   // déjà stabilisé : on reprend les soins sur place
@@ -1346,6 +1369,10 @@ function aidThink(u, dt, scan) {
     if (c >= 0) { a.phase = 'drag'; t.carrier = u; u.want = { x: cellX(c), y: cellY(c) }; }
     else if (cur < 0.4 && dth < 420) { const f = nearestFree(Math.floor((t.x + bx * 55) / CELL), Math.floor((t.y + by * 55) / CELL), false); if (f >= 0 && dist(cellX(f), cellY(f), th.x, th.y) > dth + 20) { a.phase = 'drag'; t.carrier = u; u.want = { x: cellX(f), y: cellY(f) }; } else a.phase = 'treat'; }
     else a.phase = 'treat';
+  } else if (a.phase === 'rope') {   // il reste à l'abri et hale le blessé jusqu'à lui
+    a.T += dt; u.path = null; u.want = null; u.ang = Math.atan2(t.y - u.y, t.x - u.x);
+    if (d > 15) { const k = Math.min(d - 14, 15 * dt), nx = t.x + (u.x - t.x) / d * k, ny = t.y + (u.y - t.y) / d * k, ci = cellIdx(nx, ny); if (ci >= 0 && !World.block[ci]) { t.x = nx; t.y = ny; } else a.T += dt * 3; }
+    if (d <= 16 || a.T > 11) { t.carrier = null; if (d <= 30) { a.phase = 'treat'; a.T = 0; } else { endAid(u); u.aidCd = G.time + 4; } }
   } else if (a.phase === 'drag') {
     a.T += dt; const k = Math.min(1, dt * 8); t.x += (u.x - Math.cos(u.ang) * 13 - t.x) * k; t.y += (u.y - Math.sin(u.ang) * 13 - t.y) * k;
     if ((!u.path && !u.want) || a.T > 14) { u.path = null; u.want = null; t.carrier = null; a.phase = 'treat'; a.T = 0; }

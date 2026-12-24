@@ -373,6 +373,18 @@ WT.scenarios = [
     return { ok: !v.dead && tAid >= 0 && tAid <= 6 && tStab > 0 && recul >= 15 && tirsAvant >= 8 && pertes <= 2,
       detail: `blessé à 42 px devant l’escouade, deux mitrailleuses à 230 px : secours parti à ${tAid} s, pris en charge à ${tDrag} s, ${v.dead ? 'mort à ' + tMort + ' s' : tStab > 0 ? 'stabilisé à ' + tStab + ' s' : 'non stabilisé'}${tRel >= 0 ? ', remis debout par son camarade à ' + tRel + ' s (aucun infirmier à portée)' : ''}, tiré de ${recul} px vers l’arrière ; ${tirsAvant} tirs de couverture dans les 10 premières secondes, ${fum} fumigène(s), ${aides.size} sauveteur(s), ${pertes} autre(s) hors de combat sur 5` };
   } },
+  { id: 'secours_retenu_sous_le_feu', titre: 'Sans fumigène ni abri, on attend l’accalmie pour aller chercher le blessé', seed: 709, run() {
+    const L = WT.openLine(300); if (!L) return { ok: false, detail: 'aucune ligne dégagée' };
+    const us = ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner'].map((ty, k) => WT.spawn(ty, 0, L.x - 10 - (k % 2) * 14, L.y - 32 + k * 16, true)); makeSquad(0, us); for (const u of us) u.smoke = 0;
+    const foes = [-30, 30].map(dy => { const f = WT.spawn('machinegunner', 1, L.x + 275, L.y + dy, true); f.hp = f.maxHp = 9e5; f.manualT = 1e9; f.holdPos = true; return f; });
+    WT.run(4); const v = us[1]; v.x = L.x + 60; v.y = L.y; goDown(v); v.hitFrom = foes[0]; v.lastHitT = G.time; const x0 = v.x;
+    let dAid = -1, tA = -1, corde = false, tF = G.time; for (let i = 0; i < 24; i++) { WT.run(0.5); const r = us.find(u => u.aid && u.aid.t === v); if (r && dAid < 0) { dAid = Math.round(dist(r.x, r.y, v.x, v.y)); tA = +(G.time - tF).toFixed(1); corde = r.aid.phase === 'rope'; } }   // douze secondes sous le feu
+    const rampe = Math.round(x0 - v.x), retenus = G.teams[0].aidHeld || 0, touches = us.filter(u => u !== v && WT.out(u)).length;
+    for (const f of foes) { f.holdFire = true; f.target = null; } let tAid = -1; const t1 = G.time;   // l'ennemi cesse le feu
+    for (let i = 0; i < 40 && tAid < 0; i++) { WT.run(0.5); if (us.some(u => u.aid && u.aid.t === v) || v.stab || !v.down) tAid = +(G.time - t1).toFixed(1); }
+    return { ok: retenus > 0 && rampe >= 20 && !v.dead && (dAid < 0 || dAid <= 45 || corde) && touches <= 1 && tAid >= 0 && tAid <= 9,
+      detail: `blessé à 60 px devant, deux mitrailleuses, aucun fumigène : sous le feu, ${retenus} départs retenus ; le blessé rampe de ${rampe} px vers les siens ; ${dAid < 0 ? 'personne ne sort pendant les 12 s de feu' : 'un camarade le prend en charge à ' + tA + ' s, quand il n’est plus qu’à ' + dAid + ' px' + (corde ? ' (à la corde)' : '')}, ${touches} autre(s) touché(s) ; feu ennemi coupé : ${dAid < 0 ? 'secours parti ' + tAid + ' s plus tard' : 'soins poursuivis'}` };
+  } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';
     try { draw(); } catch (e) { err = String(e); }
