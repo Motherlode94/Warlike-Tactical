@@ -245,10 +245,9 @@ function initTouch() {
     else { const ob = pickBuilding(w.x, w.y), g = ob ? liveGarrison(ob).filter(m => m.team === G.view) : []; selectUnits(g.length ? g.slice() : [], false, true); }
     UI.lastClick = now; UI.lastType = u ? u.type : null;
   }
-  cv.addEventListener('touchstart', e => {
-    e.preventDefault(); setTouch(); Sfx.init(); if (!G.teams.length) return;
-    if (e.touches.length >= 2) { cancel(); T.pinch = pinchOf(e); return; }
-    const t = e.touches[0], w = toWorld(t.clientX, t.clientY), o = T.one = { x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, w, moved: false, kind: 'pan' };
+  // Début d'un toucher. Sert aussi quand un doigt « réapparaît » ailleurs sans que l'on ait vu le précédent se lever.
+  const begin = (t, ts) => {
+    const w = toWorld(t.clientX, t.clientY), o = T.one = { x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, w, moved: false, kind: 'pan', ts };
     if (G.over) return;
     if (UI.mode === 'trench') { o.kind = 'stroke'; UI.stroke = { cells: [] }; strokeAdd(w); }
     else if (UI.mode === 'place' || UI.mode === 'strike') { o.kind = 'aim'; UI.mouse.x = o.x; UI.mouse.y = o.y; }
@@ -258,6 +257,11 @@ function initTouch() {
       if (hasMob() && !pickUnit(w.x, w.y, false) && !pickBuilding(w.x, w.y)) { o.kind = 'face'; UI.rd = { w, x0: o.x0, y0: o.y0, ang: null }; R.preview = previewSlots(myUnits(), w.x, w.y, null); }
       else o.kind = 'ctx';
     }, 380);
+  };
+  cv.addEventListener('touchstart', e => {
+    e.preventDefault(); setTouch(); Sfx.init(); if (!G.teams.length) return;
+    if (e.touches.length >= 2) { cancel(); T.pinch = pinchOf(e); return; }
+    cancel(); begin(e.touches[0], e.timeStamp);
   }, { passive: false });
   cv.addEventListener('touchmove', e => {
     e.preventDefault(); if (!G.teams.length) return; const c = G.cam;
@@ -265,7 +269,11 @@ function initTouch() {
       const p = pinchOf(e), q = T.pinch; c.x -= (p.x - q.x) / c.z; c.y -= (p.y - q.y) / c.z;
       const before = toWorld(p.x, p.y); c.z = clamp(c.z * p.d / q.d, 0.45, 2.2); const after = toWorld(p.x, p.y); c.x += before.x - after.x; c.y += before.y - after.y; T.pinch = p; return;
     }
-    const o = T.one, t = e.touches[0]; if (!o || !t) return;
+    let o = T.one; const t = e.touches[0]; if (!t) return;
+    // Un saut de plus de 120 px après un quart de seconde sans nouvelle n'est pas un glissement : la fin du toucher précédent s'est perdue
+    // (navigateur saturé). On repart d'un toucher neuf à cet endroit au lieu de faire bondir la caméra ou de valider un ordre.
+    if (!o || (e.timeStamp - o.ts > 250 && Math.hypot(t.clientX - o.x, t.clientY - o.y) > 120)) { cancel(); begin(t, e.timeStamp); return; }
+    o.ts = e.timeStamp;
     if (!o.moved && Math.hypot(t.clientX - o.x0, t.clientY - o.y0) > 10) { o.moved = true; if (o.kind === 'pan') clearTimeout(o.timer); }
     if (o.kind === 'pan') { if (o.moved) { c.x -= (t.clientX - o.x) / c.z; c.y -= (t.clientY - o.y) / c.z; } }
     else if (o.kind === 'stroke') strokeAdd(toWorld(t.clientX, t.clientY));
