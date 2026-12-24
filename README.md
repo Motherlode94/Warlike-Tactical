@@ -510,6 +510,84 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Relief, équipages, coordination et IA de mission — version 0.20.0
+
+Sept lots, chacun dans son fichier. Tout reste du RTS : on affecte, on ordonne, on ne pilote rien.
+
+### Relief (WT.06.RELIEF, `js/relief.js`) — lot isolé
+
+Choix « Relief : Collines » à l'accueil, carte « Collines » dans le configurateur. Les cartes plates et les missions ne changent pas : sans relief, le moteur suit exactement les mêmes chemins de code qu'avant.
+
+- **Terrain** : collines, crêtes nord-sud, vallées, fossés, talus (infranchissables aux véhicules) et à-pics (infranchissables à tous), symétriques d'est en ouest, tirés de la graine. Poste de commandement, rivière et routes restent praticables ; la génération vérifie que tout reste accessible.
+- **Vue et tir** : une crête coupe la ligne de vue et le tir direct, dans les deux sens. Une cible juste derrière la crête reçoit un abri de 0,5. Une unité dans un bâtiment voit de 3 m plus haut.
+- **Observation** : + 2 % de portée de vue par mètre de surplomb, jusqu'à + 30 % ; − 10 % au plus vers le haut.
+- **Déplacement** : montée plus lente (véhicules davantage) et plus fatigante ; le calcul de trajet préfère contourner une pente raide.
+- **Affichage** : estompage, courbes de niveau tous les 4 m, hachures sur talus et à-pics, repris par la mini-carte ; l'altitude s'affiche dans l'état de l'unité.
+- **Sauvegarde** : le relief revient à l'identique au rechargement.
+- **Limites** : une seule carte à relief ; les tirs indirects passent par-dessus sans calcul ; pas de bonus de portée de tir en hauteur ; courbes de niveau en escalier.
+
+### Équipages (WT.06.CREW, `js/crew.js`)
+
+- **Sièges** : conducteur, tireur, chef (deux ou trois selon le véhicule). Panneau « Cmdt », onglet Équipages : un bouton par siège (✓ valide, ✚ blessé, — vide).
+- **Pertes** : un coup pénétrant peut blesser ou tuer un membre (4 à 35 % selon la force du coup, 74 cas sur 400 à 20 % de la coque).
+- **Conséquences** : sans conducteur le véhicule ne roule plus, sans tireur il ne tire plus, sans chef il voit à 80 %.
+- **Affectation automatique** (débrayable par véhicule) : le chef, sinon le tireur, prend le poste vital ; l'échange immobilise quatre secondes.
+- **Relève sans abandon** : « Compléter » envoie les fantassins libres les plus proches ; un blessé relevé est déposé à terre pour les infirmiers. À l'arrêt et au calme, les blessés sont sortis d'eux-mêmes.
+- **Transfert** : toucher un siège valide avec un autre véhicule sélectionné y envoie ce membre ; sinon il descend.
+- **Plus aucun valide** : le véhicule reste sur place et peut être repris.
+- L'IA complète ses équipages toutes les vingt secondes.
+
+### Coordination (WT.06.COORD, `js/coord.js`)
+
+Groupe « Coordination » du bandeau d'ordres ; un groupe est une escouade complète, les véhicules isolés ou les fantassins isolés de la sélection.
+
+- **Synchro** : chaque groupe gagne un point de rassemblement à 260 px de l'objectif, attend les autres (75 s au plus), puis tous partent ensemble.
+- **Bonds** : un groupe avance de 170 px pendant que les autres s'abritent et l'appuient, puis on alterne.
+- **Repli** : même mécanique vers l'arrière, sans s'arrêter pour combattre.
+- **Annulation** : un autre ordre retire un groupe du plan, qui continue ; « Annuler » arrête tout.
+- **Adaptation** : un groupe détruit ou immobilisé n'est plus attendu.
+- Mesure du scénario : deux escouades parties à 320 px d'écart arrivent à 5 s d'intervalle sans coordination, à 1 s avec.
+
+### IA orientée mission (WT.07.A, `js/aimission.js`)
+
+Une mission peut donner une directive à chaque camp : escorter, détruire, se replier, secourir, capturer plusieurs positions ensemble, défendre avec réserve, chercher l'adversaire. Sans directive, l'IA garde son comportement habituel. Aucune force ni règle de combat n'a été modifiée.
+
+- **Convoi** : il attend son escorte, roule à l'allure des fantassins, s'arrête devant une menace, choisit entre la route directe, les points de contrôle et deux détours par les flancs.
+- **Repli** : marche sans chercher le combat ; les isolés suivent.
+- **Capture simultanée** : rassemblement à 250 px de chaque position, départ commun.
+- **Défense** : la dernière escouade reste en réserve et ne monte que si la position est débordée.
+- **Conservation des forces** : une escouade réduite à deux hommes rejoint la plus proche.
+- **Directives posées** : les cinq missions d'événement à objectif propre. Les quatre missions de campagne et « Première ligne » gardent l'IA générale.
+
+Sondage, IA dans le camp du joueur, graines 7, 21 et 33 (0.19 → 0.20) : Noël 1 → 2 sur 3 ; Minuit moins une 0 → 3 sur 3 ; Dégel 0 → 1 sur 3 ; Rose des sables 0 → 1 sur 3 ; Nuit sans lune 3 sur 3 en une minute ; Première ligne 3 sur 3. « Nuit sans lune » est trop courte : les blessés sont relevés et ramenés avant que l'ennemi n'arrive. Rien n'a été réglé pour viser un taux.
+
+### Évacuation médicale (WT.06.MED, `js/medical.js`)
+
+- **Triage** : urgent (moins de 40 s à vivre), grave, stabilisé. Infirmiers et ambulances vont d'abord aux urgents ; une ambulance ne va sous le feu que pour un urgent. Croix rouge, orange ou verte sur chaque blessé ; décompte dans le panneau « Cmdt ».
+- **Poste de secours avancé** : ordre « Poste avancé » sur une ambulance. Elle reçoit six blessés au plus et les remet sur pied en 22 s (tente 9 s, poste de commandement 16 s). Un ordre de mouvement lève le poste.
+- **Reprise** : l'infirmier retourne à son poste ou reprend sa route après les soins.
+- Inchangé : soins sur place, brancardiers, capacité de l'ambulance (trois), tentes.
+
+### Convois logistiques (WT.06.LOG, `js/logconvoy.js`)
+
+- **Itinéraire** : un camion en mission évite une route où des ennemis ont été repérés (réévalué toutes les 20 s) ; vaut pour le joueur comme pour l'IA.
+- **Unités isolées** : priorité × 1,3 dans la file.
+- **IA** : escorte par des unités libres (un véhicule armé ou trois fantassins), mise en colonne de deux camions qui partent du même côté, relève des escortes à la fin.
+- Limite : l'IA n'escorte qu'avec des unités hors escouade ; elle n'en détache pas d'une escouade engagée.
+
+### Interface (WT.06.UI)
+
+- **Taille des commandes** : Auto, Petite, Normale, Grande (panneau « Cmdt », onglet Réglages), gardée dans le navigateur. En automatique, un écran de moins de 380 px passe en petite taille.
+- **Groupes repliables** : toucher le nom d'un groupe du bandeau d'ordres le replie ; Posture, Secteur et Coordination sont repliés d'office sur petit écran.
+- **État de l'unité** : sièges d'équipage, altitude, plan coordonné en cours.
+
+### Mesures
+
+- 69 scénarios sur 69 (63 rejoués, 6 nouveaux), chacun joué deux fois.
+- 40 parties IA contre IA, carte plate : 648 s en moyenne (605 en 0.19), victoires 14 / 26 (16 / 24), mortalité à terre 30,0 % (30,2 %), 0,21 ms par pas.
+- **Point ouvert** : le camp rouge gagne 50 parties sur 80 sur les deux dernières séries. L'écart n'est pas expliqué.
+- Interface vérifiée en émulation (PC 1366 × 768, téléphone portrait et paysage, petit écran 340 × 640), pas sur appareil.
+
 ## Finalisation de WT.06 et missions d'événement — version 0.19.0
 
 ### Couvert et postures (WT.06e)
