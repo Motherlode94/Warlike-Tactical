@@ -166,10 +166,10 @@ function combat(u, dt) {
     fireWeapon(u, i, w, t, d, a, cover, hx, hy);
   }
   // grenades : on déloge l'ennemi retranché
-  if (u.grenades > 0 && !u.inV && t.kind === 'inf' && d > 55 && d < 175 && G.time > u.grenT && !u.moving && (t.inCover > 0.3 || Math.random() < 0.15) && !(losDone ? blocked : ray(u.x, u.y, t.x, t.y, u.obsId, t.obsId).blocked)) {
+  if (u.grenades > 0 && !u.inV && t.kind === 'inf' && d > 45 && d < 115 && G.time > u.grenT && !u.moving && (t.inCover > 0.3 || Math.random() < 0.15) && !(losDone ? blocked : ray(u.x, u.y, t.x, t.y, u.obsId, t.obsId).blocked)) {
     u.grenades--; u.grenT = G.time + rand(7, 11);
     const tx = t.x + rand(-14, 14), ty = t.y + rand(-14, 14);
-    G.projs.push({ kind: 'grenade', x: u.x, y: u.y, sx: u.x, sy: u.y, tx, ty, team: u.team, owner: u, dmg: 120, ap: 0, splash: 48, t: 0, T: 0.55 + d / 260 });
+    G.projs.push({ kind: 'grenade', x: u.x, y: u.y, sx: u.x, sy: u.y, tx, ty, team: u.team, owner: u, dmg: 100, ap: 0, splash: 42, t: 0, T: 0.55 + d / 260 });
     forNear(tx, ty, 70, e => {   // les soldats visés tentent de s'écarter
       if (e.kind !== 'inf' || e.dead || e.down || e.team === u.team || e.prone || Math.random() > 0.55 || dist(e.x, e.y, tx, ty) > 60) return;
       const aa = Math.atan2(e.y - ty, e.x - tx) + rand(-0.5, 0.5), nx = e.x + Math.cos(aa) * 58, ny = e.y + Math.sin(aa) * 58, ci = cellIdx(nx, ny);
@@ -244,7 +244,7 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air, from) {
       let f = 1 - 0.7 * clamp(d / splash, 0, 1);
       if (e.inB) f *= 0.45;
       else if (e.order && e.order.type === 'escort') { const v = e.order.v; if (v && !v.dead && v.def.armor >= 1 && dist(e.x, e.y, v.x, v.y) < v.r + 50 && segPt(x, y, e.x, e.y, v.x, v.y) < Math.min(v.r, 30) * 0.85) f *= 0.4; }   // la caisse arrête le souffle et les éclats
-      if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (z > 0.3) f *= (1 - z * 0.85); else if (e.prone) f *= 0.7; e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }
+      if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (z > 0.3) f *= (1 - z * 0.85); else { if (e.inCover > 0.3) f *= 1 - 0.5 * e.inCover; if (e.prone) f *= 0.65; } e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }   // un muret ou des sacs de sable arrêtent une partie des éclats, se plaquer au sol aussi
       if (e.team === team) f *= 0.5;
       damage(e, dmg * f * armorMult(Math.max(0, ap - 1), e.def.armor), owner, true, from || { x, y });   // le souffle frappe le côté tourné vers l'explosion
     });

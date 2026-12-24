@@ -421,10 +421,11 @@ function initCheat() {
   const sel = $('ch-unit'), ks = Object.keys(UNITS).filter(k => { const d = UNITS[k]; return d.kind !== 'squad' && d.kind !== 'struct' && !d.strike && !d.mine && k !== 'site'; });
   sel.innerHTML = ['inf', 'veh', 'air'].map(kd => `<optgroup label="${{ inf: 'Infanterie', veh: 'Véhicules', air: 'Aérien' }[kd]}">` + ks.filter(k => UNITS[k].kind === kd).map(k => `<option value="${k}">${UNITS[k].name}</option>`).join('') + '</optgroup>').join('');
   $('cheat').addEventListener('click', e => {
-    const b = e.target.closest('[data-c]'); if (!b || !G.teams.length) return; const a = b.dataset.c, C = G.cheat, T = G.teams[G.view]; C.used = true;
+    const b = e.target.closest('[data-c]'); if (!b || !G.teams.length) return; const a = b.dataset.c, C = G.cheat, T = G.teams[G.view], wasUsed = C.used; C.used = true;
     const tog = k => { C[k] = !C[k]; b.classList.toggle('on', C[k]); };
     if (a === 'supply') T.supply += 1000;
     else if (a === 'fast' || a === 'god' || a === 'ammo' || a === 'strike' || a === 'freeze') tog(a);
+    else if (a === 'fps') { UI.showFps = !UI.showFps; b.classList.toggle('on', UI.showFps); $('fps').classList.toggle('hidden', !UI.showFps); C.used = wasUsed; }
     else if (a === 'reveal') { G.reveal = !G.reveal; b.classList.toggle('on', G.reveal); }
     else if (a === 'heal') { for (const u of G.units) if (!u.dead && u.team === G.view) { u.hp = u.def.hp; u.sup = 0; u.immob = u.engine = u.gunOut = false; if (u.down) revive(u); } }
     else if (a === 'spawn') {
@@ -577,7 +578,8 @@ function updateObs() {
 }
 function updateHud(dt) {
   updateObs();
-  if (typeof PERF !== 'undefined' && PERF.fps < 22 && PERF.q <= 0.5 && !R.dprCap && (R.lowT = (R.lowT || 0) + dt) > 3) { R.dprCap = 1; resize(); }   // toujours lent une fois les effets réduits : on peint moins de pixels
+  if (typeof PERF !== 'undefined' && PERF.fps < 22 && PERF.q <= 0.5 && (R.dprCap || 9) > 0.75 && (R.lowT = (R.lowT || 0) + dt) > (R.dprCap ? 6 : 3)) { R.dprCap = R.dprCap ? 0.75 : 1; R.lowT = 0; resize(); }   // deux crans : un point par pixel d'écran, puis trois quarts
+  if (UI.showFps && (UI.fpsT = (UI.fpsT || 0) - dt) <= 0) { UI.fpsT = 0.5; $('fps').textContent = Math.round(PERF.fps) + ' images/s · ' + G.units.length + ' unités · calcul ' + PERF.sim.toFixed(1) + ' ms · effets ' + Math.round(PERF.q * 100) + ' % · résolution ×' + R.dpr.toFixed(2); }   // toujours lent une fois les effets réduits : on peint moins de pixels
   if (UI.isTouch && (UI.railT = (UI.railT || 0) - dt) <= 0) { UI.railT = 0.3; updateRail(); }
   if (UI.isTouch) { const k = (UI.mode === 'place' ? 'p' : UI.mode === 'strike' ? 's' : '') + (UI.boxSel ? 'b' : '') + (UI.mode ? 'm' : ''); if (k !== UI.tbK) { UI.tbK = k; const tb = $('tbar'); tb.classList.toggle('aim', UI.mode === 'place' || UI.mode === 'strike'); tb.classList.toggle('plc', UI.mode === 'place'); tb.querySelector('[data-t=box]').classList.toggle('on', !!UI.boxSel); tb.querySelector('[data-t=ok]').textContent = UI.mode === 'strike' ? 'Tirer' : 'Poser'; } }
   if (!UI.rd) {   // aperçu au survol d'une formation : places autour du centre actuel, face à la direction moyenne du groupe

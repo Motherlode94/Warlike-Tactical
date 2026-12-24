@@ -10,7 +10,7 @@
 <title>Warlike Tactical</title>
 <meta name="claude:search" content="Warlike Tactical est un jeu de stratégie temps réel 2D en vue de dessus, jouable au clavier et à la souris. Le joueur commande l’équipe bleue : infanterie qui se met à couvert seule, blindés, drones, hélicoptères, construction de défenses et ravitaillement, contre une IA rouge. Style cartoon militaire sur champ de bataille destructible. RTS tactique moderne dans l’esprit de Defilade.">
 <link rel="icon" href="assets/rts/tank.png">
-<link rel="stylesheet" href="css/style.css?v=12241144">
+<link rel="stylesheet" href="css/style.css?v=12241147">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -41,9 +41,10 @@
   </div>
   <div id="cheat" class="hidden">
     <h4>Table de triche <button data-c="close">✕</button></h4>
-    <div class="cg"><button data-c="supply">+1000 ravitaillement</button><button data-c="fast">Production instantanée</button><button data-c="reveal">Carte révélée</button><button data-c="god">Invincible</button><button data-c="ammo">Munitions infinies</button><button data-c="strike">Frappes toujours prêtes</button><button data-c="freeze">Geler l’IA</button><button data-c="heal">Soigner et réparer</button><button data-c="points">Prendre tous les points</button><button data-c="kill">Tuer la sélection</button><button data-c="nuke">Détruire l’ennemi à l’écran</button><button data-c="speed">Vitesse ×1</button><button data-c="view">Jouer le camp : bleu</button><button data-c="win">Victoire</button><button data-c="lose">Défaite</button></div>
+    <div class="cg"><button data-c="supply">+1000 ravitaillement</button><button data-c="fast">Production instantanée</button><button data-c="reveal">Carte révélée</button><button data-c="fps">Afficher images/s</button><button data-c="god">Invincible</button><button data-c="ammo">Munitions infinies</button><button data-c="strike">Frappes toujours prêtes</button><button data-c="freeze">Geler l’IA</button><button data-c="heal">Soigner et réparer</button><button data-c="points">Prendre tous les points</button><button data-c="kill">Tuer la sélection</button><button data-c="nuke">Détruire l’ennemi à l’écran</button><button data-c="speed">Vitesse ×1</button><button data-c="view">Jouer le camp : bleu</button><button data-c="win">Victoire</button><button data-c="lose">Défaite</button></div>
     <div class="cs"><select id="ch-unit"></select><select id="ch-team"><option value="0">Bleu</option><option value="1">Rouge</option><option value="2">Jaune</option><option value="3">Violet</option></select><select id="ch-n"><option>1</option><option>5</option><option>10</option></select><button data-c="spawn">Faire apparaître au centre de l’écran</button></div>
   </div>
+  <div id="fps" class="hidden"></div>
   <div id="rail"></div>
   <div id="tbar">
     <button data-t="ok" class="cf go">Poser</button><button data-t="rot" class="cf rt">Pivoter</button>
@@ -130,13 +131,13 @@
   </div>
 </div>
 
-<script src="js/defs.js?v=12241144"></script>
-<script src="js/util.js?v=12241144"></script>
-<script src="js/world.js?v=12241144"></script>
-<script src="js/entities.js?v=12241144"></script>
-<script src="js/commander.js?v=12241144"></script>
-<script src="js/render.js?v=12241144"></script>
-<script src="js/ui.js?v=12241144"></script>
-<script src="js/main.js?v=12241144"></script>
+<script src="js/defs.js?v=12241147"></script>
+<script src="js/util.js?v=12241147"></script>
+<script src="js/world.js?v=12241147"></script>
+<script src="js/entities.js?v=12241147"></script>
+<script src="js/commander.js?v=12241147"></script>
+<script src="js/render.js?v=12241147"></script>
+<script src="js/ui.js?v=12241147"></script>
+<script src="js/main.js?v=12241147"></script>
 </body>
 </html>

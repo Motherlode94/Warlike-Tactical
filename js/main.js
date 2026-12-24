@@ -15,6 +15,7 @@ const MODE_NOTES = { classic: 'Deux camps. Tenez les points, montez votre armée
 function startGame() {
   const demo = params.has('demo') || !!Main.demo;
   initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: params.get('mode') || Main.mode || 'classic', weather: params.get('weather') || Main.weather || 'clear' });
+  if (params.has('fps')) { UI.showFps = true; $('fps').classList.remove('hidden'); }
   $('wx').className = 'wx-' + G.weather; toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
   G.observer = demo;   // IA contre IA : le joueur regarde, il ne commande pas
   $('obs-note').classList.toggle('hidden', !demo);
