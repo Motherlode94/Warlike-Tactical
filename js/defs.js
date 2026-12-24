@@ -4,7 +4,7 @@
 // ============================================================
 const CELL = 24, GW = 160, GH = 100;
 const WORLD_W = CELL * GW, WORLD_H = CELL * GH;
-const WT_VERSION = '0.12.0';   // 0.12 : tableau de bord logistique ; 0.11 : missions et carte aérodrome ; 0.10.1 : correction des secours
+const WT_VERSION = '0.13.0';   // 0.13 : endurance, fatigue, moral, stress, cohésion ; stocks des dépôts ; 0.12 : tableau de bord logistique ; 0.11 : missions
 const TEAM_COLORS = ['#4aa3ff', '#ff5546', '#f2c230', '#b56be8'], TEAM_DARK = ['#1b5aa3', '#a32a28', '#9a7a12', '#6d3aa0'], TEAM_NAMES = ['Bleu', 'Rouge', 'Jaune', 'Violet'];
 
 // Armes. ap = pénétration, aa = efficacité anti-aérienne (0 = impossible)

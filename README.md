@@ -354,6 +354,48 @@ Bouton « Logis. » dans la barre du haut, ou touche L. Une seule fenêtre : à 
 
 La feuille de route complète est dans `ROADMAP.md`.
 
+## Endurance, fatigue, moral, stress et cohésion (WT.05) — version 0.13.0
+
+Quatre grandeurs par soldat, distinctes de la suppression qui existait déjà. Règles dans `js/condition.js`.
+
+| Grandeur | Monte ou baisse avec | Effet |
+|---|---|---|
+| Souffle | Se vide en courant (sprint × 2,6, marche × 0,35 ; gué, blés, blessure, arme lourde, blessé porté). Revient en 40 s à l'arrêt. | Sous 25 % : plus de sprint, allure × 0,82. Sous 8 % : × 0,62. Précision × 0,88 sous 30 %. |
+| Fatigue | S'accumule au combat et en déplacement, sur toute l'opération. Ne part qu'au repos, trois fois plus vite près du QG ou d'une tente. | Jusqu'à −18 % de précision et −15 % d'allure ; ralentit le retour du souffle. |
+| Stress | Monte sous la suppression et à la vue des pertes. Redescend au calme, plus vite près du chef. | Pèse sur le moral et sur le refus d'avancer. |
+| Moral | Glisse lentement vers une cible faite de causes nommées : pertes de l'escouade, blessure, isolement, alliés proches, munitions, chef, officier, stress, fatigue, combat prolongé, points tenus. | Bas : refus plus fréquents. Très bas sous le feu : panique. |
+| Suppression | Tirs et explosions proches ; retombe en quelques secondes. | Précision, allure, mise à couvert (inchangé). |
+
+- **États** : vigilant, engagé, fatigué, épuisé, sous pression, désorganisé, paniqué, en repli, en récupération. Chacun affiche sa cause.
+- **Panique** : rare (moins d'une par partie en moyenne), jamais sous ordre impératif, sept secondes. L'ordre du joueur est repris ensuite.
+- **Cohésion d'escouade** : dispersion, pertes, présence du chef. Le chef est le plus gradé ; s'il tombe, l'escouade reste huit secondes sans chef puis le suivant prend la suite. Un isolé sans ordre rejoint les siens.
+- **Repos** : bouton « Repos » (le souffle et la fatigue reviennent plus vite ; un ordre ou un tir y met fin). L'IA met au repos une escouade épuisée au lieu de la relancer.
+- **Interface** : cinq jauges et la cause dans le panneau de sélection, pour un soldat ou pour le groupe ; point de couleur sur les soldats en difficulté ; bouton « Filtre » pour un anneau par soldat ; une alerte par escouade et par minute au plus.
+- Personne ne meurt d'une jauge, aucun bonus de protection. Une sauvegarde 0.12.0 se recharge : les jauges partent de leurs valeurs par défaut.
+
+Comparaison sur 40 parties IA contre IA, mêmes graines (`tools/` : `stat2`) :
+
+| | 0.12.0 | 0.13.0 |
+|---|---|---|
+| Durée moyenne | 586 s | 679 s |
+| Victoires bleu / rouge | 18 / 22 | 17 / 23 |
+| Pertes par partie, bleu / rouge | 31,9 / 32,6 | 36,7 / 37,4 |
+| Relevés / morts à terre | 48,7 % / 29,0 % | 49,7 % / 29,6 % |
+| Replis d'escouade par partie | 11,5 | 13,3 |
+| Refus d'avancer par partie | 1,1 | 1,6 |
+| Paniques / mises au repos par partie | — | 0,8 / 0,8 |
+| Missions de ravitaillement par partie | 7,7 | 8,9 |
+| Calcul par pas | 0,113 à 0,125 ms | 0,136 à 0,157 ms |
+
+Part du temps passé dans chaque état (6 parties) : vigilant 56 %, engagé 16 %, en récupération 10 %, sous pression 7 %, fatigué 6 %, épuisé 2 %, désorganisé 2 %, en repli 1 %.
+
+### Stocks des dépôts et comptes (compléments WT.04c)
+
+- Chaque dépôt a son stock (le QG est aujourd'hui le seul dépôt) : 1 500 au départ, 3 000 au plus, +200 par convoi arrivé. Les camions y chargent, et pas plus qu'il n'y a.
+- L'historique note les quantités réellement livrées (munitions, carburant).
+- Comptabilité vérifiée par un scénario : entrées = stocks + chargé + perdu ; dotation + chargé = à bord + livré + perdu. Écart nul, camions détruits et capturés compris.
+- Sur 40 parties, le stock n'a jamais manqué : les résultats sont identiques à ceux de la 0.12.0, au tir près.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

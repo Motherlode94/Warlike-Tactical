@@ -14,8 +14,9 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.04a | Carburant | Fait | 0.9 |
 | WT.04b | Ravitaillement manuel et autonome | Fait | 0.10.0 |
 | WT.04c | Interface logistique | Fait | 0.12.0 |
-| WT.05 | Endurance, fatigue et moral | Suivant | 0.13.0 |
-| WT.06 | Contrôle direct (soldat, véhicules ; tactile, clavier-souris, manette) | À faire | |
+| WT.05 | Endurance, fatigue, moral, stress, cohésion | Fait | 0.13.0 |
+| WT.06 | Contrôle direct (soldat, véhicules ; tactile, clavier-souris, manette) | Suivant | 0.14.0 |
+| WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | À faire | |
 | WT.11 | Vétérans persistants | À faire | |
 | WT.12 | Points de commandement (monnaie locale, jamais d'argent réel) | À faire | |
@@ -32,8 +33,8 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 
 - **Aucune plateforme n'est certifiée.** Les essais tactiles sont émulés ; Firefox, Edge, Chrome Android et Samsung Internet n'ont pas été essayés.
 - **Mortalité à terre : 31,7 %** sur 90 parties. La cible de 25 % reste un objectif d'amélioration, à reprendre avec WT.13, sans réduire les dégâts.
-- **Équilibrage des missions**, sondé en laissant l'IA jouer le camp du joueur sur six graines : mission 1 gagnée 2 fois sur 6, mission 3 gagnée 6 fois sur 6. Aucune n'a été jouée à la main. Rien n'a été réglé pour viser un taux de victoire.
-- La partie Observer ne se termine pas toujours dans les quinze minutes du script d'essai.
+- **Équilibrage des missions** : mission 1 inchangée en attendant des essais humains. Mission 3, essai d'une garnison qui tient ses positions (30 graines, IA dans le camp du joueur) : 26 victoires sur 30 contre 25 sans, durée médiane 291 s contre 298 s. Pas de différence : le comportement actuel est conservé, l'essai reste disponible (`G.expGarrison`).
+- **Dépôts** : le QG est le seul dépôt. Les dépôts avancés et les transferts entre dépôts sont le lot WT.04d.
 
 ## Certification de chaque version
 
