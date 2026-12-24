@@ -329,7 +329,7 @@ function shockNear(t) { if (t.sq) t.sq.lostN = (t.sq.lostN || 0) + (t.down ? 0 :
  forNear(t.x, t.y, 95, e => { if (e !== t && e.team === t.team && e.kind === 'inf' && !e.dead && !e.down && dist(e.x, e.y, t.x, t.y) < 95) e.shock = Math.min(1.2, (e.shock || 0) + 0.5); }); }
 function goDown(t) {
   shockNear(t);
-  t.down = true; t.hp = 0; t.bleed = 55; t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
+  t.down = true; t.hp = 0; t.bleed = 65; t.treat = 0; t.path = null; t.want = null; t.order = null; t.target = null; t.moving = false; t.prone = false;
   if (t.inB) leaveBuilding(t);   // ses camarades le sortent sur le pas de la porte
   releaseCover(t); t.downAng = rand(0, TAU);
   t.stab = false; t.aidId = 0; t.carrier = null; t.bearerId = 0; t.busy = false; t.healT = null; t.fetch = null;
@@ -456,7 +456,7 @@ function coverThink(u) {
 // À l'abri mais incapable de tirer (pas de cible, hors de portée, ligne de tir masquée) alors qu'un ennemi est en vue :
 // on ne reste pas là. On gagne un poste d'où l'on voit et d'où l'on porte, sans quitter le secteur.
 function engageThink(u) {
-  if (u.holdPos) return false;
+  if (u.holdPos || u.hp < u.maxHp * 0.35) return false;   // tenir la position ; ou trop amoché pour aller chercher le tir
   if (G.time < (u.engT || 0) || !u.def.weapons.length || u.def.medic || u.def.engineer || u.aid || u.carry) return false; u.engT = G.time + 1.6 + Math.random() * 0.8;
   const st = stNow(u), o = u.order, escStop = st === 'order' && o && o.type === 'escort' && o.v && !o.v.dead && !o.v.moving, held = st === 'order' && o && o.type === 'amove' && u.engaged && !u.moving;
   if (st !== 'idle' && st !== 'cover' && st !== 'auto' && !(st === 'order' && u.pinned && !u.moving) && !escStop && !held) return false;
@@ -1310,19 +1310,21 @@ function updateBounds() {
 // ============================================================
 function endAid(u) { const a = u.aid; if (!a) return; const t = a.t; if (t) { if (t.aidId === u.id) t.aidId = 0; if (t.carrier === u) t.carrier = null; } u.aid = null; u.busy = false; }
 // Tout soldat valide secourt un camarade tombé près de lui : il le rejoint, le tire à couvert, puis stoppe le saignement.
+function medNear(t) { for (const e of G.units) if (!e.dead && !e.down && e.team === t.team && (e.def.medic || e.def.medevac || e.def.tent) && dist(e.x, e.y, t.x, t.y) < 420) return true; return false; }
 function aidThink(u, dt, scan) {
   const a = u.aid;
   if (!a) {
     if (!scan || u.busy || G.time < u.manualT || G.time < (u.aidCd || 0) || u.sup > 0.85 || u.def.crew) return;   // couché ou en route vers un abri, on se relève pour un camarade ; cloué au sol, non
     let best = null, bd = u.sq ? 175 : 120;
     forNear(u.x, u.y, 240, e => {
-      if (e.team !== u.team || !e.down || e.dead || e.stab || e.carrier || e.inTent) return;
-      if (e.aidId) { const o = G.byId.get(e.aidId); if (o && !o.dead && !o.down && o.aid && o.aid.t === e) return; }
+      if (e.team !== u.team || !e.down || e.dead || e.carrier || e.inTent) return;
+      if (e.stab && (G.time - (e.fireT || -99) < 6 || G.time - (u.fireT || -99) < 4 || medNear(e))) return;   // stabilisé : on n'y retourne que si aucun infirmier ne viendra et que le coin est calme
+      if (e.aidId) { const o = G.byId.get(e.aidId); if (o && !o.dead && !o.down && o.aid && o.aid.t === e) { if (!(o.aid.phase === 'go' && dist(o.x, o.y, e.x, e.y) > 110 && dist(u.x, u.y, e.x, e.y) < 70)) return; endAid(o); o.aidCd = G.time + 4; } }   // un camarade bien plus proche prend le relais d'un sauveteur encore loin
       if (e.medicId) { const m = G.byId.get(e.medicId); if (m && !m.dead && !m.down && m.healT === e && dist(m.x, m.y, e.x, e.y) < 110) return; }   // l'infirmier est là
       const d = dist(u.x, u.y, e.x, e.y) - (u.sq && e.sq === u.sq ? 60 : 0); if (d < bd) { bd = d; best = e; }
     });
     if (!best) return;
-    best.aidId = u.id; u.aid = { t: best, phase: 'go', T: 0, rep: 0 }; u.busy = true; u.prone = false; u.coverGo = false; releaseCover(u); u.path = null; u.want = null;
+    best.aidId = u.id; u.aid = { t: best, phase: 'go', T: 0, rep: 0, again: best.stab }; u.busy = true; u.prone = false; u.coverGo = false; releaseCover(u); u.path = null; u.want = null;
     // Les autres couvrent : feu nourri sur celui qui a touché le blessé, et un fumigène entre le blessé et la menace si l'on est sous le feu
     const foe = best.hitFrom && !best.hitFrom.dead ? best.hitFrom : null, th = foe || threatPoint(best), hot = G.time - (best.lastHitT || -99) < 12 || G.time - (best.fireT || -99) < 4;
     if (hot) { forNear(best.x, best.y, 230, e => { if (e.team === u.team && e !== u && e.kind === 'inf' && !e.dead && !e.down && !e.aid && !e.def.medic && dist(e.x, e.y, best.x, best.y) < 220) { e.supT = G.time + 12; e.supFoe = foe; } });
@@ -1330,12 +1332,13 @@ function aidThink(u, dt, scan) {
     return;
   }
   const t = a.t;
-  if (t.dead || !t.down || t.stab || t.inTent || (t.carrier && t.carrier !== u)) { endAid(u); u.aidCd = G.time + 2; return; }
+  if (t.dead || !t.down || (t.stab && a.phase !== 'tend') || t.inTent || (t.carrier && t.carrier !== u)) { endAid(u); u.aidCd = G.time + 2; return; }
   u.busy = true; const d = dist(u.x, u.y, t.x, t.y);
   if (a.phase === 'go') {
     a.T += dt; if (a.T > 25) { endAid(u); u.aidCd = G.time + 6; return; }
     if (d > 17) { a.rep -= dt; if (a.rep <= 0 && !u.want) { a.rep = 1.5; u.want = { x: t.x, y: t.y }; } return; }
     u.path = null; u.want = null; a.T = 0;
+    if (a.again) { a.phase = 'tend'; a.T = 3.5; return; }   // déjà stabilisé : on reprend les soins sur place
     const foe = t.hitFrom && !t.hitFrom.dead ? t.hitFrom : null, th = foe || threatPoint(u), ci = cellIdx(t.x, t.y), cur = ci >= 0 ? cellCover(ci, th.x, th.y) : 0;
     // On tire le blessé vers l'arrière, jamais vers l'ennemi : un abri cherché derrière lui, sinon une cinquantaine de pas en retrait
     const dth = dist(t.x, t.y, th.x, th.y) || 1, bx = (t.x - th.x) / dth, by = (t.y - th.y) / dth; let c = -1;
@@ -1348,7 +1351,16 @@ function aidThink(u, dt, scan) {
     if ((!u.path && !u.want) || a.T > 14) { u.path = null; u.want = null; t.carrier = null; a.phase = 'treat'; a.T = 0; }
   } else {
     u.path = null; u.want = null; u.ang = Math.atan2(t.y - u.y, t.x - u.x); a.T += dt;
-    if (a.T >= 3.5) { t.stab = true; t.aidId = 0; t.treat = 0; addFx('text', t.x, t.y - 10, { life: 1.2, text: 'stabilisé', color: '#ffe9a8' }); endAid(u); u.aidCd = G.time + 1; }
+    if (!t.stab && a.T >= 3.5) {
+      t.stab = true; t.treat = 0; addFx('text', t.x, t.y - 10, { life: 1.2, text: 'stabilisé', color: '#ffe9a8' });
+      // Pas d'infirmier ni de tente à portée : le camarade continue les soins lui-même, deux fois plus lentement qu'un infirmier
+      if (medNear(t) || G.time - (u.fireT || -99) < 2.5) { t.aidId = 0; endAid(u); u.aidCd = G.time + 1; } else a.phase = 'tend';
+    }
+  }
+  if (u.aid && u.aid.phase === 'tend') {
+    const a2 = u.aid; if (u.sup > 0.7 || G.time - u.lastHitT < 1.5) { t.aidId = 0; endAid(u); u.aidCd = G.time + 5; return; }   // pris à partie : il lâche, le blessé reste stabilisé
+    u.path = null; u.want = null;   // le temps de soin court déjà dans la branche ci-dessus
+    if (a2.T >= 3.5 + 9) { revive(t); t.hp = t.maxHp * 0.3; G.teams[u.team].buddySaved = (G.teams[u.team].buddySaved || 0) + 1; endAid(u); u.aidCd = G.time + 2; }
   }
 }
 // Brancardier d'une tente : va chercher un blessé, le charge et le ramène.
