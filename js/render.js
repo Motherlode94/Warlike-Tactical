@@ -202,7 +202,7 @@ function drawUnit(ctx, u) {
   let s = d.scale; ctx.save(); ctx.translate(u.x, u.y);
   if (u.kind === 'inf') {
     if (u.down) { ctx.rotate(u.downAng); ctx.globalAlpha = 0.9; s *= 0.9; }
-    else { ctx.rotate(u.ang - d.face); if (u.prone) s *= 0.88; }
+    else { ctx.rotate(u.ang - d.face); if (u.prone) s *= 0.88; else if (u.crouch) s *= 0.94; }
   } else if (u.kind === 'veh' || u.kind === 'air') ctx.rotate(u.ang + Math.PI / 2 + (d.rear ? Math.PI : 0));   // rear : sprite dessiné l'avant vers le bas
   else if (u.type === 'turret') { if (Math.cos(u.ang) < 0) ctx.scale(-1, 1); }
   else if (u.type === 'cover') { if (Math.cos(u.ang) > 0) ctx.scale(-1, 1); }
@@ -480,6 +480,11 @@ function draw() {
       if (sel && zf >= 0.55) { ctx.strokeStyle = 'rgba(110,190,255,0.9)'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(g.x, g.y); ctx.stroke(); ctx.setLineDash([]); if (!done.has(a.sq || a)) { done.add(a.sq || a); ctx.beginPath(); ctx.arc(g.x, g.y, g.r + 8, 0, TAU); ctx.stroke(); } }
       else if (inView(u.x, u.y, 20)) { ctx.fillStyle = 'rgba(110,190,255,0.95)'; ctx.beginPath(); ctx.arc(u.x - (u.r || 8) - 2, u.y - (u.r || 8) - 2, 2.6 / Math.max(0.5, zf), 0, TAU); ctx.fill(); } } }
   if (World.snow && !EnvFx.low) { ctx.fillStyle = 'rgba(244,247,250,0.4)'; for (const u of G.units) { if (u.dead || u.kind !== 'veh' || u.moving || u.inV || !inView(u.x, u.y, 60) || !shown(u)) continue; ctx.beginPath(); ctx.ellipse(u.x, u.y, (u.r || 16) * 0.7, (u.r || 16) * 0.42, u.ang || 0, 0, TAU); ctx.fill(); } }   // la neige se pose sur les véhicules à l'arrêt
+  if (!G.observer && G.cam.z >= 0.5) for (const u of G.sel) { if (u.dead || !u.watch || u.team !== G.view) continue; const a = Math.atan2(u.watch.y - u.y, u.watch.x - u.x);   // secteur de surveillance : un éventail vers le point désigné
+    ctx.fillStyle = 'rgba(255,233,168,0.10)'; ctx.strokeStyle = 'rgba(255,233,168,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.arc(u.x, u.y, 95, a - 0.5, a + 0.5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  if (UI.coverView && !G.observer && G.cam.z >= 0.55) { const us = G.sel.filter(u => !u.dead && u.kind === 'inf' && u.team === G.view); if (us.length) { let cx = 0, cy = 0; for (const u of us) { cx += u.x; cy += u.y; } cx /= us.length; cy /= us.length; const th = threatPoint(us[0]), R0 = 9;   // abris proches : vert libre, bleu occupé ou réservé
+      for (let yy = -R0; yy <= R0; yy++) for (let xx = -R0; xx <= R0; xx++) { const i = cellIdx(cx + xx * CELL, cy + yy * CELL); if (i < 0 || World.block[i]) continue; const v = Math.max(cellCover(i, th.x, th.y, G.view), World.zone[i]); if (v < 0.3) continue; const o = World.resv[i] ? G.byId.get(World.resv[i]) : null, taken = o && !o.dead && !o.down && o.coverCell === i;
+        ctx.fillStyle = taken ? 'rgba(110,190,255,0.75)' : v >= 0.55 ? 'rgba(125,255,138,0.7)' : 'rgba(255,194,71,0.65)'; ctx.fillRect(cellX(i) - 4, cellY(i) - 4, 8, 8); } } }
   if (G.deploy && G.deploy.mode === 'manual') { ctx.fillStyle = 'rgba(8,10,6,0.42)'; const st = 96; for (let y = 0; y < WORLD_H; y += st) for (let x = 0; x < WORLD_W; x += st) if (!deployZoneOk(G.deploy.side, x + st / 2, y + st / 2)) ctx.fillRect(x, y, st + 1, st + 1); }   // zone interdite au déploiement
   if (!G.observer && G.oq) for (const c of G.oq) { const us = oqUnits(c); if (!us.length || us[0].team !== G.view || !us.some(u => G.sel.includes(u))) continue;   // file d'ordres du groupe sélectionné : étapes numérotées
     let x = 0, y = 0; for (const u of us) { x += u.x; y += u.y; } x /= us.length; y /= us.length; ctx.strokeStyle = c.loop ? 'rgba(255,194,71,0.85)' : 'rgba(140,200,255,0.85)'; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.5; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(x, y); const i0 = Math.max(0, c.i);

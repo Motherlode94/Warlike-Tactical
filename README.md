@@ -510,6 +510,46 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Finalisation de WT.06 et missions d'événement — version 0.19.0
+
+### Couvert et postures (WT.06e)
+
+- **Postures** : automatique, debout, accroupi, couché (groupe « Posture »). Accroupi : cible plus petite (touché × 0,82), allure × 0,7, tir un peu plus stable. Couché : touché × 0,6, on rampe. Aucune posture ne vaut un abri. En automatique, un soldat arrêté à l'abri ou sous le feu s'accroupit.
+- **Tenir l'abri** : se mettre à couvert et ne plus le quitter de soi-même.
+- **Abris** : affiche les abris proches face à la menace, vert solide, orange léger, bleu déjà pris.
+- **Secteur de surveillance** : « Surveiller » puis un point ; la sélection se tourne vers lui et choisit ses abris face à lui. « Lever » l'annule.
+- **IA** : une escouade arrêtée à découvert se met à couvert d'elle-même, avec le même ordre que le joueur.
+- Mesure du scénario, 40 s sous une mitrailleuse, position imposée : 328 de dégâts debout, 248 accroupi, 152 couché.
+
+### Véhicules et coordination (WT.06d, WT.06f)
+
+- **Convoi** : les véhicules sélectionnés roulent en colonne à l'allure du plus lent ; l'infanterie sélectionnée les escorte (soutien). Un véhicule en panne sèche ou immobilisé reste sur place et est signalé.
+- **Déplacement de groupe** : les véhicules immobilisés sont retirés de l'ordre et nommés dans le message.
+- **Équipage de remplacement** : panneau « Cmdt », onglet Équipages, bouton « Envoyer un équipage » sur un véhicule abandonné. Les fantassins libres les plus proches vont le reprendre.
+- **Passagers** : bouton « Embarquer la sélection » sur chaque transport du même onglet.
+
+### Ergonomie (WT.06h)
+
+- **Groupes de commandement au toucher** : panneau « Cmdt », ligne « Groupes » ; « ＝ » affecte la sélection, le chiffre la rappelle et centre la carte.
+- **Sélection multiple sur Android** : bouton « ＋ Sél. » ; chaque toucher ajoute ou retire une unité.
+- **Barre du haut en paysage sur téléphone** : elle tient désormais dans l'écran.
+- **Déploiement** : « Exporter » et « Importer » enregistrent en fichier la configuration complète (règles, armées, positions, escouades, passagers).
+
+### Missions d'événement
+
+Ligne « Événements » à l'accueil, jouable toute l'année. Chaque mission fixe son terrain et sa météo.
+
+| Événement | Mission | Famille | Objectif |
+|---|---|---|---|
+| Noël | Convoi de Noël | opération | Sous la neige, amener deux camions sur trois au pont central |
+| Nouvel An | Minuit moins une | opération | De nuit, détruire le radar de l'aérodrome puis ramener trois hommes |
+| Printemps | Dégel | autonomie | Sous la pluie, dans la boue, tenir les trois ponts deux minutes |
+| Été | Rose des sables | opération | Au désert, tenir le dépôt de carburant huit minutes |
+| Halloween | Nuit sans lune | opération | De nuit dans le brouillard, relever trois blessés et les ramener |
+| Anniversaire WarLike | Première ligne | autonomie | La première bataille, avec des vétérans : détruire le QG adverse |
+
+Sondage avec l'IA dans le camp du joueur, trois graines, avant le dernier réglage d'Halloween : Noël 1 sur 3, Nouvel An 0 sur 3 (le radar tombe à chaque fois, l'IA ne sait pas se replier), Printemps 0 sur 3, Été 0 sur 3, Anniversaire 3 sur 3. Aucune n'a été jouée à la main ; rien n'a été réglé pour viser un taux.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

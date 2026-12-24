@@ -10,7 +10,7 @@
 <title>Warlike Tactical</title>
 <meta name="claude:search" content="Warlike Tactical est un jeu de stratégie temps réel 2D en vue de dessus, jouable au clavier et à la souris. Le joueur commande l’équipe bleue : infanterie qui se met à couvert seule, blindés, drones, hélicoptères, construction de défenses et ravitaillement, contre une IA rouge. Style cartoon militaire sur champ de bataille destructible. RTS tactique moderne dans l’esprit de Defilade.">
 <link rel="icon" href="assets/rts/tank.png">
-<link rel="stylesheet" href="css/style.css?v=12242247">
+<link rel="stylesheet" href="css/style.css?v=12242305">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -58,7 +58,7 @@
   <div id="rail"></div>
   <div id="tbar">
     <button data-t="ok" class="cf go">Poser</button><button data-t="rot" class="cf rt">Pivoter</button>
-    <button data-t="box">Cadre</button><button data-t="none">✕</button>
+    <button data-t="box">Cadre</button><button data-t="add">＋ Sél.</button><button data-t="none">✕</button>
   </div>
   <div id="tip" class="hidden"></div>
 </div>
@@ -79,6 +79,9 @@
     </div>
     <div class="diff"><span>Missions</span>
       <button data-mode="m_def1">1 · Tête de pont</button><button data-mode="m_def2">2 · Ligne de défense</button><button data-mode="m_op1">3 · Prise de l’aérodrome</button><button data-mode="m_op2">4 · Tenir la piste</button>
+    </div>
+    <div class="diff"><span>Événements</span>
+      <button data-mode="m_ev_noel">Noël</button><button data-mode="m_ev_an">Nouvel An</button><button data-mode="m_ev_printemps">Printemps</button><button data-mode="m_ev_ete">Été</button><button data-mode="m_ev_halloween">Halloween</button><button data-mode="m_ev_anniv">Anniversaire</button>
     </div>
     <p id="mode-note" class="facnote" style="min-height:0"></p>
     <div class="diff"><span>Difficulté</span>
@@ -154,22 +157,22 @@
   </div>
 </div>
 
-<script src="js/defs.js?v=12242247"></script>
-<script src="js/util.js?v=12242247"></script>
-<script src="js/world.js?v=12242247"></script>
-<script src="js/entities.js?v=12242247"></script>
-<script src="js/env.js?v=12242247"></script>
-<script src="js/condition.js?v=12242247"></script>
-<script src="js/orders.js?v=12242247"></script>
-<script src="js/deploy.js?v=12242247"></script>
-<script src="js/commander.js?v=12242247"></script>
-<script src="js/missions.js?v=12242247"></script>
-<script src="js/render.js?v=12242247"></script>
-<script src="js/ui.js?v=12242247"></script>
-<script src="js/cmdpanel.js?v=12242247"></script>
-<script src="js/config.js?v=12242247"></script>
-<script src="js/logpanel.js?v=12242247"></script>
-<script src="js/save.js?v=12242247"></script>
-<script src="js/main.js?v=12242247"></script>
+<script src="js/defs.js?v=12242305"></script>
+<script src="js/util.js?v=12242305"></script>
+<script src="js/world.js?v=12242305"></script>
+<script src="js/entities.js?v=12242305"></script>
+<script src="js/env.js?v=12242305"></script>
+<script src="js/condition.js?v=12242305"></script>
+<script src="js/orders.js?v=12242305"></script>
+<script src="js/deploy.js?v=12242305"></script>
+<script src="js/commander.js?v=12242305"></script>
+<script src="js/missions.js?v=12242305"></script>
+<script src="js/render.js?v=12242305"></script>
+<script src="js/ui.js?v=12242305"></script>
+<script src="js/cmdpanel.js?v=12242305"></script>
+<script src="js/config.js?v=12242305"></script>
+<script src="js/logpanel.js?v=12242305"></script>
+<script src="js/save.js?v=12242305"></script>
+<script src="js/main.js?v=12242305"></script>
 </body>
 </html>

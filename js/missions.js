@@ -44,6 +44,52 @@ const MISSIONS = {
       { id: 'trois', text: 'Tenir tour, hangars et piste (A, B, C) ensemble après la 10ᵉ minute', check: () => G.time >= 600 && mHeld(0, [0, 1, 2]) === 3, clock: () => G.time < 600 ? 600 - Math.floor(G.time) : -1 }],
     fail: S => { S.lose = mHeld(0, [0, 1, 2]) < 2 ? S.lose + 1 : 0; return S.lose >= 90 ? 'L’aérodrome est resté 90 s presque entièrement à l’ennemi' : ''; } },
 };
+// ---- Missions d'événement : un vrai contenu jouable par fête, accessible toute l'année depuis l'accueil ----
+function mStruct(type, team, cx, cy) { const T = G.teams[team], c = UNITS[type].cost || 0; T.supply += c; const s = placeSite(type, team, cx * CELL, cy * CELL, false); if (!s) { T.supply -= c; return null; } completeSite(s); G.units = G.units.filter(u => !u.dead); return G.units.find(u => u.type === type && u.team === team && dist(u.x, u.y, cx * CELL, cy * CELL) < 90) || null; }
+function mNear(team, type, p, r) { return G.units.filter(u => !u.dead && !u.down && u.team === team && (!type || u.type === type) && dist(u.x, u.y, p.x, p.y) < r).length; }
+Object.assign(MISSIONS, {
+  m_ev_noel: { name: 'Convoi de Noël', style: 'opération', event: 'Noël', map: 'classic', limit: 900, noProd: true, env: { weather: 'snow' },
+    brief: 'Noël · opération hivernale. Trois camions de ravitaillement doivent atteindre le pont central sous la neige. Escortez-les : il en faut deux à l’arrivée. Force fixe, quinze minutes.',
+    army: [['officer', 110, 0]],
+    setup() { const h = World.hq[0]; mGroup(0, M_SQUAD, h.cx + 9, h.cy - 7); mGroup(0, M_SQUAD, h.cx + 9, h.cy + 5); mGroup(0, ['apc', 'ifv'], h.cx + 14, h.cy - 2, false); for (let k = 0; k < 3; k++) mSpawn('supply_truck', 0, h.cx + 5, h.cy - 4 + k * 4).evt = 1; G.teams[0].supply = 200;
+      mGroup(1, ['rifleman', 'rifleman', 'machinegunner', 'antiarmor'], 58, 46); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'antiarmor'], 66, 56); const E = G.teams[1]; E.firstWave = 150; E.mult = Math.min(E.mult, 0.8); },
+    events: [{ t: 200, run() { say('Embuscade signalée sur la route', 'bad'); mGroup(1, ['rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'grenadier'], 72, 44); } }],
+    obj: [{ id: 'convoi', text: 'Amener deux camions au pont central (C)', check: () => G.units.filter(u => !u.dead && u.evt === 1 && dist(u.x, u.y, G.points[2].x, G.points[2].y) < 170).length >= 2 }],
+    fail: () => G.units.filter(u => !u.dead && u.evt === 1).length < 2 ? 'il reste moins de deux camions' : '' },
+  m_ev_an: { name: 'Minuit moins une', style: 'opération', event: 'Nouvel An', map: 'airfield', limit: 840, noProd: true, env: { weather: 'clear', night: 'night' },
+    brief: 'Nouvel An · opération spéciale. De nuit, un groupe de commandos doit détruire le radar de l’aérodrome puis revenir au point de départ. Dix hommes, pas un de plus. Quatorze minutes.',
+    army: [['sniper', 150, -60], ['scout', 190, 10]],
+    setup() { const h = World.hq[0]; mGroup(0, ['commando', 'commando', 'commando', 'commando', 'antiarmor', 'antiarmor', 'engineer', 'medic'], h.cx + 10, h.cy - 8); G.teams[0].supply = 0;
+      const r = mStruct('radar', 1, 102, 41); if (r) r.evt = 2; mGroup(1, ['rifleman', 'rifleman', 'machinegunner'], 98, 44); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'antiarmor'], 78, 42); mGroup(1, ['rifleman', 'machinegunner'], 112, 64); for (const i of [0, 1, 3]) mOwn(i, 1);
+      const E = G.teams[1]; E.firstWave = 99999; E.noProd = true; E.noIncome = true; G.mission.radar = !!r; },
+    events: [],
+    obj: [{ id: 'radar', text: 'Détruire le radar de l’aérodrome', check: S => { const ok = !G.units.some(u => !u.dead && u.evt === 2); if (ok && !S.alarm) { S.alarm = 1; say('Radar détruit : l’alerte est donnée, repliez-vous', 'good'); mGroup(1, ['ifv', 'rifleman', 'rifleman', 'rifleman', 'machinegunner'], GW - 24, 28); G.teams[1].firstWave = 0; } return ok; } },
+      { id: 'retour', text: 'Ramener au moins trois hommes au point de départ', check: S => !!S.done.radar && mNear(0, null, teamHQ(0) || { x: 0, y: 0 }, 260) - G.units.filter(u => !u.dead && u.team === 0 && u.kind !== 'inf' && teamHQ(0) && dist(u.x, u.y, teamHQ(0).x, teamHQ(0).y) < 260).length >= 3 }] },
+  m_ev_printemps: { name: 'Dégel', style: 'autonomie', event: 'Printemps', map: 'classic', limit: 1200, env: { weather: 'rain', theme: 'mud' },
+    brief: 'Printemps · opération sous la pluie. Le terrain est détrempé : les véhicules peinent, les hommes s’épuisent. Prenez les trois ponts (B, C, D) et tenez-les ensemble deux minutes. Vingt minutes.',
+    obj: [{ id: 'ponts', text: 'Tenir les trois ponts (B, C, D) pendant 2 min', check: S => { S.hold = mHeld(0, [1, 2, 3]) === 3 ? S.hold + 1 : 0; return S.hold >= 120; }, clock: S => S.hold > 0 ? 120 - S.hold : -1 }] },
+  m_ev_ete: { name: 'Rose des sables', style: 'opération', event: 'Été', map: 'airfield', limit: 0, noProd: true, env: { weather: 'clear', theme: 'desert' },
+    brief: 'Été · campagne désertique. Le dépôt de carburant (D) ne doit pas tomber. Force fixe, un seul camion, colonnes blindées en approche. Tenez huit minutes ; le perdre plus d’une minute, c’est l’échec.',
+    army: [['supply_truck', 30, 60]],
+    setup() { for (const i of [0, 3]) mOwn(i, 0); mGroup(0, M_SQUAD, 112, 64); mGroup(0, M_SQUAD, 106, 46); mGroup(0, ['atgm_team', 'antiarmor', 'antiarmor', 'engineer', 'engineer'], 118, 62); mGroup(0, ['ifv', 'tank'], 104, 60, false); mSpawn('supply_truck', 0, 110, 58); G.teams[0].supply = 300; G.cam.x = 112 * CELL; G.cam.y = 60 * CELL; const E = G.teams[1]; E.firstWave = 60; E.supply = 600; },
+    events: [{ t: 90, run() { say('Colonne ennemie au nord-est', 'bad'); mGroup(1, ['apc', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor'], GW - 24, 30); } }, { t: 240, run() { say('Blindés ennemis depuis le village', 'bad'); mGroup(1, ['tank', 'ifv', 'rifleman', 'rifleman', 'rifleman', 'antiarmor'], 150, 78); } }, { t: 380, run() { say('Dernier assaut sur le dépôt', 'bad'); mGroup(1, ['tank', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'grenadier'], 146, 56); } }],
+    obj: [{ id: 'depot', text: 'Tenir le dépôt de carburant (D) pendant 8 min', check: () => G.time >= 480 && G.points[3].owner === 0, clock: () => Math.max(0, 480 - Math.floor(G.time)) }],
+    fail: S => { S.lose = G.points[3].owner === 1 ? S.lose + 1 : 0; return S.lose >= 60 ? 'le dépôt est resté une minute aux mains de l’ennemi' : ''; } },
+  m_ev_halloween: { name: 'Nuit sans lune', style: 'opération', event: 'Halloween', map: 'classic', limit: 780, noProd: true, env: { weather: 'mist', night: 'night', k: 1.4 },
+    brief: 'Halloween · opération nocturne. Une patrouille est tombée près du pont central, dans le brouillard. Quatre blessés attendent : relevez-en au moins trois et ramenez-les au poste de commandement avant que l’ennemi ne les trouve. Treize minutes.',
+    army: [['officer', 110, 0], ['ambulance', 60, 70]],
+    setup() { const h = World.hq[0], p = G.points[2]; mGroup(0, M_SQUAD, h.cx + 9, h.cy - 6); mGroup(0, ['medic', 'medic', 'rifleman', 'rifleman', 'machinegunner', 'scout'], h.cx + 9, h.cy + 5); mGroup(0, ['apc'], h.cx + 14, h.cy, false); G.teams[0].supply = 150;
+      for (let k = 0; k < 4; k++) { const u = mSpawn('rifleman', 0, Math.floor(p.x / CELL) - 9 + (k % 2) * 3, Math.floor(p.y / CELL) - 3 + Math.floor(k / 2) * 5); u.evt = 3; goDown(u); u.stab = true; u.bleed = 520; }
+      mGroup(1, ['rifleman', 'rifleman', 'machinegunner'], 84, 46); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'scout'], 86, 56); const E = G.teams[1]; E.firstWave = 240; E.mult = Math.min(E.mult, 0.8); },
+    events: [{ t: 300, run() { say('Une patrouille ennemie fouille le secteur', 'bad'); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'machinegunner', 'grenadier'], 90, 50); } }],
+    obj: [{ id: 'blesses', text: 'Relever au moins trois des quatre blessés', check: () => G.units.filter(u => !u.dead && u.evt === 3 && !u.down).length >= 3 },
+      { id: 'retour', text: 'Ramener trois rescapés au poste de commandement', check: S => !!S.done.blesses && !!teamHQ(0) && G.units.filter(u => !u.dead && u.evt === 3 && !u.down && dist(u.inV ? u.inV.x : u.x, u.inV ? u.inV.y : u.y, teamHQ(0).x, teamHQ(0).y) < 320).length >= 3 }],
+    fail: () => G.units.filter(u => !u.dead && u.evt === 3).length < 3 ? 'trop de blessés sont morts' : '' },
+  m_ev_anniv: { name: 'Première ligne', style: 'autonomie', event: 'Anniversaire WarLike', map: 'classic', limit: 1500, env: { weather: 'clear', theme: 'autumn' },
+    brief: 'Anniversaire WarLike · mission commémorative. La toute première bataille du jeu, rejouée avec des vétérans : rivière, trois ponts, deux QG. Détruisez le QG adverse en vingt-cinq minutes ; en bonus, perdez moins de quinze hommes.',
+    setup() { for (const u of G.units) if (u.team === 0 && u.kind === 'inf') { u.rank = 2; u.xp = 12; } const h = World.hq[0]; mGroup(0, ['tank', 'ifv'], h.cx + 14, h.cy + 6, false); },
+    obj: [{ id: 'qg', text: 'Détruire le QG adverse', check: () => !teamHQ(1) }, { id: 'pertes', text: 'Bonus : perdre moins de quinze hommes', bonus: true, check: () => !teamHQ(1) && (G.teams[0].lost || 0) < 15 }] },
+});
 // Appelée une fois par seconde depuis le contrôle de fin de partie.
 function missionCheck() {
   const S = G.mission, M = MISSIONS[S.id]; if (!M || G.over) return;

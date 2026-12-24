@@ -24,6 +24,8 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.COVER | Indicateur de dissimulation, couvert mobile derrière un blindé soutenu | En cours | 0.17.0 |
 | WT.ENV | Terrains : été, printemps boueux, désert | Fait | 0.18.0 |
 | WT.EVT | Calendrier d'événements : proposition à l'accueil selon la date | Amorcé | 0.18.0 |
+| WT.06 | Finalisation : postures, tenir l'abri, abris affichés, secteurs, convois, équipages, groupes au toucher, sélection multiple, export du déploiement | En cours (voir limites) | 0.19.0 |
+| WT.EVT | Six missions d'événement jouables | Fait (équilibrage à l'essai humain) | 0.19.0 |
 | WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | À faire | |
 | WT.11 | Vétérans persistants | À faire | |
@@ -84,12 +86,12 @@ Chaque jeu WarLike aura son calendrier. Seule la colonne Tactical est développ�
 
 | Événement | Rise of Empire | Tactical | Rapid Rescue |
 |---|---|---|---|
-| Noël | Royaume enneigé | Champs de bataille hivernaux — **fait** (neige, tempête) | Sauvetage polaire |
-| Nouvel An | Festival royal | Opérations spéciales — **amorcé** (mission 3 de nuit) ; missions dédiées à écrire | Courses festives |
-| Printemps | Festival des récoltes | Cartes printanières — **fait** (terrain boueux, pluie) | Rivières et crues |
-| Été | Tournoi royal | Cartes désertiques — **fait** (terrain désert) | Sauvetage tropical |
-| Halloween | Royaume maudit | Missions nocturnes — **amorcé** (mission 4 de nuit) ; missions dédiées à écrire | Îles mystérieuses |
-| Anniversaire WarLike | Récompenses exclusives | Missions commémoratives — à écrire ; **date à fixer** | Défis spéciaux |
+| Noël | Royaume enneigé | Opérations hivernales — **fait** (« Convoi de Noël », neige, tempête) | Sauvetage polaire |
+| Nouvel An | Festival royal | Opérations spéciales — **fait** (« Minuit moins une ») | Courses festives |
+| Printemps | Festival des récoltes | Opérations sous la pluie — **fait** (« Dégel », terrain boueux) | Rivières et crues |
+| Été | Tournoi royal | Campagnes désertiques — **fait** (« Rose des sables ») | Sauvetage tropical |
+| Halloween | Royaume maudit | Missions nocturnes — **fait** (« Nuit sans lune ») | Îles mystérieuses |
+| Anniversaire WarLike | Récompenses exclusives | Missions commémoratives — **fait** (« Première ligne ») ; **date à fixer** | Défis spéciaux |
 
 À faire pour Tactical : missions propres à chaque événement, médailles d'événement (avec WT.10), défis datés (avec WT.14). Aucun contenu ne doit être perdu pour qui ne joue pas pendant la période.
 
@@ -100,7 +102,8 @@ Chaque jeu WarLike aura son calendrier. Seule la colonne Tactical est développ�
 - **Équilibrage des missions** : mission 1 inchangée en attendant des essais humains. Mission 3, essai d'une garnison qui tient ses positions (30 graines, IA dans le camp du joueur) : 26 victoires sur 30 contre 25 sans, durée médiane 291 s contre 298 s. Pas de différence : le comportement actuel est conservé, l'essai reste disponible (`G.expGarrison`).
 - **WT.ENV, ce qui n'est pas fait** : la pluie et la neige ne changent pas l'adhérence des véhicules ni la précision des tirs ; pas de vent ; l'éclairage nocturne est un habillage (la portée de vue de nuit est la même près ou loin d'un halo) ; le réglage « effets réduits » est manuel.
 - **WT.COVER, ce qui reste** : posture accroupie, relief, affichage des emplacements libres, ordre « Maintenir la couverture » distinct de « Tenir ».
-- **WT.06, ce qui n'est pas fait** : rotation de la caméra (le rendu en vue de dessus fixe ne s'y prête pas), secteurs de surveillance assignés par le joueur, choix manuel de la posture, remplacement d'équipage nominatif, groupes de commandement numérotés au toucher (ils existent au clavier, Ctrl+chiffre).
+- **WT.06 après la 0.19.0, ce qui reste** : relief ; affectation des passagers siège par siège ; remplacement d'un équipage blessé sans abandon du véhicule ; convois logistiques planifiés par l'IA ; synchronisation de l'arrivée de plusieurs groupes ; interface qui se recompose selon la résolution au-delà des trois gabarits actuels.
+- **WT.06, ancien relevé (0.14.0)** : rotation de la caméra (le rendu en vue de dessus fixe ne s'y prête pas), secteurs de surveillance assignés par le joueur, choix manuel de la posture, remplacement d'équipage nominatif, groupes de commandement numérotés au toucher (ils existent au clavier, Ctrl+chiffre).
 - **Configurateur** : deux cartes seulement ; les drones ne sont pas proposés (ils dépendent d'un opérateur) ; 150 unités au plus par armée.
 - **Dépôts** : le QG est le seul dépôt. Les dépôts avancés et les transferts entre dépôts sont le lot WT.04d.
 

@@ -78,6 +78,7 @@ function orderStop(u) { u.order = null; u.path = null; u.want = null; u.coverGo 
 function threatPoint(u) {
   if (u.target && !u.target.dead) return u.target;
   if (u.hitFrom && !u.hitFrom.dead && G.time - u.lastHitT < 8) return u.hitFrom;
+  if (u.watch) return u.watch;              // secteur de surveillance fixé par le joueur
   if (u.secure) return u.secure.out;        // zone sécurisée : chacun surveille son secteur, vers l'extérieur
   return G.teams[u.team].front;
 }
@@ -187,13 +188,13 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
   if (w.proj) { if ((w.proj === 'rocket' || w.proj === 'missile') && u.kind !== 'air') { for (let k = 0; k < G.teams.length; k++) if (k !== u.team) { u.seenAt[k] = G.time + 1.6; u.everSeen[k] = true; } }   // flamme et fumée du départ : on sait d'où ça vient
     spawnProj(w, u, t, mx, my, d); addFx('muzzle', mx, my, { rot: a, life: 0.1, s: 0.42 }); muzzleFx(w, mx, my, a, u); return; }
   let ch = w.acc * (1 - 0.55 * u.sup) * (1 - 0.3 * d / w.range) * (1 + 0.07 * (u.rank || 0));
-  if (u.kind === 'inf') ch *= condAcc(u);
+  if (u.kind === 'inf') { ch *= condAcc(u); if (u.crouch && !u.moving) ch *= 1.05; }
   if (u.inV) ch *= 0.5; else if (u.kind === 'inf' && u.moving) ch *= 0.5;   // tir par une meurtrière ou une portière : peu précis
   if (t.kind === 'inf') {
     const zi = cellIdx(t.x, t.y), z = zi >= 0 && d > 60 ? World.zone[zi] : 0; if (z > cover) cover = z;
     if (t.inB && cover < 0.68) cover = 0.68;   // à l'abri derrière une fenêtre
     if (!t.inB && !t.inV) { const hc = hullCover(u.x, u.y, t.x, t.y, u.inV || u); if (hc && hc.c > cover) { cover = hc.c; hx = hc.x + rand(-8, 8); hy = hc.y + rand(-8, 8); } }   // caisse de véhicule ou épave entre le tireur et lui : la géométrie décide, pas la proximité
-    ch *= (1 - cover); if (t.prone) ch *= 0.6;
+    ch *= (1 - cover); if (t.prone) ch *= 0.6; else if (t.crouch) ch *= 0.82;   // cible plus petite : moins souvent touchée, jamais protégée
   } else if (t.kind === 'air') ch *= w.aa * (t.def.kamikaze ? 0.5 : 1);
   else ch = Math.min(0.95, ch * 1.35);
   const hit = Math.random() < ch; let ex = t.x, ey = t.y;
@@ -396,7 +397,7 @@ function moveGround(u, dt) {
   let sp = u.def.speed;
   if (u.immob || u.dry) sp = 0; else if (u.engine) sp *= 0.5;
   if (u.escT > G.time) { sp = Math.min(sp, u.escSpd * 0.9); if (u.escLagT > G.time) sp *= 0.5; }   // le blindé règle son allure sur les soldats qui le suivent
-  if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; u.sprinting = G.time < (u.sprintT || 0) && condCanSprint(u); if (u.sprinting) sp *= 1.7; u.walking = false; if (u.order && u.order.spd && !u.coverGo && u.order.spd < sp) { u.walking = u.order.spd < u.def.speed * 0.85; sp = u.order.spd; } if (u.prone) { sp *= 0.4; u.walking = true; } else if (u.sup > 0.3) sp *= 0.8; sp *= condSpeed(u); } else if (u.kind === 'veh') sp *= (G.envVeh || 1);
+  if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; u.sprinting = G.time < (u.sprintT || 0) && condCanSprint(u); if (u.sprinting) sp *= 1.7; u.walking = false; if (u.order && u.order.spd && !u.coverGo && u.order.spd < sp) { u.walking = u.order.spd < u.def.speed * 0.85; sp = u.order.spd; } if (u.prone) { sp *= 0.4; u.walking = true; } else { if (u.crouch) sp *= 0.7; if (u.sup > 0.3) sp *= 0.8; } sp *= condSpeed(u); } else if (u.kind === 'veh') { sp *= (G.envVeh || 1); if (u.order && u.order.convoy && u.order.spd < sp) sp = u.order.spd; }
   const want = Math.atan2(dy, dx);
   if (veh) {
     u.ang = turnToward(u.ang, want, u.def.turn * dt); const df = Math.abs(angDiff(u.ang, want));
@@ -451,6 +452,21 @@ function takeCover(units) {
   open.forEach(([u, th], k) => { u.proneT = G.time + 12; const a = Math.atan2(th.y - u.y, th.x - u.x) + Math.PI / 2, d = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 30; if (d) { const f = nearestFree(Math.floor((u.x + Math.cos(a) * d) / CELL), Math.floor((u.y + Math.sin(a) * d) / CELL), false); if (f >= 0) u.want = { x: cellX(f), y: cellY(f) }; } });
   return { ok, none };
 }
+// « Tenir l'abri » : se mettre à couvert et ne plus le quitter de soi-même
+function holdCover(units) { const r = takeCover(units); for (const u of units) if (u.tookCover) u.holdPos = true; return r; }
+// Secteur de surveillance : les soldats se tournent vers le point désigné et choisissent leurs abris face à lui
+function setWatch(units, x, y) { let n = 0; for (const u of units) { if (u.dead || u.down || u.kind === 'struct') continue; if (x === null) { u.watch = null; continue; } u.watch = { x, y }; if (!u.moving) { u.ang = Math.atan2(y - u.y, x - u.x); if (u.tang !== undefined) u.tang = u.ang; } n++; } return n; }
+// IA : une escouade arrêtée et sans ordre se met à couvert face à la menace, comme le ferait le joueur
+function aiTakeCover(T) { let n = 0; for (const q of G.squads) { if (q.team !== T.id || q.adv || q.resting || G.time < (q.aiCovT || 0)) continue; const l = q.members.filter(m => !m.dead && !m.down && m.kind === 'inf' && !m.inV && !m.inB);
+    if (l.length < 2 || l.some(m => m.order || m.path || m.want || m.aid || m.support || G.time - m.fireT < 5)) continue; if (l.filter(m => m.inCover >= 0.3).length * 2 >= l.length) { q.aiCovT = G.time + 20; continue; }
+    q.aiCovT = G.time + 45; const r = takeCover(l); for (const m of l) { m.prevOrder = null; m.manualT = 0; } if (r.ok) { T.covers = (T.covers || 0) + 1; n++; } } return n; }
+// Équipage de remplacement : les fantassins libres les plus proches vont reprendre un véhicule abandonné
+function crewSend(v) { if (!v || v.dead || !v.abandoned) return 0; const need = crewNeed(v), c = G.units.filter(u => !u.dead && !u.down && u.kind === 'inf' && !u.inV && !u.aid && !u.carry && !u.def.medic && (u.team === G.view || u.team === v.team) && !(u.order && u.order.type === 'board') && dist(u.x, u.y, v.x, v.y) < 700).sort((a, b) => dist(a.x, a.y, v.x, v.y) - dist(b.x, b.y, v.x, v.y)).slice(0, need);
+  for (const u of c) { orderBoard(u, v); u.manualT = G.time + 6; } return c.length; }
+// Convoi : les véhicules roulent en colonne à l'allure du plus lent ; ce qui est immobilisé reste sur place et est signalé
+function convoyMove(units, x, y) { const veh = units.filter(u => !u.dead && u.kind === 'veh' && !u.abandoned), ok = veh.filter(u => !u.dry && !u.immob), stuck = veh.length - ok.length; if (!ok.length) return { n: 0, stuck };
+  const spd = Math.min(...ok.map(u => u.def.speed * (u.engine ? 0.5 : 1))); formationMove(ok, x, y, 'column', 'move'); for (const u of ok) if (u.order) { u.order.convoy = true; u.order.spd = spd; u.manualT = G.time + 6; }
+  const esc = units.filter(u => !u.dead && !u.down && u.kind === 'inf' && !u.inV); if (esc.length) orderSupport(esc, ok[0]); return { n: ok.length, stuck, esc: esc.length, spd }; }
 // « Quitter le couvert » : on se relève et on reprend l'ordre qu'on avait avant
 function leaveCover(units) { let n = 0; const sqs = new Set();
   for (const u of units) { if (u.dead || u.down || u.kind !== 'inf' || !u.tookCover) continue; const p = u.prevOrder; u.tookCover = false; u.prevOrder = null; releaseCover(u); u.proneT = 0; u.prone = false; u.holdPos = false; n++;
@@ -886,7 +902,11 @@ function updateGround(u, dt) {
   if (u.abandoned) { u.moving = false; u.target = null; u.path = null; u.want = null; return; }
   if (u.immob) { u.path = null; u.want = null; u.moving = false; if (u.order && (u.order.type === 'move' || u.order.type === 'amove')) u.order = null; }   // immobilisé : il ne roule plus, mais il tire
   if (d.bridger && u.bridgeT > G.time && !u.bridgeUsed && layBridge(u) === 'ok') { u.bridgeT = 0; orderStop(u); if (u.team === G.view) say('Pont posé', 'good'); }
-  if (inf) { if (u.sup > 0.6 || (G.time < (u.proneT || 0) && !u.moving)) u.prone = true; else if (u.sup < 0.3) u.prone = false; }
+  if (inf) { const sc = u.stance || 'auto';   // posture : choisie par le joueur, ou automatique
+    if (sc === 'prone' && !u.aid && !u.carry) u.prone = true;
+    else if (sc === 'stand' || sc === 'crouch') { if (u.sup > 0.85) u.prone = true; else if (u.sup < 0.5) u.prone = false; }   // posture imposée : on ne se couche que sous un feu écrasant
+    else if (u.sup > 0.6 || (G.time < (u.proneT || 0) && !u.moving)) u.prone = true; else if (u.sup < 0.3) u.prone = false;
+    u.crouch = !u.prone && !u.aid && !u.carry && (sc === 'crouch' || (sc === 'auto' && !u.moving && (u.inCover >= 0.3 || G.time - u.fireT < 4))); }
   u.scanT -= dt;
   let scan = false;
   if (u.scanT <= 0) { u.scanT = 0.28 + Math.random() * 0.14; acquire(u); if (inf) coverThink(u); scan = true; }

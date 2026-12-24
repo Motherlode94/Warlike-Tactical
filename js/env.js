@@ -16,11 +16,11 @@ function envTheme() { return G.env && ENV_THEME[G.env.theme] ? G.env.theme : 'au
 function envText() { const E = G.env; if (!E) return ''; const W = ENV_WX[E.wx]; return (E.theme && E.theme !== 'autumn' ? ENV_THEME[E.theme].n + ' · ' : '') + W.n + (E.k > 1.2 ? ' forte' : E.k < 0.8 ? ' légère' : '') + (E.night === 'cycle' ? (G.nightK > 0.6 ? ' · nuit' : G.nightK > 0.3 ? ' · crépuscule' : ' · jour') + ' (cycle)' : E.night === 'night' ? ' · nuit' : '') + ' · vue × ' + G.visMul.toFixed(2); }
 // ---- Calendrier d'événements (côté Tactical) : simple proposition à l'accueil, d'après la date de l'appareil. Rien n'est imposé, rien n'est exclusif, aucun serveur. ----
 const ENV_EVENTS = [
-  { id: 'noel', name: 'Noël', text: 'champs de bataille hivernaux', from: [12, 15], to: [12, 30], set: { weather: 'snow' } },
-  { id: 'nouvel_an', name: 'Nouvel An', text: 'opérations spéciales : force fixe, de nuit', from: [12, 31], to: [1, 7], set: { mode: 'm_op1', weather: 'night' } },
-  { id: 'printemps', name: 'Printemps', text: 'cartes printanières, terrain détrempé', from: [3, 20], to: [4, 20], set: { theme: 'mud', weather: 'rain' } },
-  { id: 'ete', name: 'Été', text: 'cartes désertiques', from: [6, 21], to: [8, 31], set: { theme: 'desert', weather: 'clear' } },
-  { id: 'halloween', name: 'Halloween', text: 'missions nocturnes dans le brouillard', from: [10, 24], to: [11, 2], set: { mode: 'm_op2', weather: 'night' } },
+  { id: 'noel', name: 'Noël', text: 'opération hivernale « Convoi de Noël »', from: [12, 15], to: [12, 30], set: { mode: 'm_ev_noel' } },
+  { id: 'nouvel_an', name: 'Nouvel An', text: 'opération spéciale « Minuit moins une »', from: [12, 31], to: [1, 7], set: { mode: 'm_ev_an' } },
+  { id: 'printemps', name: 'Printemps', text: 'opération sous la pluie « Dégel »', from: [3, 20], to: [4, 20], set: { mode: 'm_ev_printemps' } },
+  { id: 'ete', name: 'Été', text: 'campagne désertique « Rose des sables »', from: [6, 21], to: [8, 31], set: { mode: 'm_ev_ete' } },
+  { id: 'halloween', name: 'Halloween', text: 'opération nocturne « Nuit sans lune »', from: [10, 24], to: [11, 2], set: { mode: 'm_ev_halloween' } },
 ];
 function envEvent(d) { const k = (d.getMonth() + 1) * 100 + d.getDate(); for (const ev of ENV_EVENTS) { const a = ev.from[0] * 100 + ev.from[1], b = ev.to[0] * 100 + ev.to[1]; if (a <= b ? k >= a && k <= b : k >= a || k <= b) return ev; } return null; }
 // ---- Rendu ----
