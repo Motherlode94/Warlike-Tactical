@@ -754,13 +754,44 @@ function logCancelRequest(team, units) { const T = G.teams[team]; if (!T.logReq)
 function logQueue(u) {
   const T = G.teams[u.team], out = [];
   for (const r of T.logReq || []) { if (r.u.dead && !r.sq) continue; if (logDone(r) || logClaimed(u.team, r.u, r.sq, u)) continue; const p = logPoint(r); if (p) out.push({ job: r, p: 1000 - dist(u.x, u.y, p.x, p.y) / 20 }); }
-  if (u.logAuto !== false && !G.ablLog) { const sqSeen = new Set();
+  if (u.logFor && !u.logFor.members.some(m => !m.dead)) u.logFor = null;   // l'escouade servie n'existe plus
+  if (u.logFor) { for (let k = out.length - 1; k >= 0; k--) if (out[k].job.sq !== u.logFor) out.splice(k, 1); }   // camion affecté : il ne sert que son escouade
+  if (u.logAuto !== false && !T.logAutoOff && !G.ablLog) { const sqSeen = new Set();
     for (const e of G.units) { if (e.team !== u.team) continue; const nd = logNeed(e); if (!nd) continue; const d = dist(u.x, u.y, e.x, e.y); if (d > 1500) continue;
-      const sq = e.kind === 'inf' && e.sq ? e.sq : null; if (sq) { if (sqSeen.has(sq)) continue; sqSeen.add(sq); }
+      const sq = e.kind === 'inf' && e.sq ? e.sq : null; if (u.logFor && sq !== u.logFor) continue; if (sq) { if (sqSeen.has(sq)) continue; sqSeen.add(sq); }
       if (G.time < (e.logSkipT || 0) || logClaimed(u.team, e, sq, u)) continue;
       let near = false; for (const o of G.units) if (o !== u && !o.dead && o.team === u.team && o.def.supply && o.cargo > 5 && !o.returning && dist(o.x, o.y, e.x, e.y) < 135) { near = true; break; } if (near) continue;   // un autre camion est déjà sur place
-      out.push({ job: { u: e, sq, manual: false, t: G.time, why: nd.why }, p: nd.p - d / 20 }); } }
+      out.push({ job: { u: e, sq, manual: false, t: G.time, why: nd.why }, p: nd.p * logWeight(T, e, nd) - d / 20 }); } }
   out.sort((a, b) => b.p - a.p); return out;
+}
+// Priorité choisie par le camp : ce qui compte le plus passe devant (les demandes manuelles restent en tête)
+const LOG_PRIOS = { equil: 'Équilibré', fuel: 'Carburant d’abord', ammo: 'Munitions d’abord', veh: 'Véhicules d’abord', inf: 'Infanterie d’abord' };
+function logWeight(T, e, nd) { const p = T.logPrio || 'equil'; return p === 'fuel' && /carburant|panne/.test(nd.why) ? 1.8 : p === 'ammo' && /munitions/.test(nd.why) ? 1.8 : p === 'veh' && e.kind === 'veh' ? 1.8 : p === 'inf' && e.kind === 'inf' ? 1.8 : 1; }
+// Envoi direct d'un camion vers une unité ou son escouade : remplace sa mission en cours (« modifier la destination »)
+function logSend(truck, e) {
+  if (!truck || truck.dead || !truck.def.supply || !e || e.dead || e.team !== truck.team || e.def.supply) return false; const T = G.teams[truck.team], sq = e.kind === 'inf' && e.sq ? e.sq : null;
+  if (truck.job) logDrop(truck, 0); for (const o of G.units) if (!o.dead && o !== truck && o.team === truck.team && o.job && (sq ? o.job.sq === sq : o.job.u === e)) logDrop(o, 0);   // un seul camion par destinataire
+  T.logReq = (T.logReq || []).filter(r => !(sq ? r.sq === sq : r.u === e)); const job = { u: e, sq, manual: true, t: G.time, why: 'à la demande' }; T.logReq.push(job);
+  truck.job = job; truck.jobSt = truck.returning ? 'reload' : 'go'; truck.jobMoveT = 0; truck.logHoldT = 0; T.logJobs = (T.logJobs || 0) + 1; return true;
+}
+function logAssign(truck, sq) { if (!truck || truck.dead || !truck.def.supply) return false; if (truck.job && sq && truck.job.sq !== sq) logDrop(truck, 0); truck.logFor = sq || null; return true; }
+// État logistique d'un camp : tout ce que montre le tableau de bord
+function logSummary(team) {
+  const T = G.teams[team], S = { supply: Math.floor(T.supply), pending: Math.round(T.pending || 0), convoy: Math.max(0, Math.ceil(T.convT || 0)), prio: T.logPrio || 'equil', autoOff: !!T.logAutoOff, trucks: [], needs: [], depots: 0, dry: 0, short: 0, missAmmo: 0, missFuel: 0, cargo: 0, cargoMax: 0, hist: (T.logHist || []).slice(), reqs: (T.logReq || []).filter(r => !logDone(r)).length };
+  const groups = new Map();
+  for (const u of G.units) { if (u.dead || u.team !== team) continue;
+    if (u.kind === 'struct') { if (u.def.depot && !u.site) S.depots++; continue; }
+    if (u.def.supply) { S.cargo += u.cargo; S.cargoMax += u.def.cargo; S.trucks.push({ u, cargo: u.cargo / u.def.cargo, fuel: u.def.fuel ? u.fuel / u.def.fuel : 1, st: u.dry ? 'à sec' : u.returning ? 'retour au QG' : !u.job ? (u.logAuto === false || T.logAutoOff ? 'à l’arrêt (auto coupé)' : 'disponible') : u.jobSt === 'danger' ? 'suspendu, menace' : u.jobSt === 'serve' ? 'ravitaille' : 'en route', dest: u.job ? logName(u.job) : '', why: u.job ? u.job.why : '', manual: !!(u.job && u.job.manual), auto: u.logAuto !== false, sq: u.logFor || null }); continue; }
+    if (u.down || u.inV || u.inTent || u.abandoned || u.kind === 'air' || u.def.convoy) continue;
+    const sq = u.kind === 'inf' && u.sq ? u.sq : null, key = sq || u; let g = groups.get(key);
+    if (!g) { g = { u, sq, name: sq ? sq.name : u.def.short || u.def.name, n: 0, ammo: 0, ammoMax: 0, fuel: -1, dry: false, p: 0, why: '' }; groups.set(key, g); }
+    g.n++; if (u.def.ammo) { g.ammo += u.ammo; g.ammoMax += u.def.ammo; S.missAmmo += u.def.ammo - u.ammo; } if (u.def.fuel && u.fuel !== undefined) { g.fuel = u.fuel / u.def.fuel; S.missFuel += u.def.fuel - u.fuel; if (u.dry) { g.dry = true; S.dry++; } }
+    const nd = logNeed(u); if (nd && nd.p > g.p) { g.p = nd.p; g.why = nd.why; } }
+  for (const g of groups.values()) { g.ammoK = g.ammoMax ? g.ammo / g.ammoMax : -1; g.asked = (T.logReq || []).some(r => g.sq ? r.sq === g.sq : r.u === g.u); g.truck = G.units.find(o => !o.dead && o.team === team && o.job && (g.sq ? o.job.sq === g.sq : o.job.u === g.u)) || null; if (g.p >= 100) S.short++; S.needs.push(g); }
+  S.needs.sort((a, b) => b.p - a.p || (a.ammoK < 0 ? 1 : a.ammoK) - (b.ammoK < 0 ? 1 : b.ammoK));
+  S.free = S.trucks.filter(t => t.st === 'disponible').length; S.busy = S.trucks.filter(t => t.dest).length;
+  S.missFuelCargo = S.missFuel * FUEL.cost; S.needCargo = Math.round(S.missAmmo + S.missFuelCargo); S.cover = S.needCargo ? Math.min(1, S.cargo / S.needCargo) : 1;   // part des besoins que couvrent les cargaisons en route
+  return S;
 }
 function logSay(u, txt, cls) { if (u.team === G.view && !G.observer) say('Ravitaillement : ' + txt, cls); }
 function logName(job) { return job.sq ? 'escouade ' + job.sq.name : job.u.def.name; }
@@ -797,7 +828,7 @@ function supplyThink(u, dt) {
   // mission en cours
   if (u.job) {
     const j = u.job, p = logPoint(j);
-    if (!p || logDone(j)) { if (p) { T.logDone = (T.logDone || 0) + 1; logSay(u, logName(j) + ' ravitaillé' + (j.sq ? 'e' : ''), 'good'); } logDrop(u, 0); }
+    if (!p || logDone(j)) { if (p) { T.logDone = (T.logDone || 0) + 1; (T.logHist = T.logHist || []).unshift({ t: Math.round(G.time), to: logName(j), why: j.why, manual: !!j.manual }); if (T.logHist.length > 12) T.logHist.length = 12; logSay(u, logName(j) + ' ravitaillé' + (j.sq ? 'e' : ''), 'good'); } logDrop(u, 0); }
     else { const d = dist(u.x, u.y, p.x, p.y);
       if (d > 105) { u.jobSt = 'go'; if (G.time > (u.jobMoveT || 0)) { u.jobMoveT = G.time + 2.5; orderMove(u, p.x + (u.x - p.x) / d * 75, p.y + (u.y - p.y) / d * 75); } if (G.time - j.t > 150) { for (const t of logTargets(j)) t.logSkipT = G.time + 60; logDrop(u, 5); } }   // inatteignable : on passe au suivant
       else { if (u.jobSt !== 'serve') { u.jobSt = 'serve'; u.jobServeT = G.time; u.path = null; u.want = null; u.order = null; } if (G.time - u.jobServeT > 45) { for (const t of logTargets(j)) t.logSkipT = G.time + 40; logDrop(u, 0); } } }
@@ -806,6 +837,7 @@ function supplyThink(u, dt) {
   // nouvelle mission : la première de la file
   if (G.time < (u.logHoldT || 0) || u.cargo < cap * 0.08) return;
   const q = logQueue(u); u.logWait = q.length;
+  if (!q.length && u.logFor && G.time > (u.jobMoveT || 0)) { const ms = u.logFor.members.filter(m => !m.dead && !m.down); if (ms.length) { let x = 0, y = 0; for (const m of ms) { x += m.x; y += m.y; } x /= ms.length; y /= ms.length; const d = dist(u.x, u.y, x, y), h = teamHQ(u.team); if (d > 300 && !logDanger(u)) { u.jobMoveT = G.time + 4; const a = h ? Math.atan2(h.y - y, h.x - x) : 0; orderMove(u, x + Math.cos(a) * 170, y + Math.sin(a) * 170); } } }   // camion affecté : il se tient 170 px derrière son escouade, côté QG
   if (q.length) { const j = q[0].job; j.t = G.time; u.job = j; u.jobSt = 'go'; u.jobMoveT = 0; u.logWait = q.length - 1; T.logJobs = (T.logJobs || 0) + 1; logSay(u, 'en route vers ' + logName(j) + ' (' + j.why + ')' + (q.length > 1 ? ', ' + (q.length - 1) + ' en attente' : '')); }
 }
 

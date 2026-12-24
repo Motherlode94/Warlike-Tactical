@@ -488,6 +488,24 @@ WT.scenarios = [
     Math.random = mulberry32(99); WT.run(20); const hB = WT.hash(), evB = G.mission.ev;
     return { ok: carte && etat && hA === hB && evA === 1 && evB === 1 && apA > av, detail: `sauvegarde à 100 s dans « Tenir la piste », rechargée depuis une autre partie : carte aérodrome ${carte ? 'retrouvée' : 'PERDUE'}, mission et force fixe ${etat ? 'retrouvées' : 'PERDUES'} ; le renfort ennemi de 110 s arrive une seule fois (${av} puis ${apA} unités) ; état identique 20 s plus tard : ${hA === hB ? 'oui' : 'NON'}` };
   } },
+  { id: 'logistique_tableau', titre: 'Tableau logistique : état, priorités, affectation, envoi direct, coupure, historique, sauvegarde', seed: 717, run() {
+    const hq = teamHQ(0), T = G.teams[0]; G.cheat.freeze = true; for (const u of G.units) if (u.team === 0 && u.kind !== 'struct') killUnit(u); WT.run(0.2);
+    const tk = WT.spawn('tank', 0, hq.x + 620, hq.y - 160), inf = [0, 1, 2, 3].map(k => WT.spawn('rifleman', 0, hq.x + 620 + k * 14, hq.y + 180, true)), sq = makeSquad(0, inf), sq2 = makeSquad(0, [0, 1].map(k => WT.spawn('rifleman', 0, hq.x + 300 + k * 14, hq.y + 260, true)));
+    tk.fuel = tk.def.fuel * 0.2; for (const u of inf) u.ammo = u.def.ammo * 0.2; for (const u of G.units) u.holdFire = true;
+    const c1 = WT.spawn('supply_truck', 0, hq.x + 250, hq.y), c2 = WT.spawn('supply_truck', 0, hq.x + 250, hq.y + 60);
+    const S0 = logSummary(0), etat = S0.trucks.length === 2 && S0.short === 2 && S0.needs[0].p >= 100 && S0.needCargo > 0 && S0.depots >= 1;
+    // priorité : à besoin comparable, le carburant ou les munitions passent devant selon le réglage
+    T.logPrio = 'fuel'; const qf = logQueue(c1)[0].job; T.logPrio = 'ammo'; const qa = logQueue(c1)[0].job; const prio = qf.u === tk && qa.sq === sq; T.logPrio = 'equil';
+    // coupure générale : plus aucune mission automatique
+    T.logAutoOff = true; WT.run(3); const coupe = !c1.job && !c2.job; T.logAutoOff = false;
+    // affectation : le camion 2 ne sert que l'escouade désignée ; envoi direct : le camion 1 change de destination
+    logAssign(c2, sq2); WT.run(2); const affecte = c2.logFor === sq2 && (!c2.job || c2.job.sq === sq2) && logQueue(c2).every(q => q.job.sq === sq2);
+    logSend(c1, tk); const d1 = c1.job && c1.job.u === tk; logSend(c1, inf[0]); const d2 = c1.job && c1.job.sq === sq && c1.job.manual && T.logReq.filter(r => r.sq === sq).length === 1;
+    const json = JSON.stringify(Save.make()); WT.run(60); const livre = (T.logHist || []).some(r => /escouade/.test(r.to) && r.manual) && inf.every(u => u.ammo >= u.def.ammo * 0.8);
+    Save.apply(JSON.parse(json)); const T2 = G.teams[0], k1 = G.units.find(u => u.def.supply && u.job), k2 = G.units.find(u => u.def.supply && u.logFor);
+    const sauve = !!k1 && k1.job.manual && !!k2 && G.squads.includes(k2.logFor) && T2.logPrio === 'equil';
+    return { ok: etat && prio && coupe && affecte && d1 && d2 && livre && sauve, detail: `état : ${S0.trucks.length} camions, ${S0.short} en pénurie, besoins ${S0.needCargo} ${etat ? '' : '— FAUX'} ; priorité carburant → ${qf.u === tk ? 'le char' : 'AUTRE'}, priorité munitions → ${qa.sq === sq ? 'l’escouade' : 'AUTRE'} ; automatique coupé pour tous : ${coupe ? 'aucune mission' : 'MISSION LANCÉE'} ; camion affecté : ${affecte ? 'ne sert que son escouade' : 'SERT AILLEURS'} ; envoi direct puis changement de destination : ${d1 && d2 ? 'oui' : 'NON'} ; livraison inscrite à l’historique : ${livre ? 'oui' : 'NON'} ; mission, affectation et priorité après rechargement : ${sauve ? 'retrouvées' : 'PERDUES'}` };
+  } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';
     try { draw(); } catch (e) { err = String(e); }

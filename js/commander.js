@@ -142,6 +142,7 @@ function aiPick(T, cnt) {
   const enemyAir = G.units.some(u => u.team !== team && u.kind === 'air' && !u.dead && u.everSeen[team] && !u.def.strike);
   const inf = c('rifleman') + c('machinegunner') + c('antiarmor') + c('scout');
   if (c('supply_truck') < 1 && m > 0.6) return 'supply_truck';
+  if (m > 2.5 && c('supply_truck') < Math.min(3, Math.ceil(T.pop / 16)) && G.units.some(u => !u.dead && u.team === team && (u.dry || (logNeed(u) || {}).p >= 120) && !logClaimed(team, u, u.kind === 'inf' ? u.sq : null, null))) return 'supply_truck';   // des unités attendent sans camion libre : l'IA en achète un de plus (trois au plus)
   if (m > 2.5 && inf >= 5 && !T.hasCommand && c('fo') < 1 && c('command_truck') < 1) return 'fo';   // un observateur avancé suffit pour appeler l'aviation
   if (m > 6 && inf >= 6 && c('command_truck') < 1 && c('fo') < 1) return 'command_truck';   // sans radar, pas de frappe : l'IA s'en dote dès qu'elle le peut
   if (inf < 6) return ['rifleman', 'rifleman', 'machinegunner', 'antiarmor'][Math.floor(Math.random() * 4)];   // armée décimée : on reconstitue l'infanterie d'abord
@@ -200,7 +201,10 @@ function aiStrikeTarget(team) {
     }
   return best;
 }
+// L'IA règle sa priorité logistique sur ce qui manque le plus (mêmes règles et mêmes camions que le joueur)
+function aiLogPrio(T) { let dry = 0, fuel = 0, ammo = 0; for (const u of G.units) { if (u.dead || u.team !== T.id) continue; if (u.dry) dry++; const nd = logNeed(u); if (!nd) continue; if (/carburant|panne/.test(nd.why)) fuel++; if (/munitions/.test(nd.why)) ammo++; } T.logPrio = dry || fuel > ammo ? 'fuel' : ammo > fuel + 2 ? 'ammo' : 'equil'; }
 function aiThink(T, dt) {
+  T.logPrioT = (T.logPrioT || 0) - dt; if (T.logPrioT <= 0) { T.logPrioT = 5; aiLogPrio(T); }
   T.aiT -= dt; if (T.aiT > 0) return; T.aiT = 1.2;
   const team = T.id, hq = teamHQ(team); if (!hq) return; const ehq = enemyHQ(team), dir = T.dir;
   const cnt = {}, mine = [];

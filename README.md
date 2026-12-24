@@ -335,6 +335,25 @@ Quatre missions, en plus des quatre modes. Deux familles de jeu, jamais mélang�
 - Définitions dans `js/missions.js` : ajouter une mission, c'est ajouter une entrée à `MISSIONS`.
 - Difficulté sondée en laissant l'IA jouer le camp du joueur sur trois graines : missions 2, 3, 4 gagnées trois fois sur trois, mission 1 une fois sur trois. Aucune n'a été jouée à la main par un humain.
 
+## Tableau de bord logistique (WT.04c) — version 0.12.0
+
+Bouton « Logis. » dans la barre du haut, ou touche L. Une seule fenêtre : à droite sur PC, en bas sur téléphone en portrait, sur le côté en paysage. Elle ne s'ouvre que sur demande.
+
+- **Résumé** : stock du QG, prochain convoi, dépôts, camions libres et en mission, demandes, unités immobilisées, unités en pénurie.
+- **Besoins estimés** : cargaison nécessaire pour refaire tous les pleins, comparée à ce que portent les camions.
+- **Unités** : munitions et carburant par escouade et par véhicule, les plus mal en point d'abord. « Voir » centre la carte, « Ravitailler » ou « Annuler » gère la demande.
+- **Camions** : cargaison, carburant, mission et destination. « Auto », « Annuler », « Affecter à » l'escouade sélectionnée (le camion ne sert plus qu'elle et la suit), « Libérer ».
+- **Modifier la destination** : toucher un camion, puis « Envoyer » sur une unité.
+- **Priorités** : équilibré, carburant, munitions, véhicules ou infanterie d'abord. Les demandes manuelles restent en tête.
+- **Automatique** : coupure générale en un bouton.
+- **Livraisons** : les douze dernières, avec l'heure et le motif.
+- **Filtre carte** : anneau rouge sur les unités en pénurie ou en panne, orange sur celles à surveiller, vert sur les camions, trajets de toutes les missions.
+- **Alertes** : une unité qui passe en pénurie est signalée une fois, et la touche Retour arrière y amène la carte.
+- **IA** : mêmes règles et mêmes camions. Elle règle sa priorité sur ce qui manque le plus et achète un camion de plus (trois au plus) quand des unités attendent sans camion libre.
+- Tout l'état (priorité, affectations, demandes, historique) passe dans la sauvegarde.
+
+La feuille de route complète est dans `ROADMAP.md`.
+
 ## Directive permanente (24 décembre)
 
 Jeu autonome, d'abord pour le Web, multiplateforme : Android, Windows, Linux, macOS et tablettes à égalité ; tactile et souris/clavier développés ensemble ; portrait et paysage ; 30 images/s au minimum et 60 en cible ; infrastructure gratuite, aucun service payant sans accord. Pour chaque lot : quatre modes, tactile et souris, portrait et paysage, compatibilité des sauvegardes, mesure des performances, tests émulés distingués des tests sur appareil réel, version, README et feuille de route à jour, publication sur `main` après validation. **Aucune plateforme n'est certifiée à ce jour : tous les tests tactiles ont été faits par émulation.**

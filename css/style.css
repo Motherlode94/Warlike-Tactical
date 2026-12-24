@@ -225,3 +225,20 @@ body.touch #cheat { top: 46px; z-index: 8; }
 #obj b { color: #ffe9a8; } #obj i { font-style: normal; color: #9fd0ff; margin-left: 4px; } #obj div.ok { color: #7dff8a; }
 #obj.fold div { display: none; }
 @media (max-width: 720px), (max-height: 520px) { #obj { font-size: 11px; top: auto; bottom: 112px; padding: 4px 7px; max-width: 62vw; } }
+
+/* tableau de bord logistique */
+#logp { position: absolute; right: 10px; top: 52px; width: 400px; max-width: calc(100vw - 20px); max-height: calc(100dvh - 70px); display: flex; flex-direction: column; background: rgba(14, 18, 13, 0.96); border: 1px solid var(--accent); padding: 8px 10px; z-index: 6; font-size: 12.5px; color: var(--text); }
+#logp.hidden { display: none; }
+#logp h4 { margin: 0 0 6px; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); display: flex; justify-content: space-between; align-items: center; } #logp h4 span { display: flex; gap: 4px; }
+#logp button { background: #232b20; border: 1px solid var(--line); border-radius: 3px; padding: 5px 8px; font-size: 12px; color: var(--text); min-height: 28px; } #logp button.on { border-color: var(--accent); color: var(--accent); }
+#logp .lsum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } #logp .lsum div { background: #1b2219; padding: 4px 5px; color: var(--mute); font-size: 11px; line-height: 1.2; } #logp .lsum b { display: block; color: var(--text); font-size: 14px; } #logp .lsum .bad b { color: var(--bad); }
+#logp .lest { margin: 6px 0; color: var(--mute); font-size: 11.5px; }
+#logp .lrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 5px; } #logp .lrow span { width: 74px; color: var(--mute); }
+#logp .ltabs { display: flex; gap: 4px; margin: 4px 0; } #logp .ltabs button { flex: 1; }
+#logp .llist { overflow: auto; min-height: 60px; flex: 1; } #logp .llist p { color: var(--mute); margin: 6px 0; }
+#logp .lu, #logp .lt { border-left: 3px solid var(--line); background: #171d15; padding: 5px 7px; margin-bottom: 4px; } #logp .lu.bad { border-left-color: var(--bad); } #logp .lu.mid { border-left-color: var(--accent); } #logp .lt { cursor: pointer; } #logp .lt.sel { outline: 1px solid var(--accent); }
+#logp .lbars { display: flex; gap: 6px; margin: 4px 0; } #logp .lb { position: relative; flex: 1; height: 15px; background: #0d110c; border: 1px solid var(--line); overflow: hidden; font-size: 10.5px; } #logp .lb i { position: absolute; left: 0; top: 0; bottom: 0; background: #4f8a45; } #logp .lb.mid i { background: #b98a2a; } #logp .lb.bad i { background: #b0443a; } #logp .lb b { position: relative; padding-left: 4px; font-weight: normal; line-height: 14px; } #logp .lb.off { color: var(--mute); padding-left: 4px; line-height: 14px; }
+#logp .lact { display: flex; flex-wrap: wrap; gap: 4px; } #logp .lh { padding: 3px 0; border-bottom: 1px solid #222a1f; } #logp .lh i { font-style: normal; color: var(--accent); margin-right: 6px; } #logp .lh span { color: var(--mute); } #logp .lhint { font-size: 11.5px; }
+@media (max-width: 720px), (max-height: 520px) { #logp { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; max-height: 66dvh; border-width: 1px 0 0; display: block; overflow: auto; } #logp .llist { overflow: visible; } #logp button { min-height: 34px; } #logp .lrow span { width: 100%; } }
+@media (max-height: 520px) and (min-width: 600px) { #logp { left: auto; right: 0; top: 40px; bottom: 0; width: 46vw; max-height: none; border-width: 0 0 0 1px; } }
+#logp.hidden { display: none !important; }
