@@ -32,7 +32,7 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.06.MED | Triage, poste de secours avancé, reprise des ordres | Fait | 0.20.0 |
 | WT.06.LOG | Itinéraires selon les menaces, escortes et colonnes de l'IA | Fait (escorte limitée aux unités libres) | 0.20.0 |
 | WT.06.UI | Taille des commandes, groupes repliables, état contextuel | Fait | 0.20.0 |
-| WT.07.A | IA orientée mission : sept directives, cinq missions équipées | Amorcé | 0.20.0 |
+| WT.07.A | IA orientée mission : sept directives, neuf missions sur dix équipées | En cours | 0.20.1 |
 | WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | À faire | |
 | WT.11 | Vétérans persistants | À faire | |
@@ -109,7 +109,7 @@ Chaque jeu WarLike aura son calendrier. Seule la colonne Tactical est développ�
 - **Équilibrage des missions** : mission 1 inchangée en attendant des essais humains. Mission 3, essai d'une garnison qui tient ses positions (30 graines, IA dans le camp du joueur) : 26 victoires sur 30 contre 25 sans, durée médiane 291 s contre 298 s. Pas de différence : le comportement actuel est conservé, l'essai reste disponible (`G.expGarrison`).
 - **WT.ENV, ce qui n'est pas fait** : la pluie et la neige ne changent pas l'adhérence des véhicules ni la précision des tirs ; pas de vent ; l'éclairage nocturne est un habillage (la portée de vue de nuit est la même près ou loin d'un halo) ; le réglage « effets réduits » est manuel.
 - **WT.COVER, ce qui reste** : posture accroupie, relief, affichage des emplacements libres, ordre « Maintenir la couverture » distinct de « Tenir ».
-- **Après la 0.20.0, ce qui reste** : relief sur d'autres cartes et dans les missions, tir indirect et portée selon l'altitude, courbes de niveau lissées ; directives d'IA pour les quatre missions de campagne ; escorte logistique prélevée sur les escouades ; transport de blessés par les véhicules de troupe ; panneaux déplaçables ; « Nuit sans lune » à rallonger ; écart de victoires entre camps à expliquer (50 sur 80 pour le rouge sur deux séries).
+- **Après la 0.20.0, ce qui reste** : relief sur d'autres cartes et dans les missions, tir indirect et portée selon l'altitude, escorte logistique prélevée sur les escouades ; transport de blessés par les véhicules de troupe ; panneaux déplaçables ; « Nuit sans lune » à rallonger ; écart de victoires entre camps (70 sur 160 pour le bleu, ni le côté ni les équipages ne l'expliquent).
 - **WT.06 après la 0.19.0 (relevé d'origine, traité en 0.20.0 sauf mention ci-dessus)** : relief ; affectation des passagers siège par siège ; remplacement d'un équipage blessé sans abandon du véhicule ; convois logistiques planifiés par l'IA ; synchronisation de l'arrivée de plusieurs groupes ; interface qui se recompose selon la résolution au-delà des trois gabarits actuels.
 - **WT.06, ancien relevé (0.14.0)** : rotation de la caméra (le rendu en vue de dessus fixe ne s'y prête pas), secteurs de surveillance assignés par le joueur, choix manuel de la posture, remplacement d'équipage nominatif, groupes de commandement numérotés au toucher (ils existent au clavier, Ctrl+chiffre).
 - **Configurateur** : deux cartes seulement ; les drones ne sont pas proposés (ils dépendent d'un opérateur) ; 150 unités au plus par armée.

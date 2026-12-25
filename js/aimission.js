@@ -8,7 +8,7 @@
 //  { task: 'defend',   pts | at }         défense prolongée, avec une réserve qui ne s'engage que si la position est menacée
 //  { task: 'hunt' }                       chercher l'adversaire là où il a été vu
 // Sans directive, l'IA garde son comportement habituel. Rien ici ne modifie les règles du combat ni les forces en présence.
-function aiMissionDir(T) { const S = G.mission, M = S && MISSIONS[S.id]; if (!M || !M.ai || G.ablMission) return null; return M.ai(T.id, S) || null; }
+function aiMissionDir(T) { const S = G.mission, M = S && MISSIONS[S.id]; if (!M || !M.ai || G.ablMission || (G.ablMissionP && T.id === 0) || (G.ablMissionE && T.id !== 0)) return null; return M.ai(T.id, S) || null; }
 function aiSeen(team, r, x, y) { let n = 0; for (const e of G.units) { if (e.dead || e.down || e.team === team || e.kind === 'struct' && !e.def.weapons.length || e.abandoned || !e.def.weapons || !e.def.weapons.length) continue; if (!(visibleTo(e, team) || (e.everSeen[team] && G.time - e.seenAt[team] < 40))) continue; if (dist(e.x, e.y, x, y) < r) n++; } return n; }
 // Itinéraire : direct ou par un point de passage (les points de contrôle), le moins long et le moins menacé d'après ce que le camp a vu.
 function aiRoute(team, from, to, veh) {
@@ -28,7 +28,8 @@ function aiMissionObj(T, D, s, si, cx, cy) {
   const team = T.id, S = G.mission, A = S.ai || (S.ai = {}), hq = teamHQ(team);
   if (D.task === 'withdraw') return { x: D.to.x + (si % 3 - 1) * 46, y: D.to.y + (si % 2 ? 40 : -40), key: 'm:back', mode: 'move' };
   if (D.task === 'destroy' && D.target && !D.target.dead) { const t = D.target, k = t.kind === 'struct' ? '' : ':' + Math.round(t.x / 200) + ':' + Math.round(t.y / 200); return { x: t.x, y: t.y, key: 'm:tgt' + k, free: t.kind !== 'struct' }; }
-  if (D.task === 'hunt') { let b = null, bd = 1e9; for (const e of G.units) { if (e.dead || e.team === team || e.kind === 'struct' || e.kind === 'air' || !e.everSeen[team]) continue; const d = dist(e.x, e.y, cx, cy) + (visibleTo(e, team) ? 0 : 300); if (d < bd) { bd = d; b = e; } } return b ? { x: b.x, y: b.y, key: 'm:hunt:' + Math.round(b.x / 240) + ':' + Math.round(b.y / 240), free: true } : null; }
+  if (D.task === 'hunt') { let b = null, bd = 1e9; for (const e of G.units) { if (e.dead || e.team === team || e.kind === 'struct' || e.kind === 'air' || !e.everSeen[team]) continue; const d = dist(e.x, e.y, cx, cy) + (visibleTo(e, team) ? 0 : 300); if (d < bd) { bd = d; b = e; } } if (!b && D.near) { const k = Math.floor(G.time / 25) + si, a = k * 2.4; return { x: D.near.x + Math.cos(a) * 170, y: D.near.y + Math.sin(a) * 130, key: 'm:search:' + k, free: true }; }   // personne en vue : on fouille le secteur, un nouveau point toutes les 25 s
+    return b ? { x: b.x, y: b.y, key: 'm:hunt:' + Math.round(b.x / 240) + ':' + Math.round(b.y / 240), free: true } : null; }
   if (D.task === 'rescue') { const w = D.units.filter(u => !u.dead && u.down); if (!w.length) return null; const m = coordMid(w); return { x: m.x, y: m.y, key: 'm:res' }; }
   if (D.task === 'escort') { const v = D.units.filter(u => !u.dead); if (!v.length) return null; const m = coordMid(v), g = A.goal || D.to, a = Math.atan2(g.y - m.y, g.x - m.x), sd = (si % 2 ? 1 : -1) * (si > 1 ? 110 : 0);
     const x = m.x + Math.cos(a) * 190 - Math.sin(a) * sd, y = m.y + Math.sin(a) * 190 + Math.cos(a) * sd; return { x, y, key: 'm:esc:' + Math.round(x / 150) + ':' + Math.round(y / 150), free: true }; }

@@ -510,6 +510,15 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Suites de la 0.20 — version 0.20.1
+
+- **IA de mission, missions de campagne** : les quatre missions ont maintenant une directive pour chaque camp (mission 1 : le joueur seulement). Neuf missions sur dix en ont une ; « Première ligne » garde l'IA générale, qui convient à son objectif.
+- **Mesure, dix graines par mission, IA dans le camp du joueur** (sans directive → avec) : Tête de pont 3 → 4 sur 10 ; Ligne de défense 10 → 5 ; Prise de l'aérodrome 9 → 9 ; Tenir la piste 9 → 10. Pour « Ligne de défense », l'IA générale gagnait par un raccourci, en détruisant le poste de commandement adverse vers la septième minute ; avec la directive elle tient le point A comme le veut la mission, et le perd une fois sur deux.
+- **Effet des directives ennemies seules** (camp du joueur inchangé) : Ligne de défense 10 → 10, Prise de l'aérodrome 9 → 9, Tenir la piste 9 → 7. L'ennemi de « Tenir la piste » concentre davantage ses assauts ; l'écart est dans le bruit de dix parties. Aucune force n'a été modifiée.
+- **« Nuit sans lune »** : la patrouille ennemie fouille le secteur du pont dès la 25ᵉ seconde au lieu d'attendre quatre minutes. La mission reste gagnée en une minute par l'IA : les distances sont courtes pour l'allure des hommes. L'allonger demande un choix de conception (blessés au-delà de la rivière, par exemple).
+- **Écart de victoires entre camps** : trois séries de 40 parties. Normale 14 / 26, camps échangés 21 / 19, sans pertes d'équipage 19 / 21. Ni le côté de la carte ni les pertes d'équipage n'expliquent l'écart ; sur 160 parties depuis la 0.19 le bleu gagne 70 fois (44 %), ce qui reste compatible avec le hasard. Point laissé ouvert, sans correction.
+- **Relief** : courbes de niveau lissées.
+
 ## Relief, équipages, coordination et IA de mission — version 0.20.0
 
 Sept lots, chacun dans son fichier. Tout reste du RTS : on affecte, on ordonne, on ne pilote rien.

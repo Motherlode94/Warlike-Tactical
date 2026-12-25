@@ -62,9 +62,14 @@ function paintRelief(g) {
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const i = x + y * GW, gx = E[Math.min(GW - 1, x + 1) + y * GW] - E[Math.max(0, x - 1) + y * GW], gy = E[x + Math.min(GH - 1, y + 1) * GW] - E[x + Math.max(0, y - 1) * GW], s = clamp((gx + gy) * 0.09, -1, 1), o = i * 4;
     const lit = s < 0; D[o] = D[o + 1] = D[o + 2] = lit ? 255 : 0; D[o + 3] = Math.round(Math.abs(s) * (lit ? 95 : 130) + (E[i] < -0.6 ? 40 : 0)); }
   x2.putImageData(im, 0, 0); g.save(); g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, GW, GH, 0, 0, WORLD_W, WORLD_H);
-  g.strokeStyle = 'rgba(60,44,24,0.32)'; g.lineWidth = 1.6; g.beginPath();
-  for (let y = 0; y < GH - 1; y++) for (let x = 0; x < GW - 1; x++) { const i = x + y * GW, a = Math.floor(E[i] / 4), X = x * CELL, Y = y * CELL;
-    if (Math.floor(E[i + 1] / 4) !== a) { g.moveTo(X + CELL, Y); g.lineTo(X + CELL, Y + CELL); } if (Math.floor(E[i + GW] / 4) !== a) { g.moveTo(X, Y + CELL); g.lineTo(X + CELL, Y + CELL); } }
+  g.strokeStyle = 'rgba(60,44,24,0.34)'; g.lineWidth = 1.5; g.beginPath();   // courbes de niveau lissées : croisements interpolés entre centres de cases
+  let lo = 0; for (const v of E) if (v < lo) lo = v; const H = CELL / 2;
+  for (let L = Math.ceil((lo + 0.5) / 4) * 4; L < World.elevMax; L += 4) for (let y = 0; y < GH - 1; y++) for (let x = 0; x < GW - 1; x++) {
+    const i = x + y * GW, a = E[i], b = E[i + 1], c = E[i + GW + 1], d = E[i + GW]; if ((a < L) === (b < L) && (b < L) === (c < L) && (c < L) === (d < L)) continue;
+    const X = x * CELL + H, Y = y * CELL + H, P = [];
+    if ((a < L) !== (b < L)) P.push(X + (L - a) / (b - a) * CELL, Y); if ((b < L) !== (c < L)) P.push(X + CELL, Y + (L - b) / (c - b) * CELL);
+    if ((d < L) !== (c < L)) P.push(X + (L - d) / (c - d) * CELL, Y + CELL); if ((a < L) !== (d < L)) P.push(X, Y + (L - a) / (d - a) * CELL);
+    for (let k = 0; k + 3 < P.length; k += 4) { g.moveTo(P[k], P[k + 1]); g.lineTo(P[k + 2], P[k + 3]); } }
   g.stroke();
   for (let i = 0; i < NCELL; i++) { const s = World.steep[i]; if (!s) continue; const X = (i % GW) * CELL, Y = Math.floor(i / GW) * CELL; g.fillStyle = s === 2 ? 'rgba(40,30,20,0.55)' : 'rgba(70,52,30,0.3)'; g.fillRect(X, Y, CELL, CELL); g.strokeStyle = s === 2 ? 'rgba(20,14,8,0.8)' : 'rgba(40,28,14,0.55)'; g.lineWidth = 1.4; g.beginPath(); for (let k = 4; k < CELL; k += 7) { g.moveTo(X + k, Y + 2); g.lineTo(X + k - 3, Y + CELL - 2); } g.stroke(); }
   g.restore();

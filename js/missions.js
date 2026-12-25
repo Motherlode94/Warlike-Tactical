@@ -11,12 +11,14 @@ const M_SQUAD = ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner'
 const MISSIONS = {
   m_def1: { name: 'Tête de pont', style: 'autonomie', map: 'classic', limit: 1200,
     brief: 'Mission 1 · autonomie. Vos soldats agissent seuls : donnez l’intention, bâtissez, ravitaillez. Prenez le pont central puis tenez trois points trois minutes. Vingt minutes.',
+    ai: (team, S) => { if (team !== 0) return null; if (!S.done.pont) return { task: 'capture', pts: [2] }; const mine = [0, 2, 1, 3, 4].filter(i => G.points[i].owner === 0); return mine.length >= 3 ? { task: 'defend', pts: mine.slice(0, 3), reserve: true } : { task: 'capture', pts: [0, 2, 1] }; },
     obj: [{ id: 'pont', text: 'Prendre le pont central (C)', check: () => G.points[2].owner === 0 },
       { id: 'tenir', text: 'Tenir trois points pendant 3 min', check: S => { S.hold = mHeld(0, [0, 1, 2, 3, 4]) >= 3 ? S.hold + 1 : 0; return S.hold >= 180; }, clock: S => S.hold > 0 ? 180 - S.hold : -1 }] },
   m_def2: { name: 'Ligne de défense', style: 'autonomie', map: 'classic', limit: 0,
     brief: 'Mission 2 · autonomie. L’ennemi attaque en force. Retranchez-vous, évacuez vos blessés, tenez le point A dix minutes. Le perdre plus d’une minute, c’est l’échec.',
     setup() { mOwn(0, 0); mOwn(2, 0); const h = World.hq[0]; mGroup(0, ['engineer', 'engineer', 'machinegunner', 'machinegunner', 'medic', 'rifleman', 'rifleman', 'antiarmor'], h.cx + 26, h.cy + 4); mSpawn('supply_truck', 0, h.cx + 6, h.cy - 6); G.teams[0].supply += 400;
       const E = G.teams[1]; E.supply = 900; E.firstWave = 30; E.mult = Math.max(E.mult, 1.2); },
+    ai: team => team === 0 ? { task: 'defend', pts: [0], reserve: true } : { task: 'capture', pts: [0] },
     obj: [{ id: 'dix', text: 'Tenir le point A pendant 10 min', check: () => G.time >= 600 && G.points[0].owner === 0, clock: () => Math.max(0, 600 - Math.floor(G.time)) },
       { id: 'pontc', text: 'Bonus : garder aussi le pont central (C)', bonus: true, check: () => G.time >= 600 && G.points[2].owner === 0 }],
     fail: S => { S.lose = G.points[0].owner === 1 ? S.lose + 1 : 0; return S.lose >= 60 ? 'Le point A est resté une minute aux mains de l’ennemi' : ''; } },
@@ -30,6 +32,7 @@ const MISSIONS = {
       for (const i of [0, 1, 3]) mOwn(i, 1); const E = G.teams[1]; E.firstWave = 120; E.mult = Math.min(E.mult, 0.8); },
     events: [{ t: 360, run() { say('Renforts ennemis signalés au nord-est', 'bad'); mGroup(1, ['ifv', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor'], GW - 22, 26); } },
       { t: 480, run() { const h = World.hq[0]; say('Deuxième vague posée sur la zone d’atterrissage', 'good'); mGroup(0, M_SQUAD, h.cx + 8, h.cy - 4); } }],
+    ai: (team, S) => team === 0 ? { task: 'capture', pts: S.done.tour && S.done.hangars ? [0, 1, 3] : [0, 1] } : { task: 'defend', pts: [0, 1, 3], reserve: true },
     obj: [{ id: 'tour', text: 'Prendre la tour de contrôle (A)', check: () => G.points[0].owner === 0 }, { id: 'hangars', text: 'Prendre les hangars (B)', check: () => G.points[1].owner === 0 },
       { id: 'tenir', text: 'Tenir tour, hangars et dépôt (A, B, D) pendant 1 min', check: S => { S.hold = mHeld(0, [0, 1, 3]) === 3 ? S.hold + 1 : 0; return S.hold >= 60; }, clock: S => S.hold > 0 ? 60 - S.hold : -1 }] },
   m_op2: { name: 'Tenir la piste', style: 'opération', map: 'airfield', limit: 780, noProd: true,
@@ -40,6 +43,7 @@ const MISSIONS = {
     events: [{ t: 110, run() { say('Infanterie ennemie en approche par le nord-est', 'bad'); mGroup(1, ['ifv', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor', 'grenadier'], GW - 24, 28); } },
       { t: 260, run() { say('Blindés ennemis depuis le village, à l’est', 'bad'); mGroup(1, ['tank', 'apc', 'rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor'], 150, 76); } },
       { t: 420, run() { const h = World.hq[0]; say('La colonne de relève arrive par le sud-ouest', 'good'); mGroup(0, ['tank', 'tank', 'ifv', 'ifv', 'supply_truck'], h.cx + 6, h.cy, false); mGroup(0, M_SQUAD, h.cx + 12, h.cy + 4); } }],
+    ai: team => team === 0 ? { task: 'defend', pts: [0, 1, 2], reserve: true } : { task: 'capture', pts: [0, 1, 2] },
     obj: [{ id: 'releve', text: 'Garder deux points de l’aérodrome jusqu’à la relève', check: () => G.time >= 420, clock: () => Math.max(0, 420 - Math.floor(G.time)) },
       { id: 'trois', text: 'Tenir tour, hangars et piste (A, B, C) ensemble après la 10ᵉ minute', check: () => G.time >= 600 && mHeld(0, [0, 1, 2]) === 3, clock: () => G.time < 600 ? 600 - Math.floor(G.time) : -1 }],
     fail: S => { S.lose = mHeld(0, [0, 1, 2]) < 2 ? S.lose + 1 : 0; return S.lose >= 90 ? 'L’aérodrome est resté 90 s presque entièrement à l’ennemi' : ''; } },
@@ -84,9 +88,9 @@ Object.assign(MISSIONS, {
     army: [['officer', 110, 0], ['ambulance', 60, 70]],
     setup() { const h = World.hq[0], p = G.points[2]; mGroup(0, M_SQUAD, h.cx + 9, h.cy - 6); mGroup(0, ['medic', 'medic', 'rifleman', 'rifleman', 'machinegunner', 'scout'], h.cx + 9, h.cy + 5); mGroup(0, ['apc'], h.cx + 14, h.cy, false); G.teams[0].supply = 150;
       for (let k = 0; k < 4; k++) { const u = mSpawn('rifleman', 0, Math.floor(p.x / CELL) - 9 + (k % 2) * 3, Math.floor(p.y / CELL) - 3 + Math.floor(k / 2) * 5); u.evt = 3; goDown(u); u.stab = true; u.bleed = 520; }
-      mGroup(1, ['rifleman', 'rifleman', 'machinegunner'], 84, 46); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'scout'], 86, 56); const E = G.teams[1]; E.firstWave = 240; E.mult = Math.min(E.mult, 0.8); },
+      mGroup(1, ['rifleman', 'rifleman', 'machinegunner'], 84, 46); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'scout'], 86, 56); const E = G.teams[1]; E.firstWave = 25; E.mult = Math.min(E.mult, 0.8); },   // la patrouille ennemie fouille le secteur dès le début
     events: [{ t: 300, run() { say('Une patrouille ennemie fouille le secteur', 'bad'); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'machinegunner', 'grenadier'], 90, 50); } }],
-    ai: (team, S) => { if (team !== 0) return { task: 'hunt' }; const w = G.units.filter(u => !u.dead && u.evt === 3); return !S.done.blesses && w.some(u => u.down) ? { task: 'rescue', units: w } : { task: 'withdraw', to: teamHQ(0) || { x: 300, y: 300 } }; },
+    ai: (team, S) => { if (team !== 0) return { task: 'hunt', near: { x: G.points[2].x - 150, y: G.points[2].y } }; const w = G.units.filter(u => !u.dead && u.evt === 3); return !S.done.blesses && w.some(u => u.down) ? { task: 'rescue', units: w } : { task: 'withdraw', to: teamHQ(0) || { x: 300, y: 300 } }; },
     obj: [{ id: 'blesses', text: 'Relever au moins trois des quatre blessés', check: () => G.units.filter(u => !u.dead && u.evt === 3 && !u.down).length >= 3 },
       { id: 'retour', text: 'Ramener trois rescapés au poste de commandement', check: S => !!S.done.blesses && !!teamHQ(0) && G.units.filter(u => !u.dead && u.evt === 3 && !u.down && dist(u.inV ? u.inV.x : u.x, u.inV ? u.inV.y : u.y, teamHQ(0).x, teamHQ(0).y) < 320).length >= 3 }],
     fail: () => G.units.filter(u => !u.dead && u.evt === 3).length < 3 ? 'trop de blessés sont morts' : '' },
