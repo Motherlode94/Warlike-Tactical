@@ -33,3 +33,14 @@ function medevacSet(v, on) {
   if (on) { if (v.pax && v.pax.length) unloadVehicle(v); v.medevac = true; v.load = v.load || []; v.fetch = null; v.homing = false; v.roleT = 0; return true; }
   if (!v.medevac) return false; v.medevac = false; for (const c of v.load || []) { c.inTent = null; c.stab = true; c.x = v.x + rand(-20, 20); c.y = v.y + rand(-20, 20); } v.load = []; v.fetch = null; if (v.order && v.order.amb) orderStop(v); return true;
 }
+// WT.13 — affectation manuelle d'un sauveteur : parmi les unités désignées, la plus apte va chercher ce blessé (infirmier d'abord, puis ambulance ou véhicule d'évacuation, puis le fantassin le plus proche).
+function orderRescue(units, e) {
+  if (!e || e.dead || !e.down || e.inTent) return null;
+  const ok = units.filter(u => !u.dead && !u.down && !u.inV && u.team === e.team && u !== e && !u.abandoned && ((u.kind === 'inf' && !u.def.crew && !u.carry) || u.def.ambulance || u.medevac) && !u.aidPost); if (!ok.length) return null;
+  const score = u => dist(u.x, u.y, e.x, e.y) - (u.def.medic ? 400 : u.def.ambulance || u.medevac ? 150 : 0), u = ok.slice().sort((a, b) => score(a) - score(b))[0];
+  if (e.aidId) { const o = G.byId.get(e.aidId); if (o && o !== u && o.aid && o.aid.t === e) endAid(o); }
+  if (u.def.medic) { if (u.aid) endAid(u); u.healT = e; e.medicId = u.id; u.healRep = 0; if (!u.medBack) medSave(u); u.manualT = 0; }
+  else if (u.kind === 'veh') { u.fetch = e; u.homing = false; u.roleT = 0; }
+  else { if (u.aid) endAid(u); e.aidId = u.id; u.aid = { t: e, phase: 'go', T: 0, rep: 0, again: e.stab, manual: true }; u.busy = true; u.prone = false; u.coverGo = false; releaseCover(u); u.path = null; u.want = null; u.order = null; }
+  G.teams[u.team].rescueOrders = (G.teams[u.team].rescueOrders || 0) + 1; return u;
+}

@@ -12,6 +12,9 @@ const PROF_MEDALS = {
   econome: ['Économe du sang', 'Gagner en perdant au plus un dixième de la force de départ'],
   sauveteur: ['Sauveteur', 'Sauver cinq blessés ou plus dans une même partie'],
   collines: ['Maître du terrain', 'Gagner sur une carte à relief'],
+  defi: ['Défi relevé', 'Gagner un défi du jour'],
+  serie3: ['Trois jours de suite', 'Gagner le défi du jour trois jours d’affilée'],
+  defi7: ['Habitué', 'Gagner sept défis du jour'],
   ev_noel: ['Convoi de Noël', 'Gagner la mission de Noël'],
   ev_an: ['Minuit moins une', 'Gagner la mission du Nouvel An'],
   ev_printemps: ['Dégel', 'Gagner la mission de printemps'],
@@ -22,7 +25,7 @@ const PROF_MEDALS = {
 const PROF_CAMPAIGN = ['m_def1', 'm_def2', 'm_op1', 'm_op2'];
 function profNew() { return profFill({ v: 1, name: 'Commandant', created: Date.now(), xp: 0, played: 0, won: 0, time: 0, kills: 0, lost: 0, saved: 0, missions: {}, medals: {} }); }
 // Champs ajoutés après la 0.22.0 : un profil plus ancien les reçoit à la lecture, rien n'est perdu.
-function profFill(p) { if (typeof p.cp !== 'number') p.cp = 0; if (!Array.isArray(p.roster)) p.roster = []; if (!Array.isArray(p.recall)) p.recall = []; if (typeof p.fallen !== 'number') p.fallen = 0; if (typeof p.vetN !== 'number') p.vetN = 0; if (typeof p.cpSpent !== 'number') p.cpSpent = 0; return p; }
+function profFill(p) { if (typeof p.cp !== 'number') p.cp = 0; if (!Array.isArray(p.roster)) p.roster = []; if (!Array.isArray(p.recall)) p.recall = []; if (typeof p.fallen !== 'number') p.fallen = 0; if (typeof p.vetN !== 'number') p.vetN = 0; if (typeof p.cpSpent !== 'number') p.cpSpent = 0; if (!p.daily || typeof p.daily !== 'object') p.daily = { last: '', streak: 0, best: 0, wins: 0 }; return p; }
 function profValid(p) { return !!p && p.v === 1 && typeof p.xp === 'number' && typeof p.missions === 'object' && typeof p.medals === 'object'; }
 function profRank(xp) { let i = 0; while (i + 1 < PROF_RANKS.length && xp >= PROF_RANKS[i + 1][0]) i++; const next = PROF_RANKS[i + 1] || null; return { i, name: PROF_RANKS[i][1], next: next ? next[1] : null, need: next ? next[0] : 0, from: PROF_RANKS[i][0] }; }
 // Étoiles d'une mission gagnée : 1 victoire ; 2 avec tous les objectifs bonus, ou à défaut des pertes d'au plus la moitié de la force de départ ;
@@ -36,7 +39,7 @@ function profStars(r) {
 function profResult() {
   if (!G.over || G.observer || (G.cheat && G.cheat.used) || !G.teams.length || G.teams[G.view].ai || (typeof Main !== 'undefined' && Main.testing)) return null;
   const T = G.teams[G.view], S = G.mission, M = S && MISSIONS[S.id], bonus = M ? M.obj.filter(o => o.bonus) : [];
-  return { mode: G.mode, mission: S ? S.id : null, won: G.over.winner === G.view, time: Math.round(G.over.time), lost: T.lost || 0, start: G.start0 || 1, kills: T.kills || 0, saved: T.saved || 0, hasBonus: bonus.length > 0, bonusAll: bonus.length > 0 && bonus.every(o => S.done[o.id]), relief: !!World.relief, vets: vetReport() };
+  return { mode: G.mode, mission: S ? S.id : null, won: G.over.winner === G.view, time: Math.round(G.over.time), lost: T.lost || 0, start: G.start0 || 1, kills: T.kills || 0, saved: T.saved || 0, hasBonus: bonus.length > 0, bonusAll: bonus.length > 0 && bonus.every(o => S.done[o.id]), relief: !!World.relief, vets: vetReport(), daily: G.daily ? G.daily.date : null, mods: (G.mods || []).slice() };
 }
 // Inscrit un résultat au profil. Renvoie ce qui a changé, pour l'écran de fin.
 function profApply(P, r) {
@@ -50,8 +53,10 @@ function profApply(P, r) {
     if (out.stars === 3) give('trois');
     if (PROF_CAMPAIGN.every(k => P.missions[k] && P.missions[k].won)) give('campagne'); if (PROF_CAMPAIGN.every(k => P.missions[k] && P.missions[k].stars === 3)) give('parfait'); }
   if (r.saved >= 5) give('sauveteur');
+  // défi du jour : une victoire par date compte, la série tient si l'on a gagné celui de la veille
+  if (r.daily && r.won && P.daily.last !== r.daily) { const D = P.daily; D.streak = D.last === dailyPrev(r.daily) ? D.streak + 1 : 1; D.last = r.daily; D.wins++; D.best = Math.max(D.best, D.streak); out.daily = { streak: D.streak, cp: 30 + Math.min(25, 5 * (D.streak - 1)) }; give('defi'); if (D.streak >= 3) give('serie3'); if (D.wins >= 7) give('defi7'); }
   // WT.12 — points de commandement : gagnés en jouant, jamais achetés
-  out.cp = VET.cpGame + (r.won ? VET.cpWin : 0) + VET.cpStar * (out.newStars || 0) + out.medals.length * VET.cpMedal; P.cp += out.cp;
+  out.cp = VET.cpGame + (r.won ? VET.cpWin : 0) + VET.cpStar * (out.newStars || 0) + out.medals.length * VET.cpMedal + (out.daily ? out.daily.cp : 0); P.cp += out.cp;
   out.vet = r.vets ? vetAfter(P, r.vets) : null;
   P.xp += out.xp; out.rank = profRank(P.xp).name; return out;
 }
@@ -112,7 +117,7 @@ function profEndHtml(o) {
   if (!o) return ''; if (o.skip) return 'Partie non inscrite au profil (spectateur, triche ou essai).';
   let h = ''; if (o.stars) h += '<span class="pstars">' + profStarText(o.stars) + '</span> ' + (o.best ? 'nouveau record · ' : '');
   h += '+' + o.xp + ' points de carrière' + (o.rank !== o.rank0 ? ' · <b>promu ' + o.rank + '</b>' : '');
-  if (o.cp) h += ' · +' + o.cp + ' points de commandement';
+  if (o.cp) h += ' · +' + o.cp + ' points de commandement'; if (o.daily) h += '<br>Défi du jour gagné · série de ' + o.daily.streak + ' jour' + (o.daily.streak > 1 ? 's' : '') + ' (+' + o.daily.cp + ' points de commandement compris)';
   if (o.vet) { const v = o.vet, a = []; if (v.joined.length) a.push('entre' + (v.joined.length > 1 ? 'nt' : '') + ' au registre : ' + v.joined.map(vetLabel).join(', ')); if (v.promoted.length) a.push('promu' + (v.promoted.length > 1 ? 's' : '') + ' : ' + v.promoted.map(vetLabel).join(', ')); if (v.fallen.length) a.push('tombé' + (v.fallen.length > 1 ? 's' : '') + ' au combat : ' + v.fallen.map(vetLabel).join(', ')); if (a.length) h += '<br>Vétérans — ' + a.join(' ; '); }
   if (o.medals.length) h += '<br>Médaille' + (o.medals.length > 1 ? 's' : '') + ' : ' + o.medals.map(id => '<b>' + PROF_MEDALS[id][0] + '</b>').join(', ');
   if (o.saved === false) h += '<br>Profil non enregistré : mémoire du navigateur pleine ou refusée.'; return h;
@@ -122,6 +127,7 @@ function profPanelHtml() {
   let h = '<h2>Profil militaire</h2><div class="prow"><label>Nom <input id="prof-name" maxlength="24" value="' + profEsc(P.name) + '"></label></div>';
   h += '<div class="prow"><b>' + r.name + '</b> · ' + P.xp + ' points de carrière' + (r.next ? ' · ' + r.next + ' à ' + r.need : '') + '<div class="pbar"><i style="width:' + pct + '%"></i></div></div>';
   h += '<div class="prow">' + P.played + ' partie' + (P.played > 1 ? 's' : '') + ' · ' + P.won + ' gagnée' + (P.won > 1 ? 's' : '') + ' · ' + (min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min + ' min') + ' de jeu · ' + P.kills + ' ennemi' + (P.kills > 1 ? 's' : '') + ' neutralisé' + (P.kills > 1 ? 's' : '') + ' · ' + P.lost + ' perte' + (P.lost > 1 ? 's' : '') + ' · ' + P.saved + ' blessé' + (P.saved > 1 ? 's' : '') + ' sauvé' + (P.saved > 1 ? 's' : '') + '</div>';
+  h += '<div class="prow">Défi du jour : ' + P.daily.wins + ' gagné' + (P.daily.wins > 1 ? 's' : '') + ' · série en cours ' + (P.daily.last === dailyDate() || P.daily.last === dailyPrev(dailyDate()) ? P.daily.streak : 0) + ' · meilleure série ' + P.daily.best + (P.daily.last === dailyDate() ? ' · celui d’aujourd’hui est gagné' : '') + '</div>';
   h += '<h3>Missions</h3><table class="ptab">' + Object.keys(MISSIONS).map(k => { const m = P.missions[k], M = MISSIONS[k]; return '<tr><td>' + (M.event ? M.event + ' · ' : '') + M.name + '</td><td class="pstars">' + profStarText(m ? m.stars : 0) + '</td><td>' + (m && m.best ? Math.floor(m.best / 60) + ' min ' + (m.best % 60) + ' s' : '—') + '</td><td>' + (m ? m.won + '/' + m.played : '0/0') + '</td></tr>'; }).join('') + '</table>';
   h += '<p class="phint">★ mission gagnée · ★★ avec tous les objectifs bonus, ou à défaut des pertes d’au plus la moitié de la force de départ · ★★★ avec en plus des pertes d’au plus un quart (30 % si la mission a un objectif bonus).</p>';
   { const tot = P.recall.reduce((n, id) => { const v = P.roster.find(x => x.id === id); return n + (v ? vetCost(v) : 0); }, 0);

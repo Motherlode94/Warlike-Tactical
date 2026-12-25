@@ -33,8 +33,13 @@ function exportSave() { if (!G.teams.length) return; const blob = new Blob([JSON
 function importSave(file) { const r = new FileReader(); r.onload = () => { let d = null; try { d = JSON.parse(r.result); } catch (e) { } if (!d || !d.state) { alert('Ce fichier n’est pas une sauvegarde de Warlike Tactical.'); return; } Sfx.init(); if (!resumeGame(d)) alert('Sauvegarde illisible : elle vient d’une autre version du jeu.'); }; r.readAsText(file); }
 function startGame() {
   const CU = Main.custom || null; Main.custom = null; const demo = CU ? !!CU.rules.observer : params.has('demo') || !!Main.demo;
-  if (CU) initGame({ custom: CU, demo, reveal: demo || CU.rules.fog === false, diff: CU.rules.diff || 'normal', seed: +CU.seed || +params.get('seed') || 0, swap: CU.side === 1 }); else
-  initGame({ fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: (m => demo && MISSIONS[m] ? 'classic' : m)(params.get('mode') || Main.mode || 'classic'), weather: params.get('weather') || Main.weather || 'clear', theme: params.get('theme') || Main.theme || 'autumn', relief: params.has('relief') ? params.get('relief') !== '0' : Main.relief === 'hills' });
+  if (CU) initGame({ custom: CU, demo, reveal: demo || CU.rules.fog === false, diff: CU.rules.diff || 'normal', seed: +CU.seed || +params.get('seed') || 0, swap: CU.side === 1 }); else {
+  const O = { fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: (m => demo && (MISSIONS[m] || m === 'daily') ? 'classic' : m)(params.get('mode') || Main.mode || 'classic'), weather: params.get('weather') || Main.weather || 'clear', theme: params.get('theme') || Main.theme || 'autumn', relief: params.has('relief') ? params.get('relief') !== '0' : Main.relief === 'hills' };
+  let daily = null;
+  if (O.mode === 'daily') { daily = dailySpec(dailyDate()); O.mode = daily.mode; O.seed = daily.seed; O.diff = 'normal'; O.weather = 'clear'; O.theme = 'autumn'; O.relief = false; O.swap = false; modsOpts(O, daily.mods); }
+  else if (!demo) modsOpts(O, [...(Main.mods || [])]);
+  initGame(O); modsAfter(O.mods || []); G.daily = daily ? { date: daily.date } : null; }
+  if (CU) { G.mods = []; G.daily = null; }
   if (params.has('fps')) { UI.showFps = true; $('fps').classList.remove('hidden'); }
   EnvFx.cls = ''; R.miniT = 0; toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
   G.observer = demo;   // IA contre IA : le joueur regarde, il ne commande pas
@@ -43,6 +48,7 @@ function startGame() {
   $('b-speed').classList.remove('hidden'); $('obs').classList.toggle('hidden', !demo); $('b-speed').textContent = 'Vitesse ×' + Main.speed;
   $('start').classList.add('hidden'); $('end').classList.add('hidden'); $('hud').classList.remove('hidden');
   Main.ended = false; UI.sig = ''; R.miniT = 0; setMode(null);
+  if (!demo && G.mods && G.mods.length) say((G.daily ? 'Défi du jour — ' : 'Modificateurs — ') + modsText(G.mods), '');
   if (!demo) { const F = FACTIONS[G.teams[G.view].fac], E = FACTIONS[G.teams[1].fac]; say(G.custom ? 'Bataille personnalisée : ' + FACTIONS[G.teams[0].fac].name + ' contre ' + FACTIONS[G.teams[1].fac].name : G.teams.length > 2 ? 'Escarmouche : quatre camps, chacun pour soi. Vous êtes les bleus.' : G.mode === 'quick' ? 'Combat rapide : huit minutes, le plus de points tenus l’emporte' : 'Vous commandez la ' + F.name + ', face à la ' + E.name, 'good'); }
   if (!Main.running) { Main.running = true; Main.last = performance.now(); requestAnimationFrame(frame); }
 }
@@ -68,7 +74,8 @@ window.addEventListener('load', () => {
   for (const b of document.querySelectorAll('.diff button[data-diff]')) b.onclick = () => { Main.diff = b.dataset.diff; for (const o of document.querySelectorAll('.diff button[data-diff]')) o.classList.toggle('on', o === b); };
   const facNote = () => { $('fac-note').textContent = FACTIONS[Main.fac || 0].desc; }; facNote();
   for (const [attr, key] of [['mode', 'mode'], ['wx', 'weather'], ['th', 'theme'], ['rl', 'relief']]) for (const b of document.querySelectorAll('.diff button[data-' + attr + ']')) b.onclick = () => { Main[key] = b.dataset[attr]; for (const o of document.querySelectorAll('.diff button[data-' + attr + ']')) o.classList.toggle('on', o === b); if (attr === 'mode') $('mode-note').textContent = MODE_NOTES[Main.mode]; };
-  for (const k in MISSIONS) MODE_NOTES[k] = MISSIONS[k].brief;
+  for (const k in MISSIONS) MODE_NOTES[k] = MISSIONS[k].brief; MODE_NOTES.daily = dailyText(dailySpec(dailyDate()));
+  Main.mods = new Set(); for (const b of document.querySelectorAll('.diff button[data-mod]')) { b.title = MODS[b.dataset.mod].d; b.onclick = () => { const id = b.dataset.mod; if (Main.mods.has(id)) Main.mods.delete(id); else { Main.mods.add(id); const g = MODS[id].grp; if (g) for (const o of [...Main.mods]) if (o !== id && MODS[o].grp === g) Main.mods.delete(o); } for (const o of document.querySelectorAll('.diff button[data-mod]')) o.classList.toggle('on', Main.mods.has(o.dataset.mod)); }; }
   { const ev = envEvent(new Date()), el = $('evt'); if (ev && el) { el.innerHTML = '<b>' + ev.name + '</b> · ' + ev.text + ' <button id="b-evt">Appliquer</button>'; el.classList.remove('hidden'); $('b-evt').onclick = () => { for (const [attr, v] of [['th', ev.set.theme], ['wx', ev.set.weather], ['mode', ev.set.mode]]) { if (!v) continue; const b = document.querySelector('.diff button[data-' + attr + '="' + v + '"]'); if (b) b.click(); } $('b-evt').textContent = 'Appliqué'; }; } }
   $('mode-note').textContent = MODE_NOTES.classic;
   for (const b of document.querySelectorAll('.diff button[data-fac]')) b.onclick = () => { Main.fac = +b.dataset.fac; for (const o of document.querySelectorAll('.diff button[data-fac]')) o.classList.toggle('on', o === b); facNote(); };
