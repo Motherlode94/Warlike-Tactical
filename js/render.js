@@ -198,6 +198,7 @@ function drawTent(ctx, u) {
 }
 function drawUnit(ctx, u) {
   if (u.def.tent) { drawTent(ctx, u); return; }
+  if (u.def.store) { drawDepot(ctx, u); return; }
   const d = u.def, im = Assets.get(u.armed && d.armedSprite ? d.armedSprite : u.bridgeUsed && d.emptySprite ? d.emptySprite : d.sprite, u.team); if (!im || !im.width) return;
   let s = d.scale; ctx.save(); ctx.translate(u.x, u.y);
   if (u.kind === 'inf') {

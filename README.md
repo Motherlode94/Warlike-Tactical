@@ -510,6 +510,32 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Défi du jour, modificateurs, secours sur ordre, dépôts avancés — version 0.24.0
+
+### Rejouabilité (WT.14)
+
+- **Défi du jour** : bouton à l'accueil. La date donne la graine, le mode (bataille classique ou combat rapide) et deux modificateurs ; le défi est donc le même pour tous les joueurs ce jour-là, sans serveur. Difficulté fixée à Vétéran.
+- **Huit modificateurs**, aussi activables à la main pour les modes Classique, Escarmouche et Combat rapide : Brume, Dégel, Nuit, Collines, Ennemi ravitaillé (+ 30 % de revenus), Ennemi aguerri, Caisses vides (moitié du ravitaillement de départ), Contre la montre (douze minutes). Ils changent les conditions, pas les règles du combat. Les missions ne sont pas modifiables.
+- **Profil** : une victoire par date compte. Récompense de 30 points de commandement, + 5 par jour de série jusqu'à 55. Trois médailles : Défi relevé, Trois jours de suite, Habitué.
+- Non fait : classement entre joueurs (il faudrait un serveur), modificateurs dans le configurateur.
+
+### Service médical (WT.13)
+
+- **Ordre « Secourir »** : toucher un blessé ami. Dans la sélection, l'infirmier y va d'abord, sinon l'ambulance ou le véhicule d'évacuation, sinon le fantassin le plus proche. Le triage et les postes avancés datent de la 0.20.0.
+
+### Dépôts avancés (WT.04d)
+
+- **Construction** : « Dépôt avancé » dans le menu du génie (200), aussi plaçable au déploiement. Il part vide, capacité 1 200.
+- **Transfert** : ordre « Transférer » sur un camion, puis toucher le dépôt ; un voyage par ordre. Un camion libre et chargé part de lui-même garnir un dépôt tombé sous 35 %.
+- **Service** : le dépôt recomplète les munitions à 150 px et donne du carburant, sur son stock. Un camion vide recharge au dépôt garni le plus proche plutôt qu'au poste de commandement.
+- **Comptes** : le grand livre logistique reste équilibré (un transfert est une livraison côté camion et une entrée côté dépôt).
+- Limite : l'IA ne construit pas de dépôt avancé.
+
+### Vérifications
+
+- 74 scénarios sur 74 (deux nouveaux, un étendu). Six parties IA contre IA terminées sans erreur.
+- Boutons et accueil vérifiés en émulation (PC, téléphone portrait et paysage). Rien sur appareil.
+
 ## Vignettes de recrutement agrandies — version 0.23.1
 
 - **PC** : 158 × 88 px au lieu de 122 × 66, image de 46 px au lieu de 33, prix et nom plus gros. Contrepartie : quatre vignettes par ligne au lieu de six à 1366 px de large, donc plus de défilement.

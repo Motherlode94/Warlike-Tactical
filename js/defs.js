@@ -4,7 +4,7 @@
 // ============================================================
 const CELL = 24, GW = 160, GH = 100;
 const WORLD_W = CELL * GW, WORLD_H = CELL * GH;
-const WT_VERSION = '0.23.1';   // 0.20 : relief, sièges d'équipage, plans coordonnés, IA de mission, triage, convois logistiques, interface réglable ; 0.19 : postures, secteurs, missions d'événement
+const WT_VERSION = '0.24.0';   // 0.20 : relief, sièges d'équipage, plans coordonnés, IA de mission, triage, convois logistiques, interface réglable ; 0.19 : postures, secteurs, missions d'événement
 const TEAM_COLORS = ['#4aa3ff', '#ff5546', '#f2c230', '#b56be8'], TEAM_DARK = ['#1b5aa3', '#a32a28', '#9a7a12', '#6d3aa0'], TEAM_NAMES = ['Bleu', 'Rouge', 'Jaune', 'Violet'];
 
 // Armes. ap = pénétration, aa = efficacité anti-aérienne (0 = impossible)
@@ -141,6 +141,8 @@ const UNITS = {
                    desc: 'Très grande portée de détection, y compris les mines.' },
   medtent:       { name: 'Tente médicale', kind: 'struct', tent: true, r: 34, fw: 3, fh: 2, hp: 320, vision: 220, cost: 170, time: 14, weapons: [], ammo: 0, low: true,
                    desc: 'Poste de secours avec deux brancardiers : ils vont chercher les blessés et les ramènent. Un blessé en ressort rétabli ; l’infanterie proche est soignée.' },
+  fdepot:        { name: 'Dépôt avancé', kind: 'struct', store: true, r: 34, fw: 3, fh: 2, hp: 420, armor: 1, vision: 200, cost: 200, time: 16, weapons: [], ammo: 0, low: true,
+                   desc: 'Part vide. Les camions y transfèrent du ravitaillement ; il recomplète les munitions à 150 px et sert de point de rechargement aux camions.' },
   mine:          { name: 'Mine antichar', kind: 'struct', sprite: 'mine', scale: 0.22, r: 8, fw: 0, fh: 0, hp: 30, vision: 0, cost: 25, time: 3, weapons: [], ammo: 0, mine: { dmg: 420, ap: 6, splash: 40 }, hidden: true,
                    desc: 'Invisible pour l’ennemi. Explose sous les véhicules.' },
   sandbag:       { name: 'Sacs de sable', kind: 'struct', terrain: 'sandbag', fw: 3, fh: 1, hp: 1, cost: 15, time: 3, weapons: [], r: 30,
@@ -211,7 +213,7 @@ const STRIKES = {
   bomb: { name: 'Bombardement', plane: 'fighter', cost: 260, n: 6, gap: 46, int: 0.085, dmg: 340, ap: 4, splash: 82, jit: 16 },
   cas:  { name: 'Appui rapproché', plane: 'attack_plane', cost: 180, n: 14, gap: 34, int: 0.06, dmg: 300, ap: 6, splash: 32, jit: 12 },
 };
-const BUILD_LIST = ['sandbag', 'trench', 'plank', 'mine', 'medtent', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
+const BUILD_LIST = ['sandbag', 'trench', 'plank', 'mine', 'medtent', 'fdepot', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
 
 const FORMATIONS = { line: 'Ligne', column: 'Colonne', echelon: 'Échelon', wedge: 'En V', spread: 'Dispersé', defense: 'Défensif' };
 const SQUAD_NAMES = 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whisky X-Ray Yankee Zulu'.split(' ');

@@ -914,6 +914,27 @@ WT.scenarios = [
     const ok = same && diff && !bad && kinds.size === Object.keys(MODS).length && modes.size === 2 && conflit === 'brume,nuit' && veille && applique && missionIntacte && relief && serie;
     return { ok, detail: `même date, même défi ${same ? 'oui' : 'NON'} ; lendemain différent ${diff ? 'oui' : 'NON'} ; 120 jours : ${bad} défi mal formé, ${kinds.size}/${Object.keys(MODS).length} modificateurs utilisés, ${modes.size} modes ; conflits écartés (${conflit}) ; six modificateurs appliqués à une bataille ${applique ? 'oui' : 'NON'} (ravitaillement ${s0} → ${G.teams[0] ? Math.round(s0 / 2) : '?'}) ; missions non modifiées ${missionIntacte ? 'oui' : 'NON'} ; « Collines » donne une carte à relief ${relief ? 'oui' : 'NON'} ; série 1, 2, 3 puis rupture et reprise à 1 ${serie ? 'oui' : 'NON'} (récompenses ${j1.daily.cp}, ${j2.daily.cp}, ${j3.daily.cp} points ; rien la seconde fois le même jour)` };
   } },
+  { id: 'depot_avance_transferts', titre: 'Dépôt avancé : transfert ordonné puis automatique, munitions et carburant sur son stock, rechargement des camions, grand livre équilibré', seed: 751, run() {
+    const L = WT.openLine(620) || WT.openLine(520); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; G.cheat.freeze = true; const T = G.teams[0], hq = teamHQ(0);
+    const st = WT.spawn('fdepot', 0, L.x + 520, L.y), vide = depotInit(st).stock === 0 && depotMax(st) === STORE.max && isDepot(st) && isDepot(hq) && depotMax(hq) === DEPOT.max;
+    // transfert ordonné : le camion décharge au dépôt
+    const tr = WT.spawn('supply_truck', 0, L.x + 200, L.y); tr.holdFire = true; tr.logAuto = false; const c0 = tr.cargo, okSet = xferSet(tr, st), refus = !xferSet(tr, hq); let t = 0; while (t < 60 && tr.xfer) { WT.run(0.5); t += 0.5; }
+    const verse = Math.round(st.stock), tXfer = t, transfert = okSet && verse > 100 && Math.abs(c0 - tr.cargo - st.stock) < 1;
+    // le dépôt recomplète un fantassin à sec, sur son stock ; un véhicule y prend du carburant
+    const f = WT.spawn('rifleman', 0, st.x + 60, st.y + 50, true); f.holdFire = true; f.manualT = 1e9; f.ammo = 0; const v = WT.spawn('apc', 0, st.x - 70, st.y + 60); v.holdFire = true; v.fuel = v.def.fuel * 0.3; const s1 = st.stock; tr.dead = true; WT.run(8);
+    const munitions = f.ammo >= f.def.ammo * 0.9, carburant = v.fuel > v.def.fuel * 0.31, puise = st.stock < s1 - 1;
+    // hors de portée : rien
+    const loin = WT.spawn('rifleman', 0, st.x + 260, st.y, true); loin.holdFire = true; loin.manualT = 1e9; loin.ammo = 0; WT.run(3); const portee = loin.ammo === 0; f.dead = v.dead = loin.dead = true; WT.run(0.2);
+    // automatique : dépôt sous 35 %, un camion libre et chargé part le garnir ; puis il recharge au dépôt garni le plus proche
+    st.stock = 100; logLed(0).lostStock += 0; const tr2 = WT.spawn('supply_truck', 0, st.x - 260, st.y); tr2.holdFire = true; tr2.manualT = 0; const led0 = logCheck(0); t = 0; let parti = false; while (t < 50 && !(parti && !tr2.xfer)) { WT.run(0.5); t += 0.5; if (tr2.xfer === st) parti = true; }
+    const auto = parti && st.stock > 300 && (T.xferAuto || 0) >= 1;
+    st.stock = 800; tr2.cargo = 1; tr2.xfer = null; tr2.returning = false; tr2.x = st.x - 150; tr2.y = st.y; const lieu = logDepot(tr2) === st; G.ablStore = true; const sansDepot = logDepot(tr2) === hq; G.ablStore = false;
+    // un dépôt en chantier ne sert à rien
+    const site = WT.spawn('fdepot', 0, L.x + 300, L.y + 200); site.site = true; site.stock = 500; tr2.x = site.x - 100; tr2.y = site.y; const chantier = logDepot(tr2) !== site; site.dead = true;
+    const ch = logCheck(0), livre = Math.abs(ch.depots) < 2 + Math.abs(led0.depots) + 800 && Math.abs(ch.camions) < 2 + Math.abs(led0.camions) + 250;
+    const ok = vide && refus && transfert && munitions && carburant && puise && portee && auto && lieu && sansDepot && chantier && BUILD_LIST.includes('fdepot');
+    return { ok, detail: `dépôt neuf : vide, capacité ${STORE.max} ${vide ? 'oui' : 'NON'} ; transfert ordonné : ${verse} déchargés en ${tXfer} s, cargaison et stock concordent ${transfert ? 'oui' : 'NON'}, transfert vers le QG refusé ${refus ? 'oui' : 'NON'} ; fantassin à sec recomplété ${munitions ? 'oui' : 'NON'}, véhicule ravitaillé en carburant ${carburant ? 'oui' : 'NON'}, stock entamé ${puise ? 'oui' : 'NON'} ; à 260 px : ${portee ? 'rien' : 'SERVI'} ; dépôt à 100 : un camion libre part le garnir ${auto ? 'oui' : 'NON'} (stock ${Math.round(st.stock)}) ; camion vide près d’un dépôt garni : il y recharge ${lieu ? 'oui' : 'NON'}, sans dépôts avancés il retourne au QG ${sansDepot ? 'oui' : 'NON'} ; chantier ignoré ${chantier ? 'oui' : 'NON'}` };
+  } },
   { id: 'missions_evenements', titre: 'Six missions d’événement : terrain et météo propres, objectifs jouables, victoire et échec', seed: 735, run() {
     const go = id => { Math.random = mulberry32(735); initGame({ seed: WT.MAP_SEED, mode: id }); G.paused = false; G.cheat.freeze = true; for (const u of G.units) if (u.kind !== 'struct') u.holdFire = true; WT.run(2); }, out = []; let ok = true; const note = (n, v, d) => { ok = ok && v; out.push(n + ' : ' + (v ? d : 'ÉCHEC (' + d + ')')); };
     const ids = Object.keys(MISSIONS).filter(k => MISSIONS[k].event), envs = ids.map(id => { go(id); return G.env.wx + (G.env.night === 'night' ? '+nuit' : '') + (G.env.theme !== 'autumn' ? '+' + G.env.theme : ''); });

@@ -33,14 +33,14 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.06.LOG | Itinéraires selon les menaces, escortes et colonnes de l'IA | Fait (escorte limitée aux unités libres) | 0.20.0 |
 | WT.06.UI | Taille des commandes, groupes repliables, état contextuel | Fait | 0.20.0 |
 | WT.07.A | IA orientée mission : sept directives, neuf missions sur dix équipées | En cours | 0.20.1 |
-| WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
+| WT.04d | Dépôts avancés constructibles et transferts | Fait (l'IA n'en construit pas) | 0.24.0 |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | Fait | 0.22.0 |
 | WT.11 | Vétérans persistants | Fait | 0.23.0 |
 | WT.12 | Points de commandement (monnaie locale, jamais d'argent réel) | Fait (un seul usage : rappel des vétérans) | 0.23.0 |
-| WT.13 | Service médical avancé (triage, postes avancés, affectation des sauveteurs) | À faire | |
+| WT.13 | Service médical avancé (triage, postes avancés, affectation des sauveteurs) | Fait | 0.24.0 |
 | WT.07 | IA tactique | À faire | |
 | WT.08 | Campagne persistante | Amorcé : quatre missions (0.11.0) | |
-| WT.14 | Rejouabilité (défi du jour, modificateurs) | À faire | |
+| WT.14 | Rejouabilité (défi du jour, modificateurs) | Fait (sans classement) | 0.24.0 |
 | WT.15 | Replays | À faire (déterminisme à vérifier d'abord) | |
 | WT.16 | Éditeur de missions | À faire | |
 | WT.09 | Multijoueur hébergé par un joueur (WebRTC à l'étude) | À faire | |
