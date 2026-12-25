@@ -510,6 +510,13 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Confirmations et aérodrome vallonné — version 0.21.2
+
+- **Écart entre camps, confirmation** : 200 parties de plus après la correction (ordre de mise à jour alterné). Sur les 320 parties jouées depuis, le bleu gagne 154 fois sur 319 terminées (48,3 %), ce qui est compatible avec l'égalité. Avant correction : 44,5 % sur 398 parties. La différence entre les deux reste dans la marge d'erreur ; l'équilibre actuel, lui, est mesuré.
+- **Aérodrome plat** : 60 parties IA contre IA, bleu tantôt au sud-ouest, tantôt au nord-est. Le camp du sud-ouest gagne 28 fois sur 60 : équilibré.
+- **Aérodrome vallonné** : son relief est maintenant symétrique par demi-tour autour du centre, comme les deux bases. Malgré cela le camp du sud-ouest gagne 77 parties sur 120 (64 %). Retirer les talus ne change rien (36 sur 60). **La cause n'est pas trouvée** : le relief interagit avec la disposition de l'aérodrome, qui n'est pas symétrique. Sur cette carte, le sud-ouest est avantagé ; c'est le camp du joueur dans les missions d'opération.
+- 70 scénarios sur 70.
+
 ## Recherche sur l'écart entre camps, tir courbe — version 0.21.1
 
 ### Écart de victoires entre camps

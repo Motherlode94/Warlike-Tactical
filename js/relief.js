@@ -67,10 +67,14 @@ function genRelief(seed, free) {
 function genReliefFree(seed) {
   const Rn = mulberry32((seed ^ 0x7a31) >>> 0), rr = (a, b) => a + Rn() * (b - a), E = World.elev; reliefReset();
   const bumps = [], scarps = [];
-  for (let k = 0; k < 11; k++) bumps.push([rr(8, GW - 8), rr(6, GH - 6), rr(6, 11), 1, rr(9, 22)]);
-  for (let k = 0; k < 4; k++) bumps.push([rr(16, GW - 16), rr(12, GH - 12), rr(4, 6), rr(2.2, 3.2), rr(10, 16)]);
-  for (let k = 0; k < 4; k++) bumps.push([rr(16, GW - 16), rr(10, GH - 10), rr(6, 9), 1, -rr(4, 7)]);
-  for (let k = 0; k < 5; k++) { const a = rr(0, Math.PI); scarps.push([rr(14, GW - 14), rr(10, GH - 10), Math.cos(a), Math.sin(a), rr(6, 11), k === 0 ? 12 : 7]); }
+  // Le relief est symétrique par demi-tour autour du centre, comme les deux bases : aucun camp n'a le terrain pour lui.
+  for (let k = 0; k < 6; k++) bumps.push([rr(8, GW - 8), rr(6, GH - 6), rr(6, 11), 1, rr(9, 22)]);
+  for (let k = 0; k < 2; k++) bumps.push([rr(16, GW - 16), rr(12, GH - 12), rr(4, 6), rr(2.2, 3.2), rr(10, 16)]);
+  for (let k = 0; k < 2; k++) bumps.push([rr(16, GW - 16), rr(10, GH - 10), rr(6, 9), 1, -rr(4, 7)]);
+  for (let k = 0; k < 3; k++) { const a = rr(0, Math.PI); scarps.push([rr(14, GW - 14), rr(10, GH - 10), Math.cos(a), Math.sin(a), rr(6, 11), k === 0 ? 12 : 7]); }
+  for (const q of bumps.slice()) bumps.push([GW - 1 - q[0], GH - 1 - q[1], q[2], q[3], q[4]]);
+  for (const q of scarps.slice()) scarps.push([GW - 1 - q[0], GH - 1 - q[1], -q[2], -q[3], q[4], q[5]]);
+  if (typeof G !== 'undefined' && G.ablScarp) scarps.length = 0;   // diagnostic : relief sans talus
   let m = new Float32Array(NCELL); for (let i = 0; i < NCELL; i++) m[i] = World.keep[i] || World.block[i] && World.obstacles[World.block[i]] && World.obstacles[World.block[i]].type === 'building' ? 0 : 1;
   for (const q of World.hq) for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) if (inb(q.cx + dx, q.cy + dy) && dx * dx + dy * dy < 144) m[q.cx + dx + (q.cy + dy) * GW] = 0;
   for (let pass = 0; pass < 5; pass++) { const n = new Float32Array(NCELL); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { let mn = 1, sum = 0, c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) { const v = m[x + dx + (y + dy) * GW]; sum += v; c++; if (v < mn) mn = v; } n[x + y * GW] = Math.min(m[x + y * GW], (sum / c + mn) / 2); } m = n; }   // le plat s'étend en pente douce autour des cases réservées
