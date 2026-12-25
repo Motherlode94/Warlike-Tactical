@@ -510,6 +510,17 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Menu de recrutement sur grand écran — version 0.26.2
+
+Défaut signalé par capture : le menu de recrutement couvrait près de la moitié de l'écran, tout le bandeau défilait d'un bloc (la colonne d'information et les onglets disparaissaient), avec une barre de défilement blanche.
+
+- Le bandeau est plafonné : 290 px pour les ordres, 372 px au plus (42 % de la hauteur) quand le menu de recrutement est ouvert.
+- La colonne d'information et les onglets restent en place ; seules les vignettes défilent, avec une barre sombre et fine.
+- Le plafond vaut aussi pour un PC à écran tactile, qui gardait l'ancienne hauteur de 46 %.
+- Le bandeau s'élargit avec la fenêtre : sept vignettes par ligne à 1 688 px, cinq à 1 422 px, trois à 928 px.
+- Vérifié à cinq configurations (souris et PC tactile à 1 422 × 722 et 1 688 × 1 076, souris à 928 × 1 090) : défilement à la molette jusqu'en bas, titre et onglets toujours visibles, dernière vignette cliquable.
+- Seule la feuille de style change ; la suite de scénarios n'a pas été relancée.
+
 ## Réglages de l'accueil cohérents, bandeau d'ordres allégé — version 0.26.1
 
 ### Accueil : ce qui est sélectionnable l'est vraiment

@@ -395,3 +395,13 @@ body:not(.touch) #panel { max-width: min(1500px, calc(100vw - 280px)); }
 .diff.locked button { opacity: 0.38; cursor: default; } .diff.locked button.on { border-color: var(--line); color: inherit; }
 .diff.locked button.forced { opacity: 1; border: 1px dashed var(--accent); color: var(--accent); }
 .diff.locked::after { content: attr(data-lock); flex-basis: 100%; font-size: 11.5px; color: var(--mute); font-style: italic; margin-top: -2px; }
+/* 0.26.2 — menu de recrutement sur grand écran (souris ou PC tactile) : bandeau plafonné, colonne d'information et onglets toujours visibles,
+   seules les vignettes défilent, barre de défilement sombre */
+@media (min-width: 901px) and (min-height: 521px) {
+  #panel, body:not(.touch) #panel, body.touch #panel { --pmax: min(38dvh, 290px); max-height: var(--pmax); overflow: hidden; max-width: min(1500px, calc(100vw - 280px)); }
+  #panel:has(.cards), body:not(.touch) #panel:has(.cards), body.touch #panel:has(.cards) { --pmax: min(42dvh, 372px); }
+  #panel > #sel-info, #panel > #cmds { max-height: calc(var(--pmax) - 18px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #3d4a36 transparent; }
+  #panel > #cmds { flex: 1; padding-right: 4px; }
+  #panel ::-webkit-scrollbar { width: 9px; height: 9px; } #panel ::-webkit-scrollbar-track { background: transparent; } #panel ::-webkit-scrollbar-thumb { background: #3d4a36; border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; } #panel ::-webkit-scrollbar-thumb:hover { background: #55664b; background-clip: padding-box; }
+  #cmds .tabs { position: sticky; top: 0; z-index: 3; background: #151a13; padding-bottom: 4px; }
+}
