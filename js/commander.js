@@ -17,7 +17,7 @@ function mkTeam(t, ai, mult) {
 function initGame(opts) {
   opts = opts || {};
   G.parts = []; G.fires = []; G.squads = []; G.nextSq = 1; G.units = []; G.byId.clear(); G.projs = []; G.fx = []; G.tracers = []; G.sel = []; G.msgs = []; G.time = 0; G.nextId = 1; G.over = null; G.shake = 0;
-  G.lastMin = false; G.cheat = { used: false }; G.alert = null; G.time = 0; envSet(opts.weather || 'clear', opts.night, opts.wxK, opts.theme);
+  G.lastMin = false; G.tick = 0; G.cheat = { used: false }; G.alert = null; G.time = 0; envSet(opts.weather || 'clear', opts.night, opts.wxK, opts.theme);
   G.fsm = { trans: 0, blocked: 0, to: {}, block: {} }; G.moraleT = 0; G.condT = 0; G.cohT = 0; G.oq = []; G.oqN = 0; G.oqT = 0; G.orderLog = []; G.deploy = null; G.sandbox = false; G.wrecks = []; G.smokes = []; G.boundT = 0; G.auraT = 0; G.aiSupT = 0; G.dodgeT = 0; G.pathBudget = 0;   // cadences remises à zéro : deux parties de même graine se déroulent à l'identique
   G.visT = 0; G.popT = 0; G.winT = 1; G.reveal = !!opts.reveal; G.paused = false; G.groups = {};
   G.seed = opts.seed || (Math.floor(Math.random() * 1e6) + 1);
@@ -86,9 +86,9 @@ function simStep(dt) {
   if (G.over) { updateFx(dt); return; }
   G.time += dt; G.pathBudget = 12; rebuildHash();
   G.visT -= dt; if (G.visT <= 0) { G.visT = 0.25; updateVision(); }
-  const units = G.units;
-  for (let i = 0; i < units.length; i++) {
-    const u = units[i]; if (u.dead) continue;
+  const units = G.units, nU = units.length, rev = !G.ablOrder && ((G.tick = (G.tick || 0) + 1) & 1) === 1;   // l'ordre de mise à jour alterne d'un pas à l'autre : aucun camp n'agit systématiquement avant l'autre
+  for (let k = 0; k < nU; k++) {
+    const i = rev ? nU - 1 - k : k, u = units[i]; if (u.dead) continue;
     if (u.inV) {   // passager : il suit son véhicule ; les premiers montés tirent par les meurtrières
       const v = u.inV; u.x = v.x; u.y = v.y;
       if (v.def.ports && u.def.weapons.length && v.pax.indexOf(u) < v.def.ports) { u.moving = v.moving && v.kind !== 'air'; u.scanT -= dt; if (u.scanT <= 0) { u.scanT = 0.35 + Math.random() * 0.2; acquire(u); } combat(u, dt); }
@@ -109,7 +109,7 @@ function simStep(dt) {
   G.aiSupT = (G.aiSupT || 0) - dt; if (G.aiSupT <= 0) { G.aiSupT = 2; aiSupport(); }
   G.auraT = (G.auraT || 0) - dt; if (G.auraT <= 0) { G.auraT = 0.5; supportAuras(0.5); droneLinks(0.5); cheatTick(); }
   separate(); updateProjs(dt); updateFx(dt); updatePoints(dt); economy(dt);
-  if (!(G.cheat && G.cheat.freeze)) for (const T of G.teams) if (T.ai) aiThink(T, dt);
+  if (!(G.cheat && G.cheat.freeze)) { const nT = G.teams.length; for (let k = 0; k < nT; k++) { const T = G.teams[rev ? nT - 1 - k : k]; if (T.ai) aiThink(T, dt); } }
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 18);
   let anyDead = false; for (let i = 0; i < units.length; i++) if (units[i].dead) { anyDead = true; G.byId.delete(units[i].id); }
   if (anyDead) { G.units = units.filter(u => !u.dead); G.sel = G.sel.filter(u => !u.dead); pruneSquads(); }

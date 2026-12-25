@@ -216,7 +216,8 @@ function fireWeapon(u, i, w, t, d, a, cover, hx, hy) {
 function spawnProj(w, u, t, mx, my, d) {
   const p = { spr: w.projSpr, kind: w.proj, x: mx, y: my, sx: mx, sy: my, tx: t.x, ty: t.y, target: t, team: u.team, owner: u, dmg: w.dmg, ap: w.ap || 0, splash: w.splash || 0, t: 0, trail: 0, air: t.kind === 'air' };
   if (w.proj === 'shell') { const sc = 5 + d * 0.025; p.tx += rand(-sc, sc); p.ty += rand(-sc, sc); p.speed = 1100; }
-  else if (w.proj === 'arty') { const sc = w.scatter * (0.35 + d / w.range); const o = rand(0, TAU), m = Math.sqrt(Math.random()) * sc; p.tx += Math.cos(o) * m; p.ty += Math.sin(o) * m; p.T = 1.5 + d / 420; p.target = null; }
+  else if (w.proj === 'arty') { const sc = w.scatter * (0.35 + d / w.range); const o = rand(0, TAU), m = Math.sqrt(Math.random()) * sc; p.tx += Math.cos(o) * m; p.ty += Math.sin(o) * m; p.T = 1.5 + d / 420; p.target = null;
+    if (World.relief && !G.ablArc) { const k = reliefArc(mx, my, p.tx, p.ty, w.arc || (w.range < 560 ? RELIEF.arcHigh : RELIEF.arcLow)); if (k < 1) { p.tx = mx + (p.tx - mx) * k; p.ty = my + (p.ty - my) * k; p.T = 0.6 + (p.T - 0.6) * k; p.crest = true; G.teams[u.team].crestHits = (G.teams[u.team].crestHits || 0) + 1; } } }   // la trajectoire courbe touche une crête : l'obus tombe dessus
   else if (w.proj === 'rocket') { p.speed = 430; p.homing = t.kind !== 'inf'; if (!p.homing) { p.tx += rand(-10, 10); p.ty += rand(-10, 10); } }
   else if (w.proj === 'missile') { p.speed = 560; p.homing = true; }
   G.projs.push(p);

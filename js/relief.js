@@ -5,7 +5,7 @@
 // Le relief coupe les lignes de vue et de tir, abrite derrière une crête, étend l'observation depuis les hauteurs,
 // ralentit et fatigue en montée, et entre dans le calcul des trajets.
 World.elev = new Float32Array(NCELL); World.steep = new Uint8Array(NCELL); World.relief = false;
-const RELIEF = { eye: 2, bld: 3, vehStep: 5, cliffStep: 9, crest: 0.9, crestCover: 0.5, seeK: 0.02, seeMax: 0.3, upInf: 0.5, upVeh: 0.8, fat: 1.2, rangeK: 0.01, blast: 0.45 };
+const RELIEF = { eye: 2, bld: 3, vehStep: 5, cliffStep: 9, crest: 0.9, crestCover: 0.5, seeK: 0.02, seeMax: 0.3, upInf: 0.5, upVeh: 0.8, fat: 1.2, rangeK: 0.01, blast: 0.45, arcHigh: 0.45, arcLow: 0.14 };
 function reliefReset() { World.elev.fill(0); World.steep.fill(0); World.relief = false; World.elevMax = 0; }
 // Altitude en un point, interpolée entre les centres de cases
 function elevAt(x, y) {
@@ -18,6 +18,12 @@ function reliefRay(sx, sy, tx, ty, d, upA, upB) {
   for (let s = 1; s < n; s++) { const t = s / n, ds = d * t, dt = d - ds; if (ds < 14 || dt < 10) continue; const x = sx + dx * t, y = sy + dy * t, clr = h0 + (h1 - h0) * t - elevAt(x, y);
     if (clr < 0) { RAY.blocked = true; RAY.hx = x; RAY.hy = y; RAY.hill = true; return; }
     if (dt < 80 && clr < RELIEF.crest && RAY.cover < RELIEF.crestCover) { RAY.cover = RELIEF.crestCover; RAY.hx = x; RAY.hy = y; } }
+}
+// Tir courbe : flèche = arc × distance (mortier 0,45, canon 0,14). Renvoie la fraction du trajet où le sol dépasse la trajectoire, 1 si elle passe.
+function reliefArc(sx, sy, tx, ty, arc) {
+  const d = Math.hypot(tx - sx, ty - sy); if (d < 40) return 1; const H = Math.max(14, d * arc), h0 = elevAt(sx, sy) + RELIEF.eye, h1 = elevAt(tx, ty), n = Math.ceil(d / 14);
+  for (let s = 1; s < n; s++) { const t = s / n; if (t * d < 20) continue; if (elevAt(sx + (tx - sx) * t, sy + (ty - sy) * t) > h0 + (h1 - h0) * t + 4 * H * t * (1 - t) + 0.3) return t; }
+  return 1;
 }
 // Pente dans la direction de marche, en mètres par case (positive en montée)
 function gradeAt(x, y, dx, dy) { return (elevAt(x + dx * 14, y + dy * 14) - elevAt(x, y)) * CELL / 14; }

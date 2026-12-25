@@ -510,6 +510,38 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Recherche sur l'écart entre camps, tir courbe — version 0.21.1
+
+### Écart de victoires entre camps
+
+Sept séries IA contre IA, carte plate, soit 579 parties. Camp bleu :
+
+| Série | Parties | Victoires du bleu |
+|---|---|---|
+| Normales (0.19 à 0.21) | 180 | 77 (43 %) |
+| Camps échangés d'est en ouest | 99 | 42 (42 %) |
+| Factions échangées | 60 | 30 (50 %) |
+| Bleu « pense » avant le rouge | 59 | 28 (47 %) |
+| Sans pertes d'équipage (déjà comptée dans les normales) | 40 | 19 |
+| Ordre de mise à jour des unités inversé | 60 | 34 (57 %) |
+| **Ordre alterné à chaque pas (correction retenue)** | 120 | 60 (50 %) |
+
+- Le côté de la carte, la faction, les pertes d'équipage et l'ordre de réflexion de l'IA n'expliquent rien.
+- La seule piste qui tient : le camp dont les unités sont mises à jour en dernier dans chaque pas gagne un peu plus souvent. C'était toujours le rouge.
+- **Correction** : l'ordre de mise à jour des unités et des camps alterne d'un pas à l'autre. Aucune règle de combat ne change.
+- **Réserve** : sur 398 parties avant correction le bleu gagnait 44 %, sur 120 après il gagne 50 %. L'écart d'origine était faible et le résultat d'une partie change avec un rien (décaler une minuterie d'une seconde change le vainqueur sur 32 graines sur 60). La correction est sans risque, mais ces 120 parties ne suffisent pas à prouver qu'elle était la cause.
+
+### Tir courbe et relief
+
+- Un obus tombe sur la crête si le sol dépasse sa trajectoire. Flèche de 45 % de la distance pour les mortiers, 14 % pour les canons et roquettes.
+- Scénario : cible à 38 px derrière un à-pic de 26 m, le canon est arrêté à 91 % du trajet, le mortier passe, une cible 80 px plus loin est atteinte.
+
+### Missions de défense après le retrait du raccourci
+
+Six graines, IA dans le camp du joueur : « Ligne de défense » 3 sur 6, « Tenir la piste » 6 sur 6, « Rose des sables » 0 sur 6. « Rose des sables » est très dure pour l'IA ; à juger à l'essai humain.
+
+« Minuit moins une » : 4 sur 6 après le changement d'ordre de mise à jour (3 sur 3 avant, sur d'autres tirages).
+
 ## Tout ce qui restait de la 0.20 — version 0.21.0
 
 - **Relief partout** : nouvelle carte « Aérodrome vallonné » (piste, routes, bâtiments et bases restent plats, le relief est autour). Le choix « Relief : Collines » de l'accueil vaut maintenant aussi pour les dix missions ; sans ce choix elles restent plates, comme avant.
