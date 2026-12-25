@@ -117,7 +117,7 @@ function wOK(w, e) {
 }
 function rangeVs(u, t) { let r = 0; for (const n of u.def.weapons) { const w = WEAPONS[n]; if (wOK(w, t)) { r = w.range; break; } } return r * altK(u, t); }
 // Altitude : on porte un peu plus loin vers le bas, un peu moins vers le haut (1 % par mètre, de − 6 % à + 12 %)
-function altK(u, t) { return World.relief && u.kind !== 'air' && t.kind !== 'air' ? 1 + clamp((elevAt(u.x, u.y) - elevAt(t.x, t.y)) * RELIEF.rangeK, -0.06, 0.12) : 1; }
+function altK(u, t) { return World.relief && !G.ablAlt && u.kind !== 'air' && t.kind !== 'air' ? 1 + clamp((elevAt(u.x, u.y) - elevAt(t.x, t.y)) * RELIEF.rangeK, -0.06, 0.12) : 1; }
 function acquire(u) {
   const ws = u.def.weapons; if (!ws.length) { u.target = null; return; }
   if (u.noGun) return;   // plus de tireur valide à bord
@@ -410,7 +410,7 @@ function moveGround(u, dt) {
     if (df > 0.75) sp = 0; else sp *= 1 - df * 0.6; dx = Math.cos(u.ang); dy = Math.sin(u.ang);
   } else { u.ang = turnToward(u.ang, want, 12 * dt); dx /= L; dy /= L; }
   { const wi = cellIdx(u.x, u.y), fd = wi >= 0 && World.ford[wi]; u.wade = wi >= 0 && (fd || World.trench[wi] === 2); if (u.wade) sp *= veh ? 0.42 : fd ? 0.7 : 0.5; }   // traversée de la rivière : lent et à découvert
-  let slope = 1; if (World.relief && sp > 0) { const gr = gradeAt(u.x, u.y, dx, dy); u.grade = gr; if (gr > 0.15) { slope = 1 + gr * RELIEF.fat * 0.25; sp /= 1 + gr * (veh ? RELIEF.upVeh : RELIEF.upInf) * 0.25; } }   // montée : plus lent, plus fatigant
+  let slope = 1; if (World.relief && sp > 0 && !G.ablSlope) { const gr = gradeAt(u.x, u.y, dx, dy); u.grade = gr; if (gr > 0.15) { slope = 1 + gr * RELIEF.fat * 0.25; sp /= 1 + gr * (veh ? RELIEF.upVeh : RELIEF.upInf) * 0.25; } }   // montée : plus lent, plus fatigant
   const step = Math.min(sp * dt, L);
   let nx = u.x + dx * step, ny = u.y + dy * step;
   if (blockedAt(nx, ny, u)) { if (!blockedAt(nx, u.y, u)) ny = u.y; else if (!blockedAt(u.x, ny, u)) nx = u.x; else { nx = u.x; ny = u.y; } }
@@ -1269,7 +1269,7 @@ function updateVision() {
       if (e.def.hidden) { if (!(det || (eng && d < 100) || d < 26)) return; }
       else if (e.kind === 'inf' && !air && !det) { const ci = cellIdx(e.x, e.y); if (ci >= 0 && World.conceal[ci] && !e.moving && G.time - (e.shotT || -9) > 2) r *= 0.6;   // tapi dans les blés
         if (e.def.stealth && !e.moving) r *= 0.55; else if (e.prone || (e.inCover > 0.5 && !e.moving && G.time - (e.shotT || -9) > 2)) r *= 0.8; }
-      if (World.relief && !air) r *= 1 + clamp((elevAt(u.x, u.y) - elevAt(e.x, e.y)) * RELIEF.seeK, -0.1, RELIEF.seeMax);   // on voit plus loin d'en haut, moins bien d'en bas
+      if (World.relief && !air && !G.ablSee) r *= 1 + clamp((elevAt(u.x, u.y) - elevAt(e.x, e.y)) * RELIEF.seeK, -0.1, RELIEF.seeMax);   // on voit plus loin d'en haut, moins bien d'en bas
       if (d <= r + Math.min(e.r, 40)) {
         if (!air && !det && e.kind !== 'air' && d > 70 && ray(u.x, u.y, e.x, e.y, u.obsId, e.obsId).blocked) return;   // même règle que pour le tir : ce qu'on ne peut pas viser, on ne le voit pas
         if (e.seenAt[team] < G.time) e.seenAt[team] = G.time; e.everSeen[team] = true; }   // sans écourter une révélation en cours (départ de roquette)

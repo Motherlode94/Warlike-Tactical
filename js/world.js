@@ -73,7 +73,7 @@ function ray(sx, sy, tx, ty, ignA, ignB) {
     const c = dt < 54 ? o.cover : o.cover * 0.4; // couvert plein si la cible est juste derrière
     if (c > RAY.cover) { RAY.cover = c; RAY.hx = x; RAY.hy = y; }
   }
-  if (World.relief && d > 30) { reliefRay(sx, sy, tx, ty, d, ignA, ignB); if (RAY.blocked) return RAY; }
+  if (World.relief && d > 30 && !G.ablRay) { reliefRay(sx, sy, tx, ty, d, ignA, ignB); if (RAY.blocked) return RAY; }
   // un écran de fumée coupe la vue et le tir direct, sauf à bout portant
   if (G.smokes && G.smokes.length && d > 60) for (const m of G.smokes) { if (m.t < 0.7) continue; const L = dx * dx + dy * dy, k = clamp(((m.x - sx) * dx + (m.y - sy) * dy) / L, 0, 1); if (Math.hypot(m.x - (sx + dx * k), m.y - (sy + dy * k)) < m.r * 0.85) { RAY.blocked = true; RAY.hx = sx + dx * k; RAY.hy = sy + dy * k; return RAY; } }
   return RAY;

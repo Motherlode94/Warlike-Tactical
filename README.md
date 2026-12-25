@@ -510,11 +510,33 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Aérodrome : le déséquilibre vient de la carte, pas du relief — version 0.21.3
+
+**Correction d'une conclusion de la 0.21.2.** J'y écrivais que l'aérodrome plat était équilibré (28 sur 60) et que le relief créait le déséquilibre. C'était un hasard de tirage.
+
+| Série, IA contre IA, les deux coins joués par chaque camp | Parties | Victoires du sud-ouest |
+|---|---|---|
+| Aérodrome plat, graines 11 à 40 | 60 | 28 |
+| Aérodrome plat, graines 41 à 70 | 59 | 42 |
+| **Aérodrome plat, total** | 119 | 70 (59 %) |
+| Aérodrome vallonné | 120 | 77 (64 %) |
+| Vallonné, sans ligne de vue coupée par le terrain | 59 | 41 |
+| Vallonné, sans effet des pentes | 60 | 38 |
+| Vallonné, sans bonus d'observation | 58 | 37 |
+| Vallonné, tous les effets du relief coupés | 60 | 40 |
+
+- Couper un effet du relief, ou tous, ne change rien : le relief n'est pas en cause.
+- L'aérodrome plat donne le même avantage au sud-ouest une fois l'échantillon doublé.
+- **Conclusion** : c'est la disposition de l'aérodrome qui avantage le sud-ouest, à peu près six parties sur dix entre deux IA. Hypothèse non vérifiée : les objectifs sont groupés près de la base du nord-est, les combats s'y déroulent et son poste de commandement est exposé, alors que celui du sud-ouest reste à l'écart.
+- **Ce qui est fait** : rien n'est modifié dans la carte, conçue pour les missions d'opération où le joueur attaque depuis le sud-ouest. Le configurateur signale maintenant l'asymétrie sur les deux cartes d'aérodrome. La carte « Rivière et ponts », elle, est symétrique et mesurée à l'équilibre.
+- Quatre interrupteurs de diagnostic ajoutés (jamais actifs en jeu) : ligne de vue, pentes, observation, portée.
+- **Leçon de méthode** : 60 parties ne suffisent pas pour conclure sur un écart de dix points ; il en faut au moins 120.
+
 ## Confirmations et aérodrome vallonné — version 0.21.2
 
 - **Écart entre camps, confirmation** : 200 parties de plus après la correction (ordre de mise à jour alterné). Sur les 320 parties jouées depuis, le bleu gagne 154 fois sur 319 terminées (48,3 %), ce qui est compatible avec l'égalité. Avant correction : 44,5 % sur 398 parties. La différence entre les deux reste dans la marge d'erreur ; l'équilibre actuel, lui, est mesuré.
-- **Aérodrome plat** : 60 parties IA contre IA, bleu tantôt au sud-ouest, tantôt au nord-est. Le camp du sud-ouest gagne 28 fois sur 60 : équilibré.
-- **Aérodrome vallonné** : son relief est maintenant symétrique par demi-tour autour du centre, comme les deux bases. Malgré cela le camp du sud-ouest gagne 77 parties sur 120 (64 %). Retirer les talus ne change rien (36 sur 60). **La cause n'est pas trouvée** : le relief interagit avec la disposition de l'aérodrome, qui n'est pas symétrique. Sur cette carte, le sud-ouest est avantagé ; c'est le camp du joueur dans les missions d'opération.
+- **Aérodrome plat** : 60 parties IA contre IA, bleu tantôt au sud-ouest, tantôt au nord-est. Le camp du sud-ouest gagne 28 fois sur 60. (Conclusion « équilibré » retirée en 0.21.3 : voir ci-dessus.)
+- **Aérodrome vallonné** : son relief est maintenant symétrique par demi-tour autour du centre, comme les deux bases. Malgré cela le camp du sud-ouest gagne 77 parties sur 120 (64 %). Retirer les talus ne change rien (36 sur 60). (Explication corrigée en 0.21.3 : la carte elle-même est en cause, pas le relief.) Sur cette carte, le sud-ouest est avantagé ; c'est le camp du joueur dans les missions d'opération.
 - 70 scénarios sur 70.
 
 ## Recherche sur l'écart entre camps, tir courbe — version 0.21.1
