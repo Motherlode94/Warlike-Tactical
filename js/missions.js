@@ -4,6 +4,17 @@
 //  - « opération » : force fixe sans production, objectifs par phases, renforts à l'horaire (carte aérodrome).
 // Lieux et camps fictifs. L'état d'une mission (G.mission) n'est fait que de données : il passe dans la sauvegarde.
 function mSpawn(type, team, cx, cy, o) { const d = UNITS[type]; if (d.kind === 'air') return spawnUnit(type, team, cx * CELL, cy * CELL, o || {}); const f = nearestFree(Math.round(cx), Math.round(cy), d.kind === 'veh'); return spawnUnit(type, team, cellX(f), cellY(f), o || {}); }
+// Difficulté en mission, appliquée après la mise en place : revenus et délai de la première vague comme en bataille,
+// et pour que les missions à force fixe en dépendent aussi : en Recrue un fantassin ennemi de départ sur cinq manque, en Élite ils ont tous un grade.
+const MDIFF = { easy: { mult: 0.75, wave: 1.5 }, normal: { mult: 1, wave: 1 }, hard: { mult: 1.3, wave: 0.6 } };
+function missionDiff(diff) {
+  const D = MDIFF[diff] || MDIFF.normal; if (D === MDIFF.normal) return { removed: 0, ranked: 0 }; const out = { removed: 0, ranked: 0 };
+  for (const T of G.teams) { if (T.id === G.view) continue; T.mult *= D.mult; if (T.firstWave < 9000) T.firstWave = Math.round(T.firstWave * D.wave); }
+  const inf = G.units.filter(u => !u.dead && u.team !== G.view && u.kind === 'inf' && !u.evt && !u.def.officer);
+  if (diff === 'easy') inf.forEach((u, i) => { if (i % 5 === 4) { if (u.sq) leaveSquad(u); u.dead = true; out.removed++; } });
+  else if (diff === 'hard') for (const u of inf) { if ((u.rank || 0) < 1) { u.rank = 1; u.xp = Math.max(u.xp || 0, 3); out.ranked++; } }
+  G.units = G.units.filter(u => !u.dead); rebuildHash(); return out;
+}
 function mGroup(team, types, cx, cy, squad) { const us = types.map((ty, k) => mSpawn(ty, team, cx + (k % 4) - 1, cy + Math.floor(k / 4))); const inf = us.filter(u => u.kind === 'inf'); if (squad !== false && inf.length >= 2) makeSquad(team, inf); return us; }
 function mOwn(i, team) { const p = G.points[i]; p.owner = team; p.cap = team; p.prog = 1; p.v = team === 0 ? 1 : -1; }
 function mHeld(team, idx) { return idx.filter(i => G.points[i].owner === team).length; }
@@ -71,9 +82,15 @@ Object.assign(MISSIONS, {
     events: [],
     obj: [{ id: 'radar', text: 'Détruire le radar de l’aérodrome', check: S => { const ok = !G.units.some(u => !u.dead && u.evt === 2); if (ok && !S.alarm) { S.alarm = 1; say('Radar détruit : l’alerte est donnée, repliez-vous', 'good'); mGroup(1, ['ifv', 'rifleman', 'rifleman', 'rifleman', 'machinegunner'], GW - 24, 28); G.teams[1].firstWave = 0; } return ok; } },
       { id: 'retour', text: 'Ramener au moins trois hommes au point de départ', check: S => !!S.done.radar && mNear(0, null, teamHQ(0) || { x: 0, y: 0 }, 260) - G.units.filter(u => !u.dead && u.team === 0 && u.kind !== 'inf' && teamHQ(0) && dist(u.x, u.y, teamHQ(0).x, teamHQ(0).y) < 260).length >= 3 }] },
-  m_ev_printemps: { name: 'Dégel', style: 'autonomie', event: 'Printemps', map: 'classic', limit: 1200, env: { weather: 'rain', theme: 'mud' },
-    brief: 'Printemps · opération sous la pluie. Le terrain est détrempé : les véhicules peinent, les hommes s’épuisent. Prenez les trois ponts (B, C, D) et tenez-les ensemble deux minutes. Vingt minutes.',
-    ai: team => team === 0 ? { task: 'capture', pts: [1, 2, 3] } : null,
+  m_ev_printemps: { name: 'Dégel', style: 'opération', event: 'Printemps', map: 'classic', limit: 1200, env: { weather: 'rain', theme: 'mud' },
+    brief: 'Printemps · opération sous la pluie. Le terrain est détrempé : les véhicules peinent et glissent, les hommes s’épuisent. Votre groupement mécanisé doit prendre les trois ponts (B, C, D), tenus chacun par un poste ennemi, et les garder ensemble deux minutes. Peu de ravitaillement, vingt minutes.',
+    army: [['supply_truck', 30, 60], ['medic', 60, 20], ['engineer', 70, -30], ['engineer', 80, -50], ['officer', 110, 0]],
+    setup() { const h = World.hq[0], B = G.points[1], C = G.points[2], D = G.points[3], c = p => Math.floor(p.x / CELL), r = p => Math.floor(p.y / CELL);
+      mGroup(0, M_SQUAD, h.cx + 9, h.cy - 7); mGroup(0, M_SQUAD, h.cx + 9, h.cy + 6); mGroup(0, ['machinegunner', 'antiarmor', 'mortar', 'scout'], h.cx + 12, h.cy); mGroup(0, ['apc', 'apc', 'ifv'], h.cx + 15, h.cy + 2, false); G.teams[0].supply = 300;
+      mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'machinegunner'], c(B) + 6, r(B)); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'machinegunner', 'antiarmor'], c(C) + 7, r(C)); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'grenadier'], c(D) + 6, r(D));
+      mStruct('sandbag', 1, c(C) + 5, r(C) - 2); mStruct('sandbag', 1, c(C) + 5, r(C) + 2); mGroup(1, ['apc'], c(C) + 22, r(C), false); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'antiarmor'], c(C) + 23, r(C) + 3);
+      const E = G.teams[1]; E.mult = Math.min(E.mult, 0.7); E.firstWave = 150; },
+    ai: team => team === 0 ? { task: 'capture', pts: [1, 2, 3] } : { task: 'defend', pts: [1, 2, 3], reserve: true },
     obj: [{ id: 'ponts', text: 'Tenir les trois ponts (B, C, D) pendant 2 min', check: S => { S.hold = mHeld(0, [1, 2, 3]) === 3 ? S.hold + 1 : 0; return S.hold >= 120; }, clock: S => S.hold > 0 ? 120 - S.hold : -1 }] },
   m_ev_ete: { name: 'Rose des sables', style: 'opération', event: 'Été', map: 'airfield', limit: 0, noProd: true, noHqWin: true, env: { weather: 'clear', theme: 'desert' },
     brief: 'Été · campagne désertique. Le dépôt de carburant (D) ne doit pas tomber. Force fixe, un seul camion, colonnes blindées en approche. Tenez huit minutes ; le perdre plus d’une minute, c’est l’échec.',
@@ -94,9 +111,15 @@ Object.assign(MISSIONS, {
     obj: [{ id: 'blesses', text: 'Relever au moins trois des quatre blessés', check: () => G.units.filter(u => !u.dead && u.evt === 3 && !u.down).length >= 3 },
       { id: 'retour', text: 'Ramener trois rescapés au poste de commandement', check: S => !!S.done.blesses && !!teamHQ(0) && G.units.filter(u => !u.dead && u.evt === 3 && !u.down && dist(u.inV ? u.inV.x : u.x, u.inV ? u.inV.y : u.y, teamHQ(0).x, teamHQ(0).y) < 320).length >= 3 }],
     fail: () => G.units.filter(u => !u.dead && u.evt === 3).length < 3 ? 'trop de blessés sont morts' : '' },
-  m_ev_anniv: { name: 'Première ligne', style: 'autonomie', event: 'Anniversaire WarLike', map: 'classic', limit: 1500, env: { weather: 'clear', theme: 'autumn' },
-    brief: 'Anniversaire WarLike · mission commémorative. La toute première bataille du jeu, rejouée avec des vétérans : rivière, trois ponts, deux QG. Détruisez le QG adverse en vingt-cinq minutes ; en bonus, perdez moins de quinze hommes.',
-    setup() { for (const u of G.units) if (u.team === 0 && u.kind === 'inf') { u.rank = 2; u.xp = 12; } const h = World.hq[0]; mGroup(0, ['tank', 'ifv'], h.cx + 14, h.cy + 6, false); },
+  m_ev_anniv: { name: 'Première ligne', style: 'opération', event: 'Anniversaire WarLike', map: 'classic', limit: 1500, env: { weather: 'clear', theme: 'autumn' },
+    brief: 'Anniversaire WarLike · mission commémorative. La toute première bataille du jeu, rejouée par une compagnie de vétérans contre un adversaire retranché : rivière, trois ponts, un QG fortifié. Détruisez le QG adverse en vingt-cinq minutes ; en bonus, perdez moins de quinze hommes.',
+    army: [['officer', 110, 0], ['sniper', 150, -60], ['medic', 60, 20], ['supply_truck', 30, 60], ['engineer', 70, -30]],
+    setup() { const h = World.hq[0], e = World.hq[1], P = G.points[4], pc = Math.floor(P.x / CELL), pr = Math.floor(P.y / CELL);
+      mGroup(0, M_SQUAD, h.cx + 9, h.cy - 7); mGroup(0, M_SQUAD, h.cx + 9, h.cy + 6); mGroup(0, ['machinegunner', 'antiarmor', 'scout', 'grenadier'], h.cx + 12, h.cy); mGroup(0, ['tank', 'ifv', 'apc'], h.cx + 15, h.cy + 2, false);
+      for (const u of G.units) if (u.team === 0 && u.kind === 'inf') { u.rank = 2; u.xp = 12; } else if (u.team === 0 && u.kind === 'veh' && u.def.weapons.length) { u.rank = 1; u.xp = 4; }
+      mStruct('turret', 1, e.cx - 9, e.cy - 6); mStruct('turret', 1, e.cx - 9, e.cy + 6); mStruct('sandbag', 1, e.cx - 12, e.cy - 2); mStruct('sandbag', 1, e.cx - 12, e.cy + 2);
+      mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'machinegunner'], pc, pr - 2); mGroup(1, ['antiarmor', 'antiarmor', 'rifleman', 'rifleman'], e.cx - 14, e.cy + 3); mGroup(1, ['tank'], e.cx - 12, e.cy - 9, false);
+      const E = G.teams[1]; E.mult = 1.1; E.firstWave = 40; },
     obj: [{ id: 'qg', text: 'Détruire le QG adverse', check: () => !teamHQ(1) }, { id: 'pertes', text: 'Bonus : perdre moins de quinze hommes', bonus: true, check: () => !teamHQ(1) && (G.teams[0].lost || 0) < 15 }] },
 });
 // Appelée une fois par seconde depuis le contrôle de fin de partie.

@@ -1,16 +1,18 @@
 'use strict';
 // WT.ENV — Environnement : météo, intensité, jour et nuit. Un seul état (G.env), des effets chiffrés, un rendu réglable.
 // Effets de simulation : portée de vue, coût des déplacements en souffle, allure de l'infanterie. Rien d'autre.
-const ENV_WX = { clear: { n: 'Clair', vis: 1, cost: 1, spd: 1 }, mist: { n: 'Brouillard', vis: 0.8, cost: 1, spd: 1 }, rain: { n: 'Pluie', vis: 0.9, cost: 1.1, spd: 1 }, snow: { n: 'Neige', vis: 0.85, cost: 1.2, spd: 1 }, storm: { n: 'Tempête de neige', vis: 0.6, cost: 1.35, spd: 0.9 } };
+// veh : allure des véhicules ; grip : adhérence (braquage et dérapage) ; spd : allure des fantassins
+const ENV_WX = { clear: { n: 'Clair', vis: 1, cost: 1, spd: 1, veh: 1, grip: 1 }, mist: { n: 'Brouillard', vis: 0.8, cost: 1, spd: 1, veh: 1, grip: 1 }, rain: { n: 'Pluie', vis: 0.9, cost: 1.1, spd: 1, veh: 0.92, grip: 0.8 }, snow: { n: 'Neige', vis: 0.85, cost: 1.2, spd: 0.92, veh: 0.84, grip: 0.65 }, storm: { n: 'Tempête de neige', vis: 0.6, cost: 1.35, spd: 0.84, veh: 0.74, grip: 0.55 } };
 // Terrains : habillage du sol et de la végétation, avec un effet de jeu modeste et chiffré. L'hiver, lui, vient de la météo (neige, tempête).
-const ENV_THEME = { autumn: { n: 'Automne', cost: 1, veh: 1, vis: 1 }, summer: { n: 'Été', cost: 1.05, veh: 1, vis: 1 }, mud: { n: 'Printemps boueux', cost: 1.12, veh: 0.85, vis: 1 }, desert: { n: 'Désert', cost: 1.15, veh: 0.95, vis: 1.08 } };
+// recov : récupération du souffle (chaleur) ; dust : un véhicule en mouvement se repère de plus loin (poussière)
+const ENV_THEME = { autumn: { n: 'Automne', cost: 1, veh: 1, vis: 1, recov: 1, dust: 0, grip: 1 }, summer: { n: 'Été', cost: 1.22, veh: 1, vis: 1, recov: 0.75, dust: 0.12, grip: 1 }, mud: { n: 'Printemps boueux', cost: 1.12, veh: 0.85, vis: 1, recov: 1, dust: 0, grip: 0.85 }, desert: { n: 'Désert', cost: 1.3, veh: 0.95, vis: 1.08, recov: 0.7, dust: 0.3, grip: 1 } };
 const ENV_NIGHT = 0.35, ENV_PERIOD = 480;   // la nuit retire 35 % de portée de vue ; un cycle complet dure huit minutes
 function envSet(wx, night, k, theme) { if (wx === 'night') { wx = 'clear'; night = 'night'; } if (!ENV_WX[wx]) wx = 'clear'; G.env = { wx, k: k > 0 ? +k : 1, night: night === 'night' || night === 'cycle' ? night : 'day', theme: ENV_THEME[theme] ? theme : 'autumn' }; G.weather = wx; G.night = G.env.night === 'night'; envTick(); }
 function envSnowy() { return !!(G.env && (G.env.wx === 'snow' || G.env.wx === 'storm')) || G.weather === 'snow'; }
 function envTick() {
   const E = G.env; if (!E) return; const W = ENV_WX[E.wx], k = E.k, TH = ENV_THEME[E.theme] || ENV_THEME.autumn;
   G.nightK = E.night === 'night' ? 1 : E.night === 'cycle' ? 0.5 - 0.5 * Math.cos(2 * Math.PI * (G.time || 0) / ENV_PERIOD) : 0;   // le cycle part du plein jour
-  G.visMul = Math.max(0.3, 1 - (1 - W.vis) * k) * (1 - ENV_NIGHT * G.nightK) * TH.vis; G.envCost = (1 + (W.cost - 1) * k) * TH.cost; G.envSpd = 1 - (1 - W.spd) * k; G.envVeh = TH.veh;
+  G.visMul = Math.max(0.3, 1 - (1 - W.vis) * k) * (1 - ENV_NIGHT * G.nightK) * TH.vis; G.envCost = (1 + (W.cost - 1) * k) * TH.cost; G.envSpd = Math.max(0.6, 1 - (1 - W.spd) * k); G.envVeh = TH.veh * Math.max(0.5, 1 - (1 - W.veh) * k); G.envGrip = Math.max(0.4, 1 - (1 - W.grip) * k) * TH.grip; G.envRecov = TH.recov; G.envDust = TH.dust;
 }
 function envTheme() { return G.env && ENV_THEME[G.env.theme] ? G.env.theme : 'autumn'; }
 function envText() { const E = G.env; if (!E) return ''; const W = ENV_WX[E.wx]; return (E.theme && E.theme !== 'autumn' ? ENV_THEME[E.theme].n + ' · ' : '') + W.n + (E.k > 1.2 ? ' forte' : E.k < 0.8 ? ' légère' : '') + (E.night === 'cycle' ? (G.nightK > 0.6 ? ' · nuit' : G.nightK > 0.3 ? ' · crépuscule' : ' · jour') + ' (cycle)' : E.night === 'night' ? ' · nuit' : '') + ' · vue × ' + G.visMul.toFixed(2); }

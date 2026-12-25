@@ -53,7 +53,7 @@ function conditionTick(dt) {
     if (u.rest && (u.order || (moving && u.gait > 0) || fire < 2)) u.rest = false;   // un ordre ou le feu met fin au repos
     // --- souffle ---
     if (moving) { u.stam = Math.max(0, u.stam - u.runD / COND.run); u.fat = Math.min(1, u.fat + u.runD / COND.fatRun); if (u.gait === 0) u.stam = Math.min(1, u.stam + COND.recovWalk * dt); }
-    else if (!u.inV || true) u.stam = Math.min(1, u.stam + COND.recov * dt * (1 - 0.6 * u.fat) * (u.sup > 0.3 ? 0.4 : 1) * (u.rest ? 1.5 : 1));
+    else if (!u.inV || true) u.stam = Math.min(1, u.stam + COND.recov * (G.envRecov || 1) * dt * (1 - 0.6 * u.fat) * (u.sup > 0.3 ? 0.4 : 1) * (u.rest ? 1.5 : 1));
     u.runD = 0;
     // --- fatigue ---
     if (fire < 3) u.fat = Math.min(1, u.fat + COND.fatFight * dt);

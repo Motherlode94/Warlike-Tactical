@@ -510,6 +510,46 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Les options de l'accueil pèsent vraiment sur la partie — version 0.26.0
+
+Audit demandé : chaque option de l'accueil change-t-elle le jeu ou seulement l'image ? Quatre faiblesses relevées, quatre corrections.
+
+### 1. Difficulté dans toutes les missions
+
+- Avant : plusieurs missions imposaient leurs réglages et ignoraient Recrue ou Élite (« Ligne de défense » donnait × 1,2 de revenus ennemis en Recrue comme en Vétéran).
+- Maintenant, la mission règle l'ennemi comme en Vétéran, puis la difficulté s'applique partout : revenus ennemis × 0,75 / 1 / 1,3, première vague × 1,5 / 1 / 0,6.
+- Pour les missions à force fixe : en Recrue, un fantassin ennemi de départ sur cinq manque ; en Élite, tous ont un grade.
+- En Vétéran rien ne change par rapport à la 0.25. Vérifié sur les dix missions.
+
+### 2. Météo
+
+| Sur 400 px | Clair | Pluie | Neige | Tempête |
+|---|---|---|---|---|
+| Camion | 4,5 s | 4,9 s | 5,4 s | 6,2 s |
+| Fantassin | 6,3 s | 6,3 s | 6,8 s | 7,5 s |
+
+- Adhérence : sous la pluie et la neige les véhicules braquent moins vite et perdent de la vitesse en virage.
+- Un vrai déport latéral a été essayé puis retiré : il coinçait des véhicules contre les obstacles (13 immobilisations sur 764 relevés, contre 1 sur 899 sans).
+
+### 3. Terrains
+
+- **Été** : chaleur. Fatigue de marche + 20 %, souffle regagné un quart moins vite.
+- **Désert** : fatigue + 30 %, récupération − 30 %, et un véhicule qui roule soulève de la poussière : repéré à 500 px au lieu de 380.
+- **Boue** : véhicules plus lents (5,3 s au lieu de 4,5) et adhérence réduite.
+- L'automne reste la référence, sans effet.
+
+### 4. « Dégel » et « Première ligne »
+
+- **Dégel** : groupement mécanisé (24 fantassins, deux transports, un véhicule de combat, sapeurs, mortier) contre un poste ennemi à chaque pont et une réserve ; l'ennemi défend les trois ponts. Ravitaillement 300.
+- **Première ligne** : compagnie de vétérans (grade 2) avec char, véhicule de combat et transport, contre un QG fortifié : deux tourelles, un char, garnison renforcée.
+- Sondage, IA dans le camp du joueur, quatre graines : Dégel 4 sur 4 en 7 à 12 minutes (0 ou 1 sur 3 avant) ; Première ligne 2 sur 4 (3 sur 3 avant, contre un ennemi ordinaire). Convoi de Noël, avec la neige qui ralentit maintenant le convoi : 4 sur 6.
+
+### Vérifications
+
+- 76 scénarios sur 76 (un nouveau, qui mesure les quatre corrections).
+- Douze parties IA contre IA par temps clair, tempête, et pluie sur boue : toutes terminées, pas de véhicules coincés par l'adhérence.
+- Non fait : essai humain des deux missions refaites ; essai sur appareil. Les parties sauvegardées avant la 0.26 dans la neige ou la boue reprennent avec les nouvelles règles de météo.
+
 ## Carte d'accueil remise en ordre — version 0.25.1
 
 Défaut signalé par capture : les lignes « Événements » et « Modificateurs » débordaient à droite et la carte défilait horizontalement.

@@ -28,11 +28,12 @@ function initGame(opts) {
   if (MI && MI.env) envSet(MI.env.weather || 'clear', MI.env.night, MI.env.k, MI.env.theme);   // une mission d'événement fixe son terrain et sa météo
   // Le choix « Collines » de l'accueil vaut aussi pour les missions ; par défaut elles restent plates.
   { const base = MI ? MI.map : CU ? CU.map : undefined, rl = !!opts.relief; G.mapKind = rl && (!base || base === 'classic') ? 'hills' : rl && base === 'airfield' ? 'airhills' : base; } genMap(G.seed, NT, G.mapKind); World.decals = [];
-  const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
+  // En mission, l'ennemi est d'abord réglé comme en Vétéran par la mission elle-même ; la difficulté s'applique ensuite (missionDiff), pour avoir un effet partout.
+  const diff = MI ? 1 : { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1; G.diff = opts.diff || 'normal';
   G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; if (NT > 2) G.teams.push(mkTeam(2, true, diff), mkTeam(3, true, diff));
   G.teams.forEach((T, t) => { T.fac = CU ? (CU.armies[t].fac ? 1 : 0) : (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });
   if (opts.demo) G.teams[0].firstWave = 4;   // IA contre IA : les deux camps partent tout de suite
-  for (let t = 1; t < NT; t++) G.teams[t].firstWave = opts.demo ? 4 : (mode === 'quick' ? 8 : ({ easy: 75, normal: 45, hard: 25 }[opts.diff || 'normal'] || 45) + (t - 1) * 12);
+  for (let t = 1; t < NT; t++) G.teams[t].firstWave = opts.demo ? 4 : (mode === 'quick' ? 8 : ({ easy: 75, normal: 45, hard: 25 }[MI ? 'normal' : opts.diff || 'normal'] || 45) + (t - 1) * 12);
   if (mode === 'quick') { for (const T of G.teams) T.supply = 1400; G.limit = 480; } else G.limit = mode === 'skirmish' ? 900 : opts.demo ? 1500 : 0;   // combat rapide : gros moyens d'entrée, huit minutes
   G.points = World.pts.map(p => ({ x: p.cx * CELL, y: p.cy * CELL, name: p.name, v: 0, owner: -1, n0: 0, n1: 0 }));
   const sw = !!opts.swap && NT === 2, slot = t => t < 2 ? (sw ? 1 - t : t) : t;
@@ -55,7 +56,7 @@ function initGame(opts) {
   }
   G.cam = { x: World.hq[slot(0)].cx * CELL + G.teams[0].dir * 260, y: World.hq[slot(0)].cy * CELL, z: (typeof window !== 'undefined' && (window.innerHeight < 520 || window.innerWidth < 720)) ? 0.72 : 1 };
   if (CU) customSetup(CU, slot);
-  if (MI) { if (MI.noProd) { G.teams[0].noProd = true; G.teams[0].mult = 0; } rebuildHash(); if (MI.setup) MI.setup(); }
+  if (MI) { if (MI.noProd) { G.teams[0].noProd = true; G.teams[0].mult = 0; } rebuildHash(); if (MI.setup) MI.setup(); missionDiff(G.diff); }
   rebuildHash(); updateVision();
 }
 

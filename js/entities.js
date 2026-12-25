@@ -407,8 +407,12 @@ function moveGround(u, dt) {
   if (!veh) { if (u.aid && u.aid.phase === 'drag') sp *= 0.45; else if (u.carry) sp *= 0.6; u.sprinting = G.time < (u.sprintT || 0) && condCanSprint(u); if (u.sprinting) sp *= 1.7; u.walking = false; if (u.order && u.order.spd && !u.coverGo && u.order.spd < sp) { u.walking = u.order.spd < u.def.speed * 0.85; sp = u.order.spd; } if (u.prone) { sp *= 0.4; u.walking = true; } else { if (u.crouch) sp *= 0.7; if (u.sup > 0.3) sp *= 0.8; } sp *= condSpeed(u); } else if (u.kind === 'veh') { sp *= (G.envVeh || 1); if (u.order && u.order.convoy && u.order.spd < sp) sp = u.order.spd; }
   const want = Math.atan2(dy, dx);
   if (veh) {
-    u.ang = turnToward(u.ang, want, u.def.turn * dt); const df = Math.abs(angDiff(u.ang, want));
+    const grip = G.ablGrip ? 1 : (G.envGrip || 1);
+    u.ang = turnToward(u.ang, want, u.def.turn * dt * (grip < 1 ? 0.5 + 0.5 * grip : 1)); const df = Math.abs(angDiff(u.ang, want));
     if (df > 0.75) sp = 0; else sp *= 1 - df * 0.6; dx = Math.cos(u.ang); dy = Math.sin(u.ang);
+    // sol glissant : le véhicule braque moins vite (ligne précédente) et perd de la vitesse quand il vire sec ; u.skid mesure l'écart entre sa lancée et son cap.
+    // Il ne quitte pas sa trajectoire : un déport latéral coinçait des véhicules contre les obstacles (mesuré : 13 immobilisations sur 764 relevés, contre 1 sur 899 sans).
+    if (grip < 1 && sp > 0) { if (u.vAng === undefined || u.vAng === null) u.vAng = u.ang; u.vAng = turnToward(u.vAng, u.ang, u.def.turn * dt * grip * 0.55); const sl = clamp(angDiff(u.ang, u.vAng), -0.5, 0.5); u.vAng = u.ang + sl; u.skid = Math.abs(sl); if (u.skid > 0.12) sp *= 1 - u.skid * 0.6; } else { u.vAng = u.ang; u.skid = 0; }
   } else { u.ang = turnToward(u.ang, want, 12 * dt); dx /= L; dy /= L; }
   { const wi = cellIdx(u.x, u.y), fd = wi >= 0 && World.ford[wi]; u.wade = wi >= 0 && (fd || World.trench[wi] === 2); if (u.wade) sp *= veh ? 0.42 : fd ? 0.7 : 0.5; }   // traversée de la rivière : lent et à découvert
   let slope = 1; if (World.relief && sp > 0 && !G.ablSlope) { const gr = gradeAt(u.x, u.y, dx, dy); u.grade = gr; if (gr > 0.15) { slope = 1 + gr * RELIEF.fat * 0.25; sp /= 1 + gr * (veh ? RELIEF.upVeh : RELIEF.upInf) * 0.25; } }   // montée : plus lent, plus fatigant
@@ -1266,13 +1270,14 @@ function updateVision() {
   for (const u of G.units) {
     if (u.dead || u.down || u.inV || u.abandoned || !u.def.vision) continue;
     const V = u.def.vision * (u.inB && u.inB.block ? 1.2 : 1) * (G.visMul || 1) * (u.noCmd ? 0.8 : 1), team = u.team, eng = u.def.engineer, det = u.def.detector, air = u.kind === 'air';
-    forNear(u.x, u.y, World.relief ? V * (1 + RELIEF.seeMax) : V, e => {
+    forNear(u.x, u.y, V * Math.max(World.relief ? 1 + RELIEF.seeMax : 1, 1 + (G.envDust || 0)), e => {
       if (e.team === team || e.dead || e.inV) return;
       const d = dist(u.x, u.y, e.x, e.y); let r = V;
       if (e.inB && d > 130 && G.time - (e.shotT || -9) > 4) return;   // invisible derrière les murs tant qu'il ne tire pas
       if (e.def.hidden) { if (!(det || (eng && d < 100) || d < 26)) return; }
       else if (e.kind === 'inf' && !air && !det) { const ci = cellIdx(e.x, e.y); if (ci >= 0 && World.conceal[ci] && !e.moving && G.time - (e.shotT || -9) > 2) r *= 0.6;   // tapi dans les blés
         if (e.def.stealth && !e.moving) r *= 0.55; else if (e.prone || (e.inCover > 0.5 && !e.moving && G.time - (e.shotT || -9) > 2)) r *= 0.8; }
+      if (G.envDust && e.kind === 'veh' && e.moving) r *= 1 + G.envDust;   // poussière soulevée par un véhicule qui roule
       if (World.relief && !air && !G.ablSee) r *= 1 + clamp((elevAt(u.x, u.y) - elevAt(e.x, e.y)) * RELIEF.seeK, -0.1, RELIEF.seeMax);   // on voit plus loin d'en haut, moins bien d'en bas
       if (d <= r + Math.min(e.r, 40)) {
         if (!air && !det && e.kind !== 'air' && d > 70 && ray(u.x, u.y, e.x, e.y, u.obsId, e.obsId).blocked) return;   // même règle que pour le tir : ce qu'on ne peut pas viser, on ne le voit pas
