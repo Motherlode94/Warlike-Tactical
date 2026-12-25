@@ -189,7 +189,7 @@ function findPath(sx, sy, tx, ty, veh) {
 // ============================================================
 function genMap(seed, nTeams, kind) {
   World.snow = typeof G !== 'undefined' && typeof envSnowy === 'function' && envSnowy(); World.theme = typeof envTheme === 'function' ? envTheme() : 'autumn';
-  World.map = kind || 'classic'; if (typeof reliefReset === 'function') reliefReset(); World.reliefWant = kind === 'hills' || kind === 'airhills'; if (kind === 'airfield' || kind === 'airhills') return genAirfield(seed);
+  World.map = kind || 'classic'; if (typeof reliefReset === 'function') reliefReset(); World.reliefWant = kind === 'hills' || kind === 'airhills'; World.duel = kind === 'airduel'; if (kind === 'airfield' || kind === 'airhills' || kind === 'airduel') return genAirfield(seed);
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
   World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
   const M = cx => GW - 1 - cx;
@@ -311,6 +311,8 @@ function genAirfield(seed) {
   for (let i = 0; i < World.riverHW.length; i++) World.riverHW[i] = 0;
   World.hq = [{ cx: 14, cy: 84 }, { cx: GW - 16, cy: 16 }];
   World.pts = [{ cx: 109, cy: 43, name: 'A' }, { cx: 80, cy: 40, name: 'B' }, { cx: 80, cy: 53, name: 'C' }, { cx: 114, cy: 66, name: 'D' }, { cx: 128, cy: 82, name: 'E' }];
+  // Variante « duel » (batailles personnalisées seulement) : cinq objectifs placés symétriquement par demi-tour autour du centre, à égale distance des deux bases
+  if (World.duel) World.pts = [{ cx: 45, cy: 33, name: 'A' }, { cx: 50, cy: 56, name: 'B' }, { cx: 80, cy: 50, name: 'C' }, { cx: 109, cy: 43, name: 'D' }, { cx: 114, cy: 66, name: 'E' }];
   World.roads = [[[2, 84], [14, 84], [40, 74], [80, 74], [112, 72], [128, 82], [158, 82]], [[80, 74], [80, 58]], [[GW - 16, 16], [126, 24], [112, 34]], [[GW - 16, 16], [150, 50], [128, 82]]];
   const keep = World.keep, K = (x, y) => { if (inb(x, y)) keep[x + y * GW] = 1; };
   const disc = (cx, cy, r) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (Math.hypot(x - cx, y - cy) <= r) K(x, y); };

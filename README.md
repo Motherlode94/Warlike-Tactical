@@ -510,6 +510,13 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Aérodrome « duel » — version 0.21.4
+
+- **Nouvelle carte pour les batailles personnalisées** : « Aérodrome, duel ». Même terrain, mais cinq objectifs placés symétriquement par demi-tour autour du centre, à égale distance des deux bases. Les missions et l'aérodrome d'origine ne changent pas.
+- **Mesure, 120 parties IA contre IA** : le sud-ouest gagne 67 fois (56 %), contre 59 % sur l'aérodrome d'origine (119 parties) et 64 % sur sa version vallonnée (120 parties).
+- **Ce qu'on peut en dire** : 56 % sur 120 parties est compatible avec l'égalité, mais aussi avec un avantage restant. L'hypothèse « les objectifs groupés près du nord-est expliquent l'écart » n'est ni confirmée ni écartée ; le reste du terrain (village, bois, piste) n'est pas symétrique non plus.
+- 70 scénarios sur 70.
+
 ## Aérodrome : le déséquilibre vient de la carte, pas du relief — version 0.21.3
 
 **Correction d'une conclusion de la 0.21.2.** J'y écrivais que l'aérodrome plat était équilibré (28 sur 60) et que le relief créait le déséquilibre. C'était un hasard de tirage.
