@@ -10,7 +10,7 @@
 <title>Warlike Tactical</title>
 <meta name="claude:search" content="Warlike Tactical est un jeu de stratégie temps réel 2D en vue de dessus, jouable au clavier et à la souris. Le joueur commande l’équipe bleue : infanterie qui se met à couvert seule, blindés, drones, hélicoptères, construction de défenses et ravitaillement, contre une IA rouge. Style cartoon militaire sur champ de bataille destructible. RTS tactique moderne dans l’esprit de Defilade.">
 <link rel="icon" href="assets/rts/tank.png">
-<link rel="stylesheet" href="css/style.css?v=12251335">
+<link rel="stylesheet" href="css/style.css?v=12252327">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -69,12 +69,14 @@
     <p class="sub">Stratégie temps réel — vos soldats pensent par eux-mêmes</p>
     <p id="prof-line" class="profline"></p>
     <div id="loading"><div id="loadbar"></div></div>
+    <details class="howbox"><summary>Comment jouer</summary>
     <ul class="how">
       <li><b>Couvert</b> — l’infanterie se place seule derrière murets, sacs de sable, cratères et tranchées. Contournez l’ennemi pour annuler son couvert.</li>
       <li><b>Blessés</b> — un soldat touché tombe et saigne. Un camarade le tire à couvert et le stabilise, l’infirmier le remet debout, brancardiers et ambulance le ramènent à la tente médicale.</li>
       <li><b>Ravitaillement</b> — les munitions s’épuisent. Les camions font la navette entre le QG et le front.</li>
       <li><b>Objectif</b> — tenez les points A à E pour financer l’armée, puis détruisez le QG rouge.</li>
     </ul>
+    </details>
     <div class="diff"><span>Mode</span>
       <button data-mode="classic" class="on">Classique</button><button data-mode="skirmish">Escarmouche · 4 camps</button><button data-mode="quick">Combat rapide</button>
     </div>
@@ -109,10 +111,12 @@
       <button data-wx="clear" class="on">Clair</button><button data-wx="mist">Brouillard</button><button data-wx="night">Nuit</button><button data-wx="rain">Pluie</button><button data-wx="snow">Neige</button><button data-wx="storm">Tempête</button>
     </div>
     <p id="ver" class="facnote" style="min-height:0;margin:0 0 8px;text-align:right"></p>
+    <div class="startbar">
     <button id="b-resume" class="big alt hidden"></button>
     <button id="b-custom" class="big alt">Bataille personnalisée</button>
     <button id="b-watch" class="big alt" disabled>Observer : IA contre IA</button>
     <button id="b-start" class="big" disabled>Chargement…</button>
+    </div>
   </div>
 </div>
 
@@ -170,32 +174,32 @@
   </div>
 </div>
 
-<script src="js/defs.js?v=12251335"></script>
-<script src="js/util.js?v=12251335"></script>
-<script src="js/world.js?v=12251335"></script>
-<script src="js/entities.js?v=12251335"></script>
-<script src="js/env.js?v=12251335"></script>
-<script src="js/condition.js?v=12251335"></script>
-<script src="js/daily.js?v=12251335"></script>
-<script src="js/campaign.js?v=12251335"></script>
-<script src="js/profile.js?v=12251335"></script>
-<script src="js/crew.js?v=12251335"></script>
-<script src="js/depot.js?v=12251335"></script>
-<script src="js/medical.js?v=12251335"></script>
-<script src="js/logconvoy.js?v=12251335"></script>
-<script src="js/coord.js?v=12251335"></script>
-<script src="js/relief.js?v=12251335"></script>
-<script src="js/orders.js?v=12251335"></script>
-<script src="js/deploy.js?v=12251335"></script>
-<script src="js/commander.js?v=12251335"></script>
-<script src="js/aimission.js?v=12251335"></script>
-<script src="js/missions.js?v=12251335"></script>
-<script src="js/render.js?v=12251335"></script>
-<script src="js/ui.js?v=12251335"></script>
-<script src="js/cmdpanel.js?v=12251335"></script>
-<script src="js/config.js?v=12251335"></script>
-<script src="js/logpanel.js?v=12251335"></script>
-<script src="js/save.js?v=12251335"></script>
-<script src="js/main.js?v=12251335"></script>
+<script src="js/defs.js?v=12252327"></script>
+<script src="js/util.js?v=12252327"></script>
+<script src="js/world.js?v=12252327"></script>
+<script src="js/entities.js?v=12252327"></script>
+<script src="js/env.js?v=12252327"></script>
+<script src="js/condition.js?v=12252327"></script>
+<script src="js/daily.js?v=12252327"></script>
+<script src="js/campaign.js?v=12252327"></script>
+<script src="js/profile.js?v=12252327"></script>
+<script src="js/crew.js?v=12252327"></script>
+<script src="js/depot.js?v=12252327"></script>
+<script src="js/medical.js?v=12252327"></script>
+<script src="js/logconvoy.js?v=12252327"></script>
+<script src="js/coord.js?v=12252327"></script>
+<script src="js/relief.js?v=12252327"></script>
+<script src="js/orders.js?v=12252327"></script>
+<script src="js/deploy.js?v=12252327"></script>
+<script src="js/commander.js?v=12252327"></script>
+<script src="js/aimission.js?v=12252327"></script>
+<script src="js/missions.js?v=12252327"></script>
+<script src="js/render.js?v=12252327"></script>
+<script src="js/ui.js?v=12252327"></script>
+<script src="js/cmdpanel.js?v=12252327"></script>
+<script src="js/config.js?v=12252327"></script>
+<script src="js/logpanel.js?v=12252327"></script>
+<script src="js/save.js?v=12252327"></script>
+<script src="js/main.js?v=12252327"></script>
 </body>
 </html>

@@ -510,6 +510,15 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Carte d'accueil remise en ordre — version 0.25.1
+
+Défaut signalé par capture : les lignes « Événements » et « Modificateurs » débordaient à droite et la carte défilait horizontalement.
+
+- Les lignes de boutons passent à la ligne au lieu de déborder ; plus aucun défilement horizontal.
+- La carte est plus large sur grand écran (760 px au lieu de 620) et les conseils de jeu sont repliés sous « Comment jouer ». À 928 × 1090, toute la carte tient sans défilement (1 236 px de contenu avant, 936 après).
+- Les boutons de départ (Bataille personnalisée, Observer, Déployer) restent visibles en bas de la carte, sur une ligne.
+- Mesuré à cinq tailles (928 × 1090, 1366 × 768, téléphone portrait, petit écran 340 × 640, paysage) : aucun bouton hors de la carte, coupé ou chevauchant un autre. Mes vérifications précédentes ne mesuraient que le débordement de la page, pas celui de la carte ; c'est pourquoi le défaut m'avait échappé.
+
 ## Campagne persistante — version 0.25.0 (WT.08)
 
 - **Où** : bouton « Campagne » à l'accueil. Il lance la mission en cours ; à la fin, le bouton de l'écran de fin devient « Mission suivante ».

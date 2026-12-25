@@ -368,3 +368,18 @@ body.ui-l .cards { grid-template-columns: repeat(auto-fill, 184px); } body.ui-l 
   body.touch #cmds:has(.cards) .cards { width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   body.touch #panel:has(.cards) { max-height: 190px; }
 }
+/* 0.25.1 — carte d'accueil : les lignes de boutons passent à la ligne au lieu de déborder, plus de défilement horizontal */
+.diff { flex-wrap: wrap; row-gap: 6px; } .diff > span { flex: 0 0 auto; min-width: 108px; margin-right: 2px; } .diff button { white-space: nowrap; }
+#start .card { overflow-x: hidden; width: min(760px, 94vw); }
+@media (max-width: 640px) { .diff > span { min-width: 100%; margin-bottom: -2px; } .diff button { padding: 7px 11px; font-size: 13px; } body.touch .diff button { padding: 9px 11px; } }
+@media (max-height: 520px) and (min-width: 641px) { .diff > span { min-width: 92px; } .diff button { padding: 5px 10px; font-size: 13px; } }
+/* accueil plus court : conseils repliés, boutons de départ toujours visibles en bas de la carte */
+.howbox { margin: 0 0 14px; } .howbox summary { cursor: pointer; color: var(--mute); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; padding: 4px 0; } .howbox[open] summary { margin-bottom: 8px; } .howbox .how { margin-bottom: 0; }
+.startbar { position: sticky; bottom: -26px; margin: 0 -30px -26px; padding: 10px 30px 18px; background: linear-gradient(to bottom, rgba(21,26,19,0), #151a13 14px); z-index: 2; display: flex; flex-direction: column; gap: 8px; } .startbar .big { margin: 0; }
+@media (max-width: 640px) { .startbar { bottom: -18px; margin: 0 -16px -18px; padding: 10px 16px 14px; } }
+@media (max-height: 520px) { .startbar { bottom: -14px; margin: 0 -18px -14px; padding: 8px 18px 10px; flex-direction: row; } .startbar .big { flex: 1; } }
+/* boutons de départ sur une ligne (secondaires plus petits), lignes de boutons alignées sous la première */
+.startbar { flex-direction: row; flex-wrap: wrap; align-items: stretch; } .startbar .big.alt { flex: 1 1 0; min-width: 0; height: 46px; font-size: 12.5px; letter-spacing: 0.04em; padding: 0 8px; } .startbar #b-start { flex: 1.6 1 0; }
+@media (min-width: 641px) { .diff { padding-left: 116px; } .diff > span { margin-left: -116px; min-width: 108px; width: 108px; margin-right: 8px; } }
+@media (max-width: 640px) { .startbar .big.alt { flex: 1 1 40%; height: 38px; font-size: 11.5px; } .startbar #b-start { flex: 1 1 100%; } }
+.diff button .mstars { margin: 0 0 0 4px; min-width: 0; width: auto; text-transform: none; letter-spacing: 1px; color: #e8c24a; font-size: 11px; }
