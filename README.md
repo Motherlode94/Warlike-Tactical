@@ -510,6 +510,13 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Vignettes de recrutement agrandies — version 0.23.1
+
+- **PC** : 158 × 88 px au lieu de 122 × 66, image de 46 px au lieu de 33, prix et nom plus gros. Contrepartie : quatre vignettes par ligne au lieu de six à 1366 px de large, donc plus de défilement.
+- **Téléphone** : 150 × 82 px au lieu de 122 × 63. En portrait, les quatre onglets passent sur une ligne au-dessus et les vignettes défilent sur toute la largeur du bandeau (avant, les onglets en prenaient les deux tiers et une seule vignette était visible à moitié).
+- Le réglage « Taille des commandes » (Petite, Normale, Grande) agit aussi sur les vignettes : 132, 158 ou 184 px de large.
+- Vérifié en émulation (PC, portrait, paysage, petit écran) : changement d'onglet et mise en production au toucher.
+
 ## Vétérans et points de commandement — version 0.23.0 (WT.11, WT.12)
 
 ### Vétérans persistants (WT.11)

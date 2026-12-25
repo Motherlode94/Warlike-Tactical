@@ -351,3 +351,20 @@ body.ui-l #tbar button { min-width: 54px; min-height: 54px; font-size: 15px; } b
 .mstars { color: #e8c24a; font-size: 11px; margin-left: 4px; letter-spacing: 1px; }
 @media (max-width: 600px) { #prof .card { padding: 14px; } .prow input { width: 150px; } .pact .big { margin-left: 0; width: 100%; } }
 .ptab button { padding: 3px 9px; font-size: 12px; } .ptab button.on { border-color: #d9b44a; color: #ffe08a; }
+/* 0.23.1 — vignettes de recrutement agrandies (environ + 30 %) : image, prix et nom plus lisibles */
+.cards { grid-template-columns: repeat(auto-fill, 158px); }
+.cmd.card { width: 158px; height: 88px; }
+.cmd.card .top { font-size: 14.5px; top: 4px; left: 8px; }
+.cmd.card .pics { top: 22px; height: 46px; left: 6px; right: 6px; }
+.cmd.card .nm { font-size: 11.5px; bottom: 4px; left: 8px; }
+@media (max-width: 900px) { body.touch .cards { grid-auto-columns: 150px; grid-template-rows: 82px; } body.touch .cmd.card { width: 150px; height: 82px; } body.touch .cmd.card .pics { height: 42px; } }
+body.ui-s .cards { grid-template-columns: repeat(auto-fill, 132px); } body.ui-s .cmd.card { width: 132px; height: 74px; } body.ui-s .cmd.card .pics { height: 38px; top: 19px; } body.ui-s .cmd.card .top { font-size: 12.5px; } body.ui-s .cmd.card .nm { font-size: 10px; }
+body.ui-l .cards { grid-template-columns: repeat(auto-fill, 184px); } body.ui-l .cmd.card { width: 184px; height: 102px; } body.ui-l .cmd.card .pics { height: 56px; top: 25px; } body.ui-l .cmd.card .top { font-size: 16px; } body.ui-l .cmd.card .nm { font-size: 13px; }
+@media (max-width: 900px) { body.touch.ui-s .cards { grid-auto-columns: 128px; grid-template-rows: 72px; } body.touch.ui-s .cmd.card { width: 128px; height: 72px; } body.touch.ui-l .cards { grid-auto-columns: 176px; grid-template-rows: 98px; } body.touch.ui-l .cmd.card { width: 176px; height: 98px; } }
+/* téléphone en portrait : les onglets passent sur une ligne au-dessus, les vignettes défilent sur toute la largeur du bandeau */
+@media (max-width: 640px) {
+  body.touch #cmds:has(.cards) { flex-wrap: wrap; overflow: visible; align-items: flex-start; }
+  body.touch #cmds:has(.cards) .tabs { width: 100%; grid-template-columns: repeat(4, 1fr); margin-bottom: 3px; } body.touch #cmds:has(.cards) .tabs .tab { height: 28px; font-size: 9.5px; letter-spacing: 0; padding: 0 1px; }
+  body.touch #cmds:has(.cards) .cards { width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  body.touch #panel:has(.cards) { max-height: 190px; }
+}
