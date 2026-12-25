@@ -75,7 +75,7 @@ window.addEventListener('load', () => {
   $('b-resume').onclick = () => { const i = Save.latest(); if (!i) return; Sfx.init(); goFull(); if (!resumeGame(Save.read(i.slot))) { alert('Sauvegarde illisible : elle vient d’une autre version du jeu.'); Save.clear(i.slot); refreshResume(); } };
   $('b-save').onclick = saveNow; $('b-export').onclick = exportSave; $('b-import').onclick = () => $('f-import').click(); $('f-import').onchange = e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; };
   document.addEventListener('visibilitychange', () => { if (document.hidden && !Main.testing && G.teams.length && !G.over && !params.has('nosave')) Save.store('auto'); });   // on quitte l'onglet ou l'application : la partie est mise à l'abri
-  refreshResume(); $('ver').textContent = 'version ' + WT_VERSION;
+  refreshResume(); $('ver').textContent = 'version ' + WT_VERSION; profRefresh();
   $('b-start').onclick = () => { Sfx.init(); Main.demo = false; goFull(); startGame(); }; $('b-watch').onclick = () => { Sfx.init(); Main.demo = true; startGame(); };
   $('b-speed').onclick = () => { Main.speed = Main.speed >= (G.observer || (G.cheat && G.cheat.used) ? 8 : 2) ? 1 : Main.speed * 2; $('b-speed').textContent = 'Vitesse ×' + Main.speed; }; $('b-again').onclick = () => startGame();
   Assets.load(p => { $('loadbar').style.width = (p * 100) + '%'; }, () => {

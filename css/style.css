@@ -340,3 +340,13 @@ body.ui-l #tbar button { min-width: 54px; min-height: 54px; font-size: 15px; } b
 .cgrp.fold { min-width: 92px; min-height: 30px; } .cgrp .cl[data-fold]::before { content: ''; position: absolute; left: -4px; right: -10px; top: -6px; bottom: -12px; }
 #cmdp h4, #logp h4 { cursor: move; touch-action: none; }
 @media (max-width: 720px), (max-height: 520px) { #cmdp h4, #logp h4 { cursor: default; touch-action: auto; } }
+/* 0.22 — profil militaire */
+.profline { margin: -4px 0 12px; font-size: 13.5px; color: var(--mute); } .profline b { color: var(--text, #e8e4d8); } .profline button { margin-left: 10px; padding: 4px 12px; font-size: 12.5px; }
+#prof { z-index: 60; } #prof .card { max-width: 640px; max-height: 92vh; overflow: auto; text-align: left; } #prof h2 { margin: 0 0 10px; font-size: 22px; } #prof h3 { margin: 14px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); }
+.prow { margin: 6px 0; font-size: 13.5px; line-height: 1.5; } .prow input { background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.2); color: inherit; padding: 6px 8px; border-radius: 4px; font-size: 14px; width: 200px; }
+.pbar { height: 6px; background: rgba(255,255,255,.12); border-radius: 3px; margin-top: 5px; overflow: hidden; } .pbar i { display: block; height: 100%; background: #d9b44a; }
+.ptab { width: 100%; border-collapse: collapse; font-size: 13px; } .ptab td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.08); } .pstars { color: #e8c24a; letter-spacing: 2px; white-space: nowrap; }
+.pmed { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; } .pmed div { border: 1px solid rgba(255,255,255,.14); border-radius: 5px; padding: 6px 8px; opacity: .45; font-size: 12px; } .pmed div.on { opacity: 1; border-color: #d9b44a; background: rgba(217,180,74,.1); } .pmed b { display: block; font-size: 13px; } .pmed span { color: var(--mute); }
+.phint { font-size: 12px; color: var(--mute); line-height: 1.45; margin: 8px 0; } .pact { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .pact button { padding: 8px 14px; } .pact .big { margin-left: auto; }
+.mstars { color: #e8c24a; font-size: 11px; margin-left: 4px; letter-spacing: 1px; }
+@media (max-width: 600px) { #prof .card { padding: 14px; } .prow input { width: 150px; } .pact .big { margin-left: 0; width: 100%; } }

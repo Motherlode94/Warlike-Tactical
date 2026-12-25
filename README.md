@@ -510,6 +510,17 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Profil militaire — version 0.22.0 (WT.10)
+
+- **Où** : ligne de profil sous le titre de l'accueil, bouton « Profil ». Les boutons de mission affichent les étoiles obtenues ; l'écran de fin annonce étoiles, points, promotion et médailles.
+- **Étoiles par mission** : ★ mission gagnée ; ★★ avec tous les objectifs bonus, ou à défaut des pertes d'au plus la moitié de la force de départ ; ★★★ avec en plus des pertes d'au plus un quart (30 % si la mission a un objectif bonus). Le meilleur résultat et le meilleur temps sont gardés.
+- **Carrière** : 10 points par partie, 100 par victoire, 50 par étoile nouvelle. Huit grades, de Recrue (0) à Colonel (6 500).
+- **Quatorze médailles** : première victoire, dix victoires, campagne, sans faute, campagne exemplaire, économe du sang, sauveteur, maître du terrain, et une par mission d'événement (obtenables toute l'année).
+- **Ce qui ne compte pas** : spectateur, triche, camp confié à l'IA, essais automatiques.
+- **Stockage** : dans ce navigateur seulement (`warlike.profil`), sans compte ni serveur. Export et import en fichier pour changer d'appareil ; réinitialisation sur confirmation. Les sauvegardes de partie ne sont pas touchées.
+- **Aucun effet sur le jeu** : le profil est un relevé. La vétérance persistante (WT.11) et les points de commandement (WT.12) restent à faire.
+- 71 scénarios sur 71 ; accueil, écran de fin et panneau vérifiés en émulation (PC, téléphone portrait et paysage).
+
 ## Aérodrome « duel » — version 0.21.4
 
 - **Nouvelle carte pour les batailles personnalisées** : « Aérodrome, duel ». Même terrain, mais cinq objectifs placés symétriquement par demi-tour autour du centre, à égale distance des deux bases. Les missions et l'aérodrome d'origine ne changent pas.
