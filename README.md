@@ -510,6 +510,19 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Campagne persistante — version 0.25.0 (WT.08)
+
+- **Où** : bouton « Campagne » à l'accueil. Il lance la mission en cours ; à la fin, le bouton de l'écran de fin devient « Mission suivante ».
+- **Enchaînement** : Tête de pont, Ligne de défense, Prise de l'aérodrome, Tenir la piste. Les missions restent jouables à l'unité comme avant.
+- **Le corps** : les unités qui finissent une mission avec un grade le retrouvent dans la suivante, sur une unité du même type (seize au plus). C'est gratuit et distinct du registre des vétérans, qui continue de fonctionner.
+- **La réserve** : douze hommes au départ. Chaque perte est remplacée sur la réserve ; les étoiles d'une mission gagnée y ramènent un, deux ou trois hommes.
+- **Réserve vide** : les pertes non remplacées manquent au départ de la mission suivante, sous forme de fusiliers en moins (six au plus, jamais plus de la moitié des fusiliers ; les gradés restent).
+- **Échec** : la mission se rejoue, un homme quitte la réserve.
+- **Fin** : médaille « Campagne menée à terme », 60 points de commandement, score (dix par étoile, plus la réserve restante) et meilleur score gardés au profil. « Démarrer » ouvre ensuite une nouvelle campagne ; on peut aussi recommencer depuis le panneau « Profil ».
+- **Ce que ça change en jeu** : une campagne mal engagée rend les missions suivantes plus dures, une campagne propre les aborde avec des gradés. Les missions elles-mêmes, leurs objectifs et l'ennemi ne changent pas.
+- **Non fait** : carte stratégique, choix d'itinéraire entre missions, report du matériel (véhicules) ; l'équilibrage de la réserve est mon choix, sans essai humain.
+- 75 scénarios sur 75 ; campagne complète jouée de bout en bout en navigateur émulé (PC et téléphone portrait).
+
 ## Défi du jour, modificateurs, secours sur ordre, dépôts avancés — version 0.24.0
 
 ### Rejouabilité (WT.14)

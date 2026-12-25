@@ -34,12 +34,14 @@ function importSave(file) { const r = new FileReader(); r.onload = () => { let d
 function startGame() {
   const CU = Main.custom || null; Main.custom = null; const demo = CU ? !!CU.rules.observer : params.has('demo') || !!Main.demo;
   if (CU) initGame({ custom: CU, demo, reveal: demo || CU.rules.fog === false, diff: CU.rules.diff || 'normal', seed: +CU.seed || +params.get('seed') || 0, swap: CU.side === 1 }); else {
-  const O = { fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: (m => demo && (MISSIONS[m] || m === 'daily') ? 'classic' : m)(params.get('mode') || Main.mode || 'classic'), weather: params.get('weather') || Main.weather || 'clear', theme: params.get('theme') || Main.theme || 'autumn', relief: params.has('relief') ? params.get('relief') !== '0' : Main.relief === 'hills' };
+  const O = { fac: params.has('fac') ? +params.get('fac') : Main.fac, diff: Main.diff, demo, reveal: demo, seed: +params.get('seed') || 0, swap: params.has('swap'), mode: (m => demo && (MISSIONS[m] || m === 'daily' || m === 'campaign') ? 'classic' : m)(params.get('mode') || Main.mode || 'classic'), weather: params.get('weather') || Main.weather || 'clear', theme: params.get('theme') || Main.theme || 'autumn', relief: params.has('relief') ? params.get('relief') !== '0' : Main.relief === 'hills' };
   let daily = null;
+  let camp = null;
+  if (O.mode === 'campaign') { const P = Prof.data || Prof.load(); if (P.camp.done) { P.camp = campNew(); Prof.save(); } camp = { step: P.camp.step }; O.mode = campMission(P.camp); O.relief = false; }
   if (O.mode === 'daily') { daily = dailySpec(dailyDate()); O.mode = daily.mode; O.seed = daily.seed; O.diff = 'normal'; O.weather = 'clear'; O.theme = 'autumn'; O.relief = false; O.swap = false; modsOpts(O, daily.mods); }
   else if (!demo) modsOpts(O, [...(Main.mods || [])]);
-  initGame(O); modsAfter(O.mods || []); G.daily = daily ? { date: daily.date } : null; }
-  if (CU) { G.mods = []; G.daily = null; }
+  initGame(O); modsAfter(O.mods || []); G.daily = daily ? { date: daily.date } : null; G.camp = camp; }
+  if (CU) { G.mods = []; G.daily = null; G.camp = null; }
   if (params.has('fps')) { UI.showFps = true; $('fps').classList.remove('hidden'); }
   EnvFx.cls = ''; R.miniT = 0; toggleCheat(false); for (const b of document.querySelectorAll('#cheat .on')) b.classList.remove('on');
   G.observer = demo;   // IA contre IA : le joueur regarde, il ne commande pas

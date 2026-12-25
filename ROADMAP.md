@@ -39,7 +39,7 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.12 | Points de commandement (monnaie locale, jamais d'argent réel) | Fait (un seul usage : rappel des vétérans) | 0.23.0 |
 | WT.13 | Service médical avancé (triage, postes avancés, affectation des sauveteurs) | Fait | 0.24.0 |
 | WT.07 | IA tactique | À faire | |
-| WT.08 | Campagne persistante | Amorcé : quatre missions (0.11.0) | |
+| WT.08 | Campagne persistante | Fait : enchaînement, corps de gradés, réserve (sans carte stratégique) | 0.25.0 |
 | WT.14 | Rejouabilité (défi du jour, modificateurs) | Fait (sans classement) | 0.24.0 |
 | WT.15 | Replays | À faire (déterminisme à vérifier d'abord) | |
 | WT.16 | Éditeur de missions | À faire | |
