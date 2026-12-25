@@ -869,6 +869,30 @@ WT.scenarios = [
     const ok = st === '12301230' && garde && camp && evOk && perduOk && rk === 'Recrue,Recrue,Caporal,Sergent,Adjudant,Colonel,Colonel' && vrai && valide;
     return { ok, detail: `étoiles selon pertes et bonus : ${st} (attendu 12301230) ; même mission rejouée : record gardé ${garde ? 'oui' : 'NON'} (${a.xp}, ${b.xp} puis ${c.xp} points) ; quatre missions de campagne à trois étoiles : médailles Campagne, Campagne exemplaire, Sans faute, Économe du sang ${camp ? 'oui' : 'NON'} ; mission de Noël sur relief avec cinq blessés sauvés : trois médailles ${evOk ? 'oui' : 'NON'} ; défaite : 10 points, aucune médaille ${perduOk ? 'oui' : 'NON'} ; grades ${rk} ; fin de partie réelle inscrite ${r1 ? 'oui' : 'NON'} (force de départ ${r1 ? r1.start : '?'}), avec triche ${r2 ? 'INSCRITE' : 'ignorée'}, camp confié à l’IA ${r3 ? 'INSCRITE' : 'ignorée'}, spectateur ${r4 ? 'INSCRITE' : 'ignorée'}, essai automatique ${r5 ? 'INSCRIT' : 'ignoré'} ; profil exporté puis relu : ${valide ? '14 étoiles retrouvées' : 'NON'}` };
   } },
+  { id: 'veterans_points_commandement', titre: 'Vétérans persistants et points de commandement : entrée au registre, rappel payant, remplacement sans renfort, mort définitive', seed: 749, run() {
+    const P = profNew(), R = (o) => Object.assign({ mode: 'classic', mission: null, won: true, time: 300, lost: 5, start: 20, kills: 30, saved: 0, hasBonus: false, bonusAll: false, relief: false }, o);
+    // première partie : quatre gradés survivent, trois entrent au registre (les plus expérimentés)
+    const a = profApply(P, R({ vets: { deployed: [], lost: [], alive: [], fresh: [{ type: 'rifleman', xp: 3, rank: 1 }, { type: 'tank', xp: 15, rank: 3 }, { type: 'sniper', xp: 8, rank: 2 }, { type: 'rifleman', xp: 4, rank: 1 }] } }));
+    const entre = a.vet.joined.length === 3 && P.roster.map(v => v.type).join() === 'tank,sniper,rifleman' && P.roster[2].xp === 4, cp1 = P.cp, gain = a.cp;
+    // rappel : le char (50) et le tireur d'élite (30) demandés, 35 points en caisse, donc un seul part ; il remplace une unité, il ne s'ajoute pas
+    P.recall = [P.roster[0].id, P.roster[1].id]; const cpAvant = P.cp;
+    const L = WT.openLine(300) || WT.openLine(200); const us = [WT.spawn('tank', 0, L.x, L.y), WT.spawn('sniper', 0, L.x + 60, L.y, true), WT.spawn('rifleman', 0, L.x + 90, L.y, true)], n0 = G.units.length;
+    const d = vetDeploy(P, us), remplace = G.units.length === n0 && d.ids.length === 1 && d.poor.length === 1 && d.cost === 30 && P.cp === cpAvant - 30 && us[1].vetId === P.roster[1].id && us[1].rank === 2 && us[1].xp === 8 && !!us[1].vname && !us[0].vetId;
+    // type absent de la force : rien n'est débité
+    P.cp = 200; P.recall = [P.roster[0].id]; const d2 = vetDeploy(P, [us[2]]), absent = d2.ids.length === 0 && d2.missing.length === 1 && P.cp === 200;
+    // le vétéran progresse puis survit : son expérience est gardée ; un autre tombe : il quitte le registre et la liste de rappel
+    const d3 = vetDeploy(P, us), tankId = P.roster[0].id, snId = P.roster[1].id; G.vets = d3.ids.slice().concat([snId]); G.vetLost = [];
+    us[1].xp = 14; us[1].rank = 3; killUnit(us[0]); const tombe = G.vetLost.includes(tankId); P.recall = [tankId, snId];
+    const b = profApply(P, R({ won: false, vets: { deployed: G.vets, lost: G.vetLost.slice(), alive: [{ id: snId, xp: 14, rank: 3 }], fresh: [] } })), sn = P.roster.find(v => v.id === snId);
+    const suite = tombe && b.vet.fallen.length === 1 && b.vet.promoted.length === 1 && !P.roster.some(v => v.id === tankId) && sn.rank === 3 && sn.xp === 14 && sn.games === 2 && P.fallen === 1 && P.recall.join() === String(snId) && b.cp === 5;
+    // registre plein : un nouveau plus expérimenté remplace le moins expérimenté des non-rappelés, jamais un rappelé
+    while (P.roster.length < VET.max) P.roster.push({ id: ++P.vetN, type: 'rifleman', name: 'X', rank: 1, xp: 3 + P.roster.length, games: 1 }); const faible = P.roster.slice().sort((x, y) => x.xp - y.xp)[0]; P.recall = [faible.id];
+    const c = vetAfter(P, { deployed: [], lost: [], alive: [], fresh: [{ type: 'apc', xp: 20, rank: 3 }, { type: 'apc', xp: 1, rank: 1 }] }), plein = P.roster.length === VET.max && c.joined.length === 1 && P.roster.some(v => v.id === faible.id) && P.roster.some(v => v.type === 'apc');
+    // un profil de la 0.22.0, sans ces champs, est complété à la lecture
+    const vieux = profFill({ v: 1, name: 'A', xp: 300, played: 3, won: 2, time: 0, kills: 0, lost: 0, saved: 0, missions: {}, medals: {} }), migr = profValid(vieux) && vieux.cp === 0 && Array.isArray(vieux.roster) && vieux.xp === 300;
+    const ok = entre && gain === 35 && remplace && absent && suite && plein && migr && VET.cost.join() === '0,15,30,50';
+    return { ok, detail: `victoire avec quatre gradés : ${a.vet.joined.length} entrent au registre (${entre ? 'les plus expérimentés' : 'NON'}), ${gain} points de commandement gagnés ; rappel de deux vétérans avec ${cpAvant} points : ${d.ids.length} déployé pour ${d.cost} points, ${d.poor.length} refusé faute de points, force inchangée ${remplace ? 'oui' : 'NON'} ; type absent de la force : rien débité ${absent ? 'oui' : 'NON'} ; char vétéran détruit : retiré du registre ${suite ? 'oui' : 'NON'}, tireur d’élite promu et gardé (${sn.games} parties) ; registre plein : le moins expérimenté non rappelé cède sa place ${plein ? 'oui' : 'NON'} ; ancien profil complété ${migr ? 'oui' : 'NON'}` };
+  } },
   { id: 'missions_evenements', titre: 'Six missions d’événement : terrain et météo propres, objectifs jouables, victoire et échec', seed: 735, run() {
     const go = id => { Math.random = mulberry32(735); initGame({ seed: WT.MAP_SEED, mode: id }); G.paused = false; G.cheat.freeze = true; for (const u of G.units) if (u.kind !== 'struct') u.holdFire = true; WT.run(2); }, out = []; let ok = true; const note = (n, v, d) => { ok = ok && v; out.push(n + ' : ' + (v ? d : 'ÉCHEC (' + d + ')')); };
     const ids = Object.keys(MISSIONS).filter(k => MISSIONS[k].event), envs = ids.map(id => { go(id); return G.env.wx + (G.env.night === 'night' ? '+nuit' : '') + (G.env.theme !== 'autumn' ? '+' + G.env.theme : ''); });

@@ -35,8 +35,8 @@ Un lot à la fois : on ne développe pas tous les chantiers en parallèle.
 | WT.07.A | IA orientée mission : sept directives, neuf missions sur dix équipées | En cours | 0.20.1 |
 | WT.04d | Dépôts avancés constructibles et transferts entre dépôts | À faire | |
 | WT.10 | Profil militaire local, trois étoiles et médailles par mission | Fait | 0.22.0 |
-| WT.11 | Vétérans persistants | À faire | |
-| WT.12 | Points de commandement (monnaie locale, jamais d'argent réel) | À faire | |
+| WT.11 | Vétérans persistants | Fait | 0.23.0 |
+| WT.12 | Points de commandement (monnaie locale, jamais d'argent réel) | Fait (un seul usage : rappel des vétérans) | 0.23.0 |
 | WT.13 | Service médical avancé (triage, postes avancés, affectation des sauveteurs) | À faire | |
 | WT.07 | IA tactique | À faire | |
 | WT.08 | Campagne persistante | Amorcé : quatre missions (0.11.0) | |

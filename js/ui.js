@@ -636,7 +636,7 @@ const UiPref = { size: 'auto', fold: {}, small: ['Posture', 'Secteur', 'Coordina
   drag(el) { let d = null; el.addEventListener('pointerdown', e => { if (!this.wide() || !e.target.closest('h4') || e.target.closest('button')) return; const r = el.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; el.setPointerCapture(e.pointerId); e.preventDefault(); });
     el.addEventListener('pointermove', e => { if (!d) return; this.pos[el.id] = { x: e.clientX - d.dx, y: e.clientY - d.dy }; this.place(el); });
     const end = () => { if (d) { d = null; this.save(); } }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); } };
-function unitCtx(u) { const a = []; if (u.kind === 'veh' && u.def.crew && !u.abandoned) a.push(crewText(u)); if (World.relief) a.push(reliefText(u)); const p = coordOf(u); if (p) a.push(coordText(p)); return a.length ? ' · ' + a.join(' · ') : ''; }
+function unitCtx(u) { const a = []; if (u.vname) a.push('vétéran ' + u.vname); if (u.kind === 'veh' && u.def.crew && !u.abandoned) a.push(crewText(u)); if (World.relief) a.push(reliefText(u)); const p = coordOf(u); if (p) a.push(coordText(p)); return a.length ? ' · ' + a.join(' · ') : ''; }
 function unitState(u) { return unitStateA(u) + unitCtx(u); }
 function unitStateA(u) {
   if (u.support && !u.support.dead && !u.down && !u.aid) return (u.def.medic ? 'Soutien médical : ' : u.def.supply ? 'Soutien logistique : ' : 'Soutient ') + (u.support.sq ? 'l’escouade ' + u.support.sq.name : u.support.def.name.toLowerCase()) + (u.supFoe ? ' — engage son agresseur' : '') + ' — ' + unitState0(u);

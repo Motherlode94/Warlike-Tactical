@@ -343,6 +343,7 @@ function goDown(t) {
 }
 function revive(t) { t.down = false; t.stab = false; t.carrier = null; t.aidId = 0; t.inTent = null; t.hp = t.maxHp * 0.4; t.sup = 0.3; t.medicId = 0; addFx('text', t.x, t.y - 10, { life: 1, text: '+', color: '#7dff8a' }); G.teams[t.team].saved++; }
 function killUnit(u) {
+  if (u.vetId && !u.dead) (G.vetLost = G.vetLost || []).push(u.vetId);   // un vétéran du profil est tombé
   if (u.dead) return; u.dead = true; releaseCover(u); G.teams[u.team].lost++; G.teams[u.team].lostCost = (G.teams[u.team].lostCost || 0) + (u.def.cost || 0);
   if (u.aid) { const c = u.aid.t; aidFailed(u, c && !c.stab ? c : null); } if (u.carry) { u.carry.carrier = null; u.carry = null; }
   if (u.pax && u.pax.length) { const px = u.pax.slice(); unloadVehicle(u); for (const c of px) if (!c.dead) damage(c, u.kind === 'air' ? rand(70, 170) : rand(35, 120), null, true); }   // passagers éjectés de l'épave

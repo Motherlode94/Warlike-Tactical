@@ -350,3 +350,4 @@ body.ui-l #tbar button { min-width: 54px; min-height: 54px; font-size: 15px; } b
 .phint { font-size: 12px; color: var(--mute); line-height: 1.45; margin: 8px 0; } .pact { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .pact button { padding: 8px 14px; } .pact .big { margin-left: auto; }
 .mstars { color: #e8c24a; font-size: 11px; margin-left: 4px; letter-spacing: 1px; }
 @media (max-width: 600px) { #prof .card { padding: 14px; } .prow input { width: 150px; } .pact .big { margin-left: 0; width: 100%; } }
+.ptab button { padding: 3px 9px; font-size: 12px; } .ptab button.on { border-color: #d9b44a; color: #ffe08a; }

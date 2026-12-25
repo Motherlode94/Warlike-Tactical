@@ -510,6 +510,29 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Vétérans et points de commandement — version 0.23.0 (WT.11, WT.12)
+
+### Vétérans persistants (WT.11)
+
+- **Entrée au registre** : une unité du joueur (fantassin ou véhicule) qui finit une partie avec un grade (aguerri, vétéran, élite) reçoit un nom et entre au registre. Trois nouveaux au plus par partie, douze places. Registre plein : un nouveau plus expérimenté prend la place du moins expérimenté des non-rappelés.
+- **Rappel** : dans le panneau « Profil », bouton « Rappeler ». Au début de la partie suivante, le vétéran **remplace** une unité de départ du même type (grade et expérience gardés) ; il ne s'ajoute pas à la force. Si la force n'a pas d'unité de ce type, il n'est pas rappelé et rien n'est débité.
+- **Mort définitive** : un vétéran tué quitte le registre. S'il survit, son expérience et ses promotions sont gardées.
+- **Effet en jeu** : celui du grade, qui existait déjà (+ 7 % de précision par grade). C'est le seul effet du profil sur la simulation ; il vaut pour les missions comme pour les batailles.
+- Le nom du vétéran s'affiche dans l'état de l'unité ; l'écran de fin annonce entrées, promotions et morts.
+
+### Points de commandement (WT.12)
+
+- **Gagnés en jouant seulement** : 5 par partie, 20 par victoire, 15 par étoile nouvelle, 10 par médaille. Aucun achat, aucun serveur.
+- **Dépensés** pour rappeler un vétéran : 15 (aguerri), 30 (vétéran), 50 (élite), débités au début de la partie.
+- **Limite** : c'est pour l'instant le seul usage de ces points.
+
+### Vérifications
+
+- 72 scénarios sur 72 (un nouveau).
+- Cycle complet joué en navigateur émulé, PC et téléphone portrait : gagner, entrer au registre, rappeler, être déployé, tomber.
+- Un profil de la 0.22.0 est complété à la lecture, sans rien perdre. Les sauvegardes de partie gardent le lien entre l'unité et son vétéran.
+- Non fait : essai sur appareil ; équilibrage des coûts et des gains, fixés par moi sans retour de joueur.
+
 ## Profil militaire — version 0.22.0 (WT.10)
 
 - **Où** : ligne de profil sous le titre de l'accueil, bouton « Profil ». Les boutons de mission affichent les étoiles obtenues ; l'écran de fin annonce étoiles, points, promotion et médailles.
@@ -518,7 +541,7 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 - **Quatorze médailles** : première victoire, dix victoires, campagne, sans faute, campagne exemplaire, économe du sang, sauveteur, maître du terrain, et une par mission d'événement (obtenables toute l'année).
 - **Ce qui ne compte pas** : spectateur, triche, camp confié à l'IA, essais automatiques.
 - **Stockage** : dans ce navigateur seulement (`warlike.profil`), sans compte ni serveur. Export et import en fichier pour changer d'appareil ; réinitialisation sur confirmation. Les sauvegardes de partie ne sont pas touchées.
-- **Aucun effet sur le jeu** : le profil est un relevé. La vétérance persistante (WT.11) et les points de commandement (WT.12) restent à faire.
+- **Aucun effet sur le jeu** en 0.22.0 : le profil était un relevé. Depuis la 0.23.0, les vétérans rappelés gardent leur grade.
 - 71 scénarios sur 71 ; accueil, écran de fin et panneau vérifiés en émulation (PC, téléphone portrait et paysage).
 
 ## Aérodrome « duel » — version 0.21.4
