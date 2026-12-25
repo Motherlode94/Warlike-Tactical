@@ -626,12 +626,13 @@ function rebuildPanel() {
   info.innerHTML = h; cmds.innerHTML = UiPref.html(c);
 }
 // Réglages d'interface gardés dans ce navigateur : taille des commandes tactiles, groupes de commandes repliés.
-const UiPref = { size: 'auto', fold: {}, small: ['Posture', 'Secteur', 'Coordination'],
+const UiPref = { size: 'auto', fold: {}, small: ['Posture', 'Secteur', 'Coordination', 'Escouade', 'Hommes', 'Logistique'],
   load() { try { const o = JSON.parse(localStorage.getItem('warlike.ui') || '{}'); if (['auto', 's', 'm', 'l'].includes(o.size)) this.size = o.size; if (o.fold && typeof o.fold === 'object') this.fold = o.fold; if (o.pos && typeof o.pos === 'object') this.pos = o.pos; } catch (e) { } this.apply(); },
   save() { try { localStorage.setItem('warlike.ui', JSON.stringify({ size: this.size, fold: this.fold, pos: this.pos })); } catch (e) { } },
   eff() { return this.size !== 'auto' ? this.size : Math.min(window.innerWidth, window.innerHeight) < 380 ? 's' : 'm'; },
   apply() { if (typeof document === 'undefined') return; const b = document.body.classList, e = this.eff(); b.toggle('ui-s', e === 's'); b.toggle('ui-l', e === 'l'); },
-  folded(name) { return name in this.fold ? !!this.fold[name] : this.small.includes(name) && Math.min(window.innerWidth, window.innerHeight) < 520; },
+  // Par défaut, les groupes secondaires sont repliés dès que la fenêtre n'est pas très grande : le bandeau d'ordres ne doit pas cacher le terrain.
+  folded(name) { return name in this.fold ? !!this.fold[name] : this.small.includes(name) && (window.innerWidth < 1500 || window.innerHeight < 900); },
   html(c) { return c.replace(/<div class="cgrp"><span class="cl">([^<]+)<\/span>/g, (m, n) => '<div class="cgrp' + (this.folded(n) ? ' fold' : '') + '"><span class="cl" data-fold="' + n + '">' + n + '</span>'); },
   toggle(name) { this.fold[name] = !this.folded(name); this.save(); UI.sig = ''; },
   pos: {}, wide() { return window.innerWidth > 720 && window.innerHeight > 520; },

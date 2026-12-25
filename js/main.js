@@ -75,8 +75,9 @@ window.addEventListener('load', () => {
   initRender(); initInput();
   for (const b of document.querySelectorAll('.diff button[data-diff]')) b.onclick = () => { Main.diff = b.dataset.diff; for (const o of document.querySelectorAll('.diff button[data-diff]')) o.classList.toggle('on', o === b); };
   const facNote = () => { $('fac-note').textContent = FACTIONS[Main.fac || 0].desc; }; facNote();
-  for (const [attr, key] of [['mode', 'mode'], ['wx', 'weather'], ['th', 'theme'], ['rl', 'relief']]) for (const b of document.querySelectorAll('.diff button[data-' + attr + ']')) b.onclick = () => { Main[key] = b.dataset[attr]; for (const o of document.querySelectorAll('.diff button[data-' + attr + ']')) o.classList.toggle('on', o === b); if (attr === 'mode') $('mode-note').textContent = MODE_NOTES[Main.mode]; };
+  for (const [attr, key] of [['mode', 'mode'], ['wx', 'weather'], ['th', 'theme'], ['rl', 'relief']]) for (const b of document.querySelectorAll('.diff button[data-' + attr + ']')) b.onclick = () => { Main[key] = b.dataset[attr]; for (const o of document.querySelectorAll('.diff button[data-' + attr + ']')) o.classList.toggle('on', o === b); if (attr === 'mode') { $('mode-note').textContent = MODE_NOTES[Main.mode]; startSync(); } };
   for (const k in MISSIONS) MODE_NOTES[k] = MISSIONS[k].brief; MODE_NOTES.daily = dailyText(dailySpec(dailyDate()));
+  startSync();
   Main.mods = new Set(); for (const b of document.querySelectorAll('.diff button[data-mod]')) { b.title = MODS[b.dataset.mod].d; b.onclick = () => { const id = b.dataset.mod; if (Main.mods.has(id)) Main.mods.delete(id); else { Main.mods.add(id); const g = MODS[id].grp; if (g) for (const o of [...Main.mods]) if (o !== id && MODS[o].grp === g) Main.mods.delete(o); } for (const o of document.querySelectorAll('.diff button[data-mod]')) o.classList.toggle('on', Main.mods.has(o.dataset.mod)); }; }
   { const ev = envEvent(new Date()), el = $('evt'); if (ev && el) { el.innerHTML = '<b>' + ev.name + '</b> · ' + ev.text + ' <button id="b-evt">Appliquer</button>'; el.classList.remove('hidden'); $('b-evt').onclick = () => { for (const [attr, v] of [['th', ev.set.theme], ['wx', ev.set.weather], ['mode', ev.set.mode]]) { if (!v) continue; const b = document.querySelector('.diff button[data-' + attr + '="' + v + '"]'); if (b) b.click(); } $('b-evt').textContent = 'Appliqué'; }; } }
   $('mode-note').textContent = MODE_NOTES.classic;
@@ -93,3 +94,20 @@ window.addEventListener('load', () => {
     if (params.has('demo') || params.has('auto')) startGame();
   });
 });
+
+// Accueil : selon le mode choisi, certains réglages sont fixés (mission d'événement, défi du jour) ou sans effet (modificateurs en mission).
+// Ces lignes sont alors verrouillées et montrent la valeur réellement jouée ; les choix du joueur sont gardés et reviennent dès qu'on change de mode.
+function startLocks(mode) {
+  const L = {}, MI = MISSIONS[mode], wxBtn = e => { const w = e.weather && e.weather !== 'clear' ? [e.weather] : []; if (e.night === 'night') w.push('night'); return w.length ? w : ['clear']; };
+  if (mode === 'daily') { const sp = dailySpec(dailyDate()), o = modsOpts({ mode: sp.mode }, sp.mods), why = 'fixé par le défi du jour';
+    L.diff = { v: ['normal'], why }; L.mod = { v: sp.mods, why }; L.rl = { v: [o.relief ? 'hills' : 'flat'], why }; L.th = { v: [o.theme || 'autumn'], why }; L.wx = { v: wxBtn({ weather: o.weather, night: o.night }), why }; return L; }
+  if (mode === 'campaign') { L.mod = { v: [], why: 'sans effet en campagne' }; L.rl = { v: ['flat'], why: 'la campagne se joue sur cartes plates' }; return L; }
+  if (MI) { L.mod = { v: [], why: 'sans effet en mission' }; if (MI.env) { const why = 'fixé par la mission'; L.th = { v: [MI.env.theme || 'autumn'], why }; L.wx = { v: wxBtn(MI.env), why }; } }
+  return L;
+}
+function startSync() {
+  const L = startLocks(Main.mode || 'classic');
+  for (const attr of ['diff', 'mod', 'rl', 'th', 'wx']) { const bs = [...document.querySelectorAll('.diff button[data-' + attr + ']')]; if (!bs.length) continue; const row = bs[0].parentElement, k = L[attr];
+    row.classList.toggle('locked', !!k); if (k) row.dataset.lock = k.why; else delete row.dataset.lock;
+    for (const b of bs) { b.classList.toggle('forced', !!k && k.v.includes(b.dataset[attr])); b.disabled = !!k; } }
+}

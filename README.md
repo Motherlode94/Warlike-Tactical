@@ -510,6 +510,23 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Réglages de l'accueil cohérents, bandeau d'ordres allégé — version 0.26.1
+
+### Accueil : ce qui est sélectionnable l'est vraiment
+
+Défaut signalé : « je ne peux pas sélectionner correctement » dans la configuration. Chaque bouton répondait bien au clic, mais on pouvait choisir des réglages que le mode choisi ignorait ou remplaçait, sans que rien ne le dise.
+
+- Une ligne que le mode fixe ou ignore est maintenant **verrouillée**, grisée, avec la raison écrite dessous ; la valeur réellement jouée est encadrée en pointillés.
+- Mission d'événement : Terrain et Météo fixés par la mission. Mission ou campagne : Modificateurs sans effet. Campagne : relief plat. Défi du jour : difficulté, terrain, relief, météo et modificateurs fixés.
+- Les choix du joueur sont gardés et reviennent dès qu'on repasse à un mode libre.
+- Vérifié à 928 × 1090 et sur téléphone émulé : pour sept modes à la suite, ce qui est affiché correspond à ce qui est joué (« Dégel » lancée en Élite avec Collines : pluie, boue, relief, revenus ennemis × 0,91).
+
+### En jeu, trouvé en vérifiant à la taille 928 × 1090
+
+- **Bandeau d'ordres** : il occupait 654 × 501 px, près de la moitié de l'écran, et recouvrait l'escouade sélectionnée. Il est plafonné à 290 px, les boutons sont plus bas sur écran à souris, et les groupes secondaires (Posture, Secteur, Coordination, Escouade, Hommes, Logistique) sont repliés par défaut quand la fenêtre fait moins de 1 500 px de large ou 900 de haut. On les déplie en touchant leur nom.
+- **Barre du haut** : Pause, Son, Sauver et Aide sortaient de l'écran sous 1 250 px de large. Elle tient maintenant de 928 à 1 920 px ; sous 1 100 px, « Son » et « Triche » passent dans le panneau « Cmdt », onglet Réglages.
+- Sélection vérifiée avec une vraie souris et de vrais touchers, à quatre tailles : les dix unités visibles se sélectionnent une à une, le cadre les prend toutes, le clic droit donne l'ordre.
+
 ## Les options de l'accueil pèsent vraiment sur la partie — version 0.26.0
 
 Audit demandé : chaque option de l'accueil change-t-elle le jeu ou seulement l'image ? Quatre faiblesses relevées, quatre corrections.

@@ -383,3 +383,15 @@ body.ui-l .cards { grid-template-columns: repeat(auto-fill, 184px); } body.ui-l 
 @media (min-width: 641px) { .diff { padding-left: 116px; } .diff > span { margin-left: -116px; min-width: 108px; width: 108px; margin-right: 8px; } }
 @media (max-width: 640px) { .startbar .big.alt { flex: 1 1 40%; height: 38px; font-size: 11.5px; } .startbar #b-start { flex: 1 1 100%; } }
 .diff button .mstars { margin: 0 0 0 4px; min-width: 0; width: auto; text-transform: none; letter-spacing: 1px; color: #e8c24a; font-size: 11px; }
+/* 0.26.1 — le bandeau d'ordres ne cache plus le terrain ; la barre du haut tient dans une fenêtre moyenne */
+body:not(.touch) #panel { max-height: min(38dvh, 290px); }
+@media (min-width: 641px) and (max-width: 1320px) { .tb { padding: 0 8px; font-size: 12.5px; } #top { gap: 3px; } .res { padding: 0 8px 0 4px; } .res i { display: none; } }
+@media (min-width: 641px) and (max-width: 1100px) and (min-height: 521px) { #b-cheat, #b-snd { display: none; } .res .lbl { display: none; } .tb { padding: 0 7px; } }
+body:not(.touch):not(.ui-l) .cmd.txt { height: 36px; } body:not(.touch):not(.ui-l) .cmd.txt.sm { height: 30px; } body:not(.touch):not(.ui-l) .cgrp { padding-top: 12px; }
+body:not(.touch) #panel { max-width: min(1500px, calc(100vw - 280px)); }
+@media (min-width: 641px) and (max-width: 1100px) { body:not(.touch) #sel-info { width: 200px; font-size: 12.5px; } }
+@media (max-width: 2040px) { #r-logw { display: none !important; } }
+/* accueil : réglages fixés par le mode choisi */
+.diff.locked button { opacity: 0.38; cursor: default; } .diff.locked button.on { border-color: var(--line); color: inherit; }
+.diff.locked button.forced { opacity: 1; border: 1px dashed var(--accent); color: var(--accent); }
+.diff.locked::after { content: attr(data-lock); flex-basis: 100%; font-size: 11.5px; color: var(--mute); font-style: italic; margin-top: -2px; }
