@@ -510,6 +510,18 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Tout ce qui restait de la 0.20 — version 0.21.0
+
+- **Relief partout** : nouvelle carte « Aérodrome vallonné » (piste, routes, bâtiments et bases restent plats, le relief est autour). Le choix « Relief : Collines » de l'accueil vaut maintenant aussi pour les dix missions ; sans ce choix elles restent plates, comme avant.
+- **Altitude et tir** : portée du tir direct + 1 % par mètre de surplomb (+ 12 % au plus), − 1 % par mètre vers le haut (− 6 % au plus). Le souffle d'un obus est réduit à 45 % pour qui est masqué par le terrain (contre-pente) : 34 de dégâts à découvert contre 16 derrière une crête dans le scénario.
+- **Évacuation par véhicule de troupe** : ordre « Évacuer » sur un transport. Il débarque ses passagers, ramasse jusqu'à quatre blessés, les plus urgents d'abord, et les porte au poste de secours. Embarquer de la troupe arrête l'évacuation.
+- **Escorte logistique prélevée** : sans unité libre et sur une route menacée, l'IA détache trois hommes de l'escouade la plus proche, si elle compte au moins six valides et n'est pas au contact.
+- **Panneaux déplaçables** : sur grand écran, Commandement et Logistique se tirent par leur titre ; la position est gardée dans le navigateur, « Replacer » la remet à zéro (onglet Réglages). Sur téléphone ils restent ancrés en bas.
+- **« Nuit sans lune »** : les blessés sont maintenant de l'autre côté du pont central, les groupes ennemis reculés d'autant. Sondage, six graines, IA dans le camp du joueur : 4 gagnées en 75 à 85 s avec 6 à 14 pertes sur 26, 2 perdues. Avant : 6 sur 6 en une minute, presque sans perte.
+- **Missions de défense** : dans « Ligne de défense », « Tenir la piste » et « Rose des sables », détruire le poste de commandement adverse ne termine plus la mission ; il faut tenir jusqu'au bout. Les autres missions gardent cette règle.
+- **Mesures** : 70 scénarios sur 70. Huit parties IA contre IA sur « Collines » : toutes terminées, 601 s en moyenne, victoires 2 / 6, 0,14 ms par pas.
+- **Limites** : les tirs indirects passent toujours par-dessus les crêtes sans calcul de trajectoire ; l'aérodrome vallonné n'est pas symétrique, son équilibre entre camps n'est pas mesuré ; aucun essai sur appareil.
+
 ## Suites de la 0.20 — version 0.20.1
 
 - **IA de mission, missions de campagne** : les quatre missions ont maintenant une directive pour chaque camp (mission 1 : le joueur seulement). Neuf missions sur dix en ont une ; « Première ligne » garde l'IA générale, qui convient à son objectif.

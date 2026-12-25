@@ -189,7 +189,7 @@ function findPath(sx, sy, tx, ty, veh) {
 // ============================================================
 function genMap(seed, nTeams, kind) {
   World.snow = typeof G !== 'undefined' && typeof envSnowy === 'function' && envSnowy(); World.theme = typeof envTheme === 'function' ? envTheme() : 'autumn';
-  World.map = kind || 'classic'; if (typeof reliefReset === 'function') reliefReset(); if (kind === 'airfield') return genAirfield(seed);
+  World.map = kind || 'classic'; if (typeof reliefReset === 'function') reliefReset(); World.reliefWant = kind === 'hills' || kind === 'airhills'; if (kind === 'airfield' || kind === 'airhills') return genAirfield(seed);
   const Rn = mulberry32(seed), rr = (a, b) => a + Rn() * (b - a), ri = (a, b) => Math.floor(rr(a, b + 1));
   World.block.fill(0); World.trench.fill(0); World.ford.fill(0); World.conceal.fill(0); World.fields = []; World.deco = []; World.wires = []; World.zone.fill(0); World.resv.fill(0); World.keep.fill(0); World.obstacles = [null]; World.craters = 0;
   const M = cx => GW - 1 - cx;
@@ -297,7 +297,7 @@ function genMap(seed, nTeams, kind) {
   for (const yy of [43, 44, 45, 46, 54, 55, 56, 57]) { raw('sandbag', 26, yy); raw('sandbag', M(26), yy); }
   for (const xx of [20, 21, 22, 23]) for (const yy of [40, 60]) { raw('sandbag', xx, yy); raw('sandbag', M(xx), yy); }
   World.navDirty = true;
-  if (kind === 'hills') genRelief(seed);
+  if (World.reliefWant) genRelief(seed);
   paintGround(seed);
   for (const [x, y] of oldCraters) both(m => { const wx = (m ? M(x) : x) * CELL + 12, wy = y * CELL + 12; addZone(wx, wy, 20, 0.5); paintCrater(wx, wy, 20); });
   for (const cells of oldTrench) both(m => { const cs = m ? cells.map(i => M(i % GW) + Math.floor(i / GW) * GW) : cells; for (const i of cs) { World.zone[i] = 0.72; World.trench[i] = 1; } paintTrench(cs); });
@@ -347,6 +347,7 @@ function genAirfield(seed) {
   for (const [fx, fy, fw, fh] of [[46, 76, 14, 7], [92, 76, 12, 6]]) { let ok = true; for (let y = fy; y < fy + fh && ok; y++) for (let x = fx; x < fx + fw; x++) if (World.block[x + y * GW] || keep[x + y * GW]) { ok = false; break; } if (!ok) continue; World.fields.push({ cx: fx, cy: fy, w: fw, h: fh, kind: 'wheat' }); for (let y = fy; y < fy + fh; y++) for (let x = fx; x < fx + fw; x++) World.conceal[x + y * GW] = 1; }
   for (let x = 36; x <= 124; x += 8) World.deco.push({ type: 'pole', x: x * CELL, y: 44 * CELL + 12 });
   World.navDirty = true;
+  if (World.reliefWant) genRelief(seed, true);
   paintGround(seed);
 }
 function paintAirfield(g) {

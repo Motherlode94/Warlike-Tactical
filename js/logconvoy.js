@@ -22,7 +22,10 @@ function aiLogConvoy(T) {
     const esc = G.units.filter(x => !x.dead && x.team === team && x.logEsc === u.id).length, far = dist(u.x, u.y, p.x, p.y) > 600;
     if (!esc && ((u.job.danger || 0) > 0 || far)) {
       const free = G.units.filter(x => !x.dead && !x.down && x.team === team && x.kind !== 'struct' && x.kind !== 'air' && !x.inV && !x.abandoned && x.def.weapons && x.def.weapons.length && !x.def.medic && !x.def.engineer && !x.def.kamikaze && !x.post0 && !x.support && !x.logEsc && (!x.squad || x.squad.dead) && dist(x.x, x.y, u.x, u.y) < 650).sort((a, b) => dist(a.x, a.y, u.x, u.y) - dist(b.x, b.y, u.x, u.y));
-      const veh = free.find(x => x.kind === 'veh'), pick = veh ? [veh] : free.slice(0, 3);
+      const veh = free.find(x => x.kind === 'veh'); let pick = veh ? [veh] : free.slice(0, 3);
+      // personne de libre et la route est menacée : une équipe de trois est prélevée sur l'escouade la plus proche, si elle compte au moins six valides et n'est pas au contact
+      if (!pick.length && (u.job.danger || 0) > 0) { const s = T.squads.filter(q => q.cx !== undefined && q.units.filter(x => !x.down && x.kind === 'inf').length >= 6 && dist(q.cx, q.cy, u.x, u.y) < 900 && !q.units.some(x => G.time - (x.lastHitT || -99) < 8 || G.time - (x.fireT || -99) < 8)).sort((a, b) => dist(a.cx, a.cy, u.x, u.y) - dist(b.cx, b.cy, u.x, u.y))[0];
+        if (s) { pick = s.units.filter(x => !x.down && x.kind === 'inf' && !x.def.medic && !x.def.engineer && x.def.weapons.length && !x.support).sort((a, b) => dist(a.x, a.y, u.x, u.y) - dist(b.x, b.y, u.x, u.y)).slice(0, 3); for (const x of pick) { s.units.splice(s.units.indexOf(x), 1); x.squad = null; if (x.sq) leaveSquad(x); } if (pick.length) T.logDetach = (T.logDetach || 0) + 1; } }
       if (pick.length && orderSupport(pick, u)) { for (const x of pick) x.logEsc = u.id; T.logEscorts = (T.logEscorts || 0) + 1; } }
     if (!u.convLead) { const L = go.find(o => o !== u && !o.convLead && o.id < u.id && dist(o.x, o.y, u.x, u.y) < 350 && logPoint(o.job) && dist(logPoint(o.job).x, logPoint(o.job).y, p.x, p.y) < 500); if (L) { u.convLead = L.id; T.logConvoys = (T.logConvoys || 0) + 1; } } }
 }

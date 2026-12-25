@@ -1,6 +1,6 @@
 'use strict';
 // WT.06.MED — triage et poste de secours avancé. Complète la chaîne existante (soins sur place, brancardiers, ambulance, tente) sans la doubler.
-const MED = { urgent: 40, postNeed: 22, postCap: 6, names: ['urgent', 'grave', 'stabilisé'], cols: ['#ff4a3a', '#ffb347', '#7dff8a'] };
+const MED = { carrySeats: 4, urgent: 40, postNeed: 22, postCap: 6, names: ['urgent', 'grave', 'stabilisé'], cols: ['#ff4a3a', '#ffb347', '#7dff8a'] };
 // Classe de triage : 0 urgent (moins de 40 s à vivre), 1 grave (saigne encore), 2 stabilisé
 function medTriage(e) { if (e.stab) return 2; return e.bleed < MED.urgent ? 0 : 1; }
 function medHot(e) { return e.sup > 0.3 || G.time - (e.lastHitT || -9) < 5; }
@@ -27,3 +27,9 @@ function medResume(u) {
   else if (dist(u.x, u.y, b.x, b.y) > 70 && !(u.sq && u.sq.adv)) { orderMove(u, b.x, b.y, 'move'); u.medResumed = (u.medResumed || 0) + 1; }
 }
 function medText(team) { const n = medCount(team), t = n[0] + n[1] + n[2]; return t ? 'Blessés à terre : ' + n.map((k, i) => k ? k + ' ' + MED.names[i] + (k > 1 ? 's' : '') : '').filter(Boolean).join(' · ') : ''; }
+// Évacuation par un véhicule de troupe : sur ordre, un transport vide ramasse jusqu'à quatre blessés et les porte au poste de secours, comme une ambulance.
+function medevacSet(v, on) {
+  if (v.dead || v.kind !== 'veh' || !v.def.carry || v.def.ambulance || v.abandoned) return false;
+  if (on) { if (v.pax && v.pax.length) unloadVehicle(v); v.medevac = true; v.load = v.load || []; v.fetch = null; v.homing = false; v.roleT = 0; return true; }
+  if (!v.medevac) return false; v.medevac = false; for (const c of v.load || []) { c.inTent = null; c.stab = true; c.x = v.x + rand(-20, 20); c.y = v.y + rand(-20, 20); } v.load = []; v.fetch = null; if (v.order && v.order.amb) orderStop(v); return true;
+}

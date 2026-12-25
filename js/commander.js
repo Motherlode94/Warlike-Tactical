@@ -26,7 +26,8 @@ function initGame(opts) {
   if (CU) envSet(CU.wx || 'clear', CU.night, CU.wxK, CU.theme);
   const MI = (typeof MISSIONS !== 'undefined' && MISSIONS[mode]) || null; G.mission = MI ? { id: mode, done: {}, ev: 0, hold: 0, lose: 0 } : null;
   if (MI && MI.env) envSet(MI.env.weather || 'clear', MI.env.night, MI.env.k, MI.env.theme);   // une mission d'événement fixe son terrain et sa météo
-  G.mapKind = MI ? MI.map : CU ? CU.map : opts.relief ? 'hills' : undefined; genMap(G.seed, NT, G.mapKind); World.decals = [];
+  // Le choix « Collines » de l'accueil vaut aussi pour les missions ; par défaut elles restent plates.
+  { const base = MI ? MI.map : CU ? CU.map : undefined, rl = !!opts.relief; G.mapKind = rl && (!base || base === 'classic') ? 'hills' : rl && base === 'airfield' ? 'airhills' : base; } genMap(G.seed, NT, G.mapKind); World.decals = [];
   const diff = { easy: 0.75, normal: 1, hard: 1.3 }[opts.diff || 'normal'] || 1;
   G.teams = [mkTeam(0, !!opts.demo, 1), mkTeam(1, true, diff)]; if (NT > 2) G.teams.push(mkTeam(2, true, diff), mkTeam(3, true, diff));
   G.teams.forEach((T, t) => { T.fac = CU ? (CU.armies[t].fac ? 1 : 0) : (opts.fac ? 1 : 0) ^ (t % 2); T.alive = true; });

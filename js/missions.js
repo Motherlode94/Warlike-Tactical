@@ -14,7 +14,7 @@ const MISSIONS = {
     ai: (team, S) => { if (team !== 0) return null; if (!S.done.pont) return { task: 'capture', pts: [2] }; const mine = [0, 2, 1, 3, 4].filter(i => G.points[i].owner === 0); return mine.length >= 3 ? { task: 'defend', pts: mine.slice(0, 3), reserve: true } : { task: 'capture', pts: [0, 2, 1] }; },
     obj: [{ id: 'pont', text: 'Prendre le pont central (C)', check: () => G.points[2].owner === 0 },
       { id: 'tenir', text: 'Tenir trois points pendant 3 min', check: S => { S.hold = mHeld(0, [0, 1, 2, 3, 4]) >= 3 ? S.hold + 1 : 0; return S.hold >= 180; }, clock: S => S.hold > 0 ? 180 - S.hold : -1 }] },
-  m_def2: { name: 'Ligne de défense', style: 'autonomie', map: 'classic', limit: 0,
+  m_def2: { name: 'Ligne de défense', style: 'autonomie', map: 'classic', limit: 0, noHqWin: true,
     brief: 'Mission 2 · autonomie. L’ennemi attaque en force. Retranchez-vous, évacuez vos blessés, tenez le point A dix minutes. Le perdre plus d’une minute, c’est l’échec.',
     setup() { mOwn(0, 0); mOwn(2, 0); const h = World.hq[0]; mGroup(0, ['engineer', 'engineer', 'machinegunner', 'machinegunner', 'medic', 'rifleman', 'rifleman', 'antiarmor'], h.cx + 26, h.cy + 4); mSpawn('supply_truck', 0, h.cx + 6, h.cy - 6); G.teams[0].supply += 400;
       const E = G.teams[1]; E.supply = 900; E.firstWave = 30; E.mult = Math.max(E.mult, 1.2); },
@@ -35,7 +35,7 @@ const MISSIONS = {
     ai: (team, S) => team === 0 ? { task: 'capture', pts: S.done.tour && S.done.hangars ? [0, 1, 3] : [0, 1] } : { task: 'defend', pts: [0, 1, 3], reserve: true },
     obj: [{ id: 'tour', text: 'Prendre la tour de contrôle (A)', check: () => G.points[0].owner === 0 }, { id: 'hangars', text: 'Prendre les hangars (B)', check: () => G.points[1].owner === 0 },
       { id: 'tenir', text: 'Tenir tour, hangars et dépôt (A, B, D) pendant 1 min', check: S => { S.hold = mHeld(0, [0, 1, 3]) === 3 ? S.hold + 1 : 0; return S.hold >= 60; }, clock: S => S.hold > 0 ? 60 - S.hold : -1 }] },
-  m_op2: { name: 'Tenir la piste', style: 'opération', map: 'airfield', limit: 780, noProd: true,
+  m_op2: { name: 'Tenir la piste', style: 'opération', map: 'airfield', limit: 780, noProd: true, noHqWin: true,
     brief: 'Mission 4 · opération. L’aérodrome est pris, l’ennemi contre-attaque avec des blindés. Force fixe, munitions comptées. Gardez au moins deux des points A, B, C jusqu’à l’arrivée de la colonne (7 min), puis tenez les trois.',
     army: [['supply_truck', 30, 60], ['medic', 60, 20]],
     setup() { for (const i of [0, 1, 2]) mOwn(i, 0); mGroup(0, M_SQUAD, 106, 44); mGroup(0, M_SQUAD, 78, 41); mGroup(0, M_SQUAD, 78, 54); mGroup(0, ['atgm_team', 'antiarmor', 'antiarmor', 'manpads'], 94, 44); mGroup(0, ['officer', 'sniper', 'engineer', 'engineer'], 90, 52); mGroup(0, ['mortar'], 84, 56, false); mSpawn('supply_truck', 0, 88, 56); G.teams[0].supply = 320;
@@ -75,7 +75,7 @@ Object.assign(MISSIONS, {
     brief: 'Printemps · opération sous la pluie. Le terrain est détrempé : les véhicules peinent, les hommes s’épuisent. Prenez les trois ponts (B, C, D) et tenez-les ensemble deux minutes. Vingt minutes.',
     ai: team => team === 0 ? { task: 'capture', pts: [1, 2, 3] } : null,
     obj: [{ id: 'ponts', text: 'Tenir les trois ponts (B, C, D) pendant 2 min', check: S => { S.hold = mHeld(0, [1, 2, 3]) === 3 ? S.hold + 1 : 0; return S.hold >= 120; }, clock: S => S.hold > 0 ? 120 - S.hold : -1 }] },
-  m_ev_ete: { name: 'Rose des sables', style: 'opération', event: 'Été', map: 'airfield', limit: 0, noProd: true, env: { weather: 'clear', theme: 'desert' },
+  m_ev_ete: { name: 'Rose des sables', style: 'opération', event: 'Été', map: 'airfield', limit: 0, noProd: true, noHqWin: true, env: { weather: 'clear', theme: 'desert' },
     brief: 'Été · campagne désertique. Le dépôt de carburant (D) ne doit pas tomber. Force fixe, un seul camion, colonnes blindées en approche. Tenez huit minutes ; le perdre plus d’une minute, c’est l’échec.',
     army: [['supply_truck', 30, 60]],
     setup() { for (const i of [0, 3]) mOwn(i, 0); mGroup(0, M_SQUAD, 112, 64); mGroup(0, M_SQUAD, 106, 46); mGroup(0, ['atgm_team', 'antiarmor', 'antiarmor', 'engineer', 'engineer'], 118, 62); mGroup(0, ['ifv', 'tank'], 104, 60, false); mSpawn('supply_truck', 0, 110, 58); G.teams[0].supply = 300; G.cam.x = 112 * CELL; G.cam.y = 60 * CELL; const E = G.teams[1]; E.firstWave = 60; E.supply = 600; },
@@ -84,13 +84,13 @@ Object.assign(MISSIONS, {
     obj: [{ id: 'depot', text: 'Tenir le dépôt de carburant (D) pendant 8 min', check: () => G.time >= 480 && G.points[3].owner === 0, clock: () => Math.max(0, 480 - Math.floor(G.time)) }],
     fail: S => { S.lose = G.points[3].owner === 1 ? S.lose + 1 : 0; return S.lose >= 60 ? 'le dépôt est resté une minute aux mains de l’ennemi' : ''; } },
   m_ev_halloween: { name: 'Nuit sans lune', style: 'opération', event: 'Halloween', map: 'classic', limit: 780, noProd: true, env: { weather: 'mist', night: 'night', k: 1.4 },
-    brief: 'Halloween · opération nocturne. Une patrouille est tombée près du pont central, dans le brouillard. Quatre blessés attendent : relevez-en au moins trois et ramenez-les au poste de commandement avant que l’ennemi ne les trouve. Treize minutes.',
+    brief: 'Halloween · opération nocturne. Une patrouille est tombée de l’autre côté du pont central, dans le brouillard. Quatre blessés attendent : relevez-en au moins trois et ramenez-les au poste de commandement avant que l’ennemi ne les trouve. Treize minutes.',
     army: [['officer', 110, 0], ['ambulance', 60, 70]],
     setup() { const h = World.hq[0], p = G.points[2]; mGroup(0, M_SQUAD, h.cx + 9, h.cy - 6); mGroup(0, ['medic', 'medic', 'rifleman', 'rifleman', 'machinegunner', 'scout'], h.cx + 9, h.cy + 5); mGroup(0, ['apc'], h.cx + 14, h.cy, false); G.teams[0].supply = 150;
-      for (let k = 0; k < 4; k++) { const u = mSpawn('rifleman', 0, Math.floor(p.x / CELL) - 9 + (k % 2) * 3, Math.floor(p.y / CELL) - 3 + Math.floor(k / 2) * 5); u.evt = 3; goDown(u); u.stab = true; u.bleed = 520; }
-      mGroup(1, ['rifleman', 'rifleman', 'machinegunner'], 84, 46); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'scout'], 86, 56); const E = G.teams[1]; E.firstWave = 25; E.mult = Math.min(E.mult, 0.8); },   // la patrouille ennemie fouille le secteur dès le début
-    events: [{ t: 300, run() { say('Une patrouille ennemie fouille le secteur', 'bad'); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'machinegunner', 'grenadier'], 90, 50); } }],
-    ai: (team, S) => { if (team !== 0) return { task: 'hunt', near: { x: G.points[2].x - 150, y: G.points[2].y } }; const w = G.units.filter(u => !u.dead && u.evt === 3); return !S.done.blesses && w.some(u => u.down) ? { task: 'rescue', units: w } : { task: 'withdraw', to: teamHQ(0) || { x: 300, y: 300 } }; },
+      for (let k = 0; k < 4; k++) { const u = mSpawn('rifleman', 0, Math.floor(p.x / CELL) + 9 + (k % 2) * 3, Math.floor(p.y / CELL) - 3 + Math.floor(k / 2) * 5); u.evt = 3; goDown(u); u.stab = true; u.bleed = 520; }
+      mGroup(1, ['rifleman', 'rifleman', 'machinegunner'], 100, 42); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'scout'], 102, 58); const E = G.teams[1]; E.firstWave = 25; E.mult = Math.min(E.mult, 0.8); },   // la patrouille ennemie fouille le secteur dès le début
+    events: [{ t: 300, run() { say('Une patrouille ennemie fouille le secteur', 'bad'); mGroup(1, ['rifleman', 'rifleman', 'rifleman', 'machinegunner', 'grenadier'], 106, 50); } }],
+    ai: (team, S) => { if (team !== 0) return { task: 'hunt', near: { x: G.points[2].x + 240, y: G.points[2].y } }; const w = G.units.filter(u => !u.dead && u.evt === 3); return !S.done.blesses && w.some(u => u.down) ? { task: 'rescue', units: w } : { task: 'withdraw', to: teamHQ(0) || { x: 300, y: 300 } }; },
     obj: [{ id: 'blesses', text: 'Relever au moins trois des quatre blessés', check: () => G.units.filter(u => !u.dead && u.evt === 3 && !u.down).length >= 3 },
       { id: 'retour', text: 'Ramener trois rescapés au poste de commandement', check: S => !!S.done.blesses && !!teamHQ(0) && G.units.filter(u => !u.dead && u.evt === 3 && !u.down && dist(u.inV ? u.inV.x : u.x, u.inV ? u.inV.y : u.y, teamHQ(0).x, teamHQ(0).y) < 320).length >= 3 }],
     fail: () => G.units.filter(u => !u.dead && u.evt === 3).length < 3 ? 'trop de blessés sont morts' : '' },
@@ -106,7 +106,7 @@ function missionCheck() {
   for (const o of M.obj) if (!S.done[o.id] && o.check(S)) { S.done[o.id] = true; say('Objectif atteint : ' + o.text, 'good'); }
   const lose = why => { S.why = why; say('Mission échouée : ' + why, 'bad'); G.over = { winner: 1, time: G.time, mission: S.id, why }; };
   if (M.obj.every(o => o.bonus || S.done[o.id])) { G.over = { winner: 0, time: G.time, mission: S.id }; return; }
-  if (!teamHQ(1)) { G.over = { winner: 0, time: G.time, mission: S.id }; return; }   // l'adversaire n'a plus de QG : mission accomplie de fait
+  if (!teamHQ(1) && !M.noHqWin) { G.over = { winner: 0, time: G.time, mission: S.id }; return; }   // l'adversaire n'a plus de QG : mission accomplie de fait, sauf dans les missions où il faut tenir jusqu'au bout
   if (!teamHQ(0)) return lose('votre poste de commandement est détruit');
   if (M.noProd && !G.units.some(u => !u.dead && !u.down && u.team === 0 && u.kind !== 'struct' && u.def.weapons && u.def.weapons.length)) return lose('toute la force est hors de combat');
   const f = M.fail ? M.fail(S) : ''; if (f) return lose(f);

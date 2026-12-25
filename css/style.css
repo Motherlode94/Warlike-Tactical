@@ -338,3 +338,5 @@ body.ui-l #tbar button { min-width: 54px; min-height: 54px; font-size: 15px; } b
 .cgrp .cl[data-fold] { cursor: pointer; } .cgrp .cl[data-fold]::after { content: ' ▾'; opacity: 0.7; } .cgrp.fold .cl[data-fold]::after { content: ' ▸'; } .cgrp.fold .cmd { display: none; }
 #cmdp .lact button.bad { border-color: #c8553d; color: #ffb4a4; }
 .cgrp.fold { min-width: 92px; min-height: 30px; } .cgrp .cl[data-fold]::before { content: ''; position: absolute; left: -4px; right: -10px; top: -6px; bottom: -12px; }
+#cmdp h4, #logp h4 { cursor: move; touch-action: none; }
+@media (max-width: 720px), (max-height: 520px) { #cmdp h4, #logp h4 { cursor: default; touch-action: auto; } }

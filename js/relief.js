@@ -5,7 +5,7 @@
 // Le relief coupe les lignes de vue et de tir, abrite derrière une crête, étend l'observation depuis les hauteurs,
 // ralentit et fatigue en montée, et entre dans le calcul des trajets.
 World.elev = new Float32Array(NCELL); World.steep = new Uint8Array(NCELL); World.relief = false;
-const RELIEF = { eye: 2, bld: 3, vehStep: 5, cliffStep: 9, crest: 0.9, crestCover: 0.5, seeK: 0.02, seeMax: 0.3, upInf: 0.5, upVeh: 0.8, fat: 1.2 };
+const RELIEF = { eye: 2, bld: 3, vehStep: 5, cliffStep: 9, crest: 0.9, crestCover: 0.5, seeK: 0.02, seeMax: 0.3, upInf: 0.5, upVeh: 0.8, fat: 1.2, rangeK: 0.01, blast: 0.45 };
 function reliefReset() { World.elev.fill(0); World.steep.fill(0); World.relief = false; World.elevMax = 0; }
 // Altitude en un point, interpolée entre les centres de cases
 function elevAt(x, y) {
@@ -34,7 +34,8 @@ function reliefReach(veh) {
   return true;
 }
 // Collines, crêtes, vallées, fossés et talus sur la carte « rivière et ponts », symétriques d'est en ouest.
-function genRelief(seed) {
+function genRelief(seed, free) {
+  if (free) return genReliefFree(seed);
   const Rn = mulberry32((seed ^ 0x51ed) >>> 0), rr = (a, b) => a + Rn() * (b - a), E = World.elev, M = cx => GW - 1 - cx; reliefReset();
   const bumps = [], lines = [], scarps = [];
   for (let k = 0; k < 6; k++) bumps.push([rr(22, 68), rr(6, 94), rr(6, 11), 1, rr(10, 24)]);                // collines
@@ -55,6 +56,23 @@ function genRelief(seed) {
   World.relief = true; let ok = false;
   for (const sc of [1, 0.8, 0.6]) { fine(sc); if (reliefReach(true) && reliefReach(false)) { ok = true; break; } }
   if (!ok) { World.steep.fill(0); World.navDirty = true; }   // en dernier recours on garde les pentes et on retire les talus
+}
+// Relief d'une carte sans symétrie (aérodrome) : collines, crêtes et vallées partout, aplanies sur les cases réservées (piste, routes, bâtiments, bases).
+function genReliefFree(seed) {
+  const Rn = mulberry32((seed ^ 0x7a31) >>> 0), rr = (a, b) => a + Rn() * (b - a), E = World.elev; reliefReset();
+  const bumps = [], scarps = [];
+  for (let k = 0; k < 11; k++) bumps.push([rr(8, GW - 8), rr(6, GH - 6), rr(6, 11), 1, rr(9, 22)]);
+  for (let k = 0; k < 4; k++) bumps.push([rr(16, GW - 16), rr(12, GH - 12), rr(4, 6), rr(2.2, 3.2), rr(10, 16)]);
+  for (let k = 0; k < 4; k++) bumps.push([rr(16, GW - 16), rr(10, GH - 10), rr(6, 9), 1, -rr(4, 7)]);
+  for (let k = 0; k < 5; k++) { const a = rr(0, Math.PI); scarps.push([rr(14, GW - 14), rr(10, GH - 10), Math.cos(a), Math.sin(a), rr(6, 11), k === 0 ? 12 : 7]); }
+  let m = new Float32Array(NCELL); for (let i = 0; i < NCELL; i++) m[i] = World.keep[i] || World.block[i] && World.obstacles[World.block[i]] && World.obstacles[World.block[i]].type === 'building' ? 0 : 1;
+  for (const q of World.hq) for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) if (inb(q.cx + dx, q.cy + dy) && dx * dx + dy * dy < 144) m[q.cx + dx + (q.cy + dy) * GW] = 0;
+  for (let pass = 0; pass < 5; pass++) { const n = new Float32Array(NCELL); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { let mn = 1, sum = 0, c = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) { const v = m[x + dx + (y + dy) * GW]; sum += v; c++; if (v < mn) mn = v; } n[x + y * GW] = Math.min(m[x + y * GW], (sum / c + mn) / 2); } m = n; }   // le plat s'étend en pente douce autour des cases réservées
+  const h = (cx, cy) => { let v = 0; for (const b of bumps) { const dx = (cx - b[0]) / b[2], dy = (cy - b[1]) / (b[2] * b[3]); v += b[4] * Math.exp(-(dx * dx + dy * dy) / 2); } return 26 * Math.tanh(v / 26); };
+  const fine = (scale, withScarps) => { for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { let v = h(x, y) * scale; if (withScarps) for (const s of scarps) { const px = x - s[0], py = y - s[1], al = px * s[2] + py * s[3], sd = px * -s[3] + py * s[2]; if (Math.abs(al) <= s[4] / 2 && sd >= 0 && sd < 6) v += s[5] * scale * (1 - sd / 6); } const k = m[x + y * GW]; E[x + y * GW] = k < 0.999 && withScarps ? h(x, y) * scale * k : v * k; } reliefSteep(); };
+  World.relief = true; let ok = false;
+  for (const [sc, sp] of [[1, true], [0.8, true], [0.8, false], [0.6, false]]) { fine(sc, sp); if (reliefReach(true) && reliefReach(false)) { ok = true; break; } }
+  if (!ok) { World.steep.fill(0); World.navDirty = true; }
 }
 // Estompage (lumière du nord-ouest), courbes de niveau tous les 4 m, hachures des talus
 function paintRelief(g) {

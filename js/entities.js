@@ -115,7 +115,9 @@ function wOK(w, e) {
   if (w.softOnly && e.kind !== 'inf') return false;
   return armorMult(w.ap, e.def.armor) >= 0.06;
 }
-function rangeVs(u, t) { let r = 0; for (const n of u.def.weapons) { const w = WEAPONS[n]; if (wOK(w, t)) { r = w.range; break; } } return r; }
+function rangeVs(u, t) { let r = 0; for (const n of u.def.weapons) { const w = WEAPONS[n]; if (wOK(w, t)) { r = w.range; break; } } return r * altK(u, t); }
+// Altitude : on porte un peu plus loin vers le bas, un peu moins vers le haut (1 % par mètre, de − 6 % à + 12 %)
+function altK(u, t) { return World.relief && u.kind !== 'air' && t.kind !== 'air' ? 1 + clamp((elevAt(u.x, u.y) - elevAt(t.x, t.y)) * RELIEF.rangeK, -0.06, 0.12) : 1; }
 function acquire(u) {
   const ws = u.def.weapons; if (!ws.length) { u.target = null; return; }
   if (u.noGun) return;   // plus de tireur valide à bord
@@ -156,7 +158,7 @@ function combat(u, dt) {
   let losDone = false, blocked = false, cover = 0, hx = 0, hy = 0;
   for (let i = 0; i < ws.length; i++) {
     const w = WEAPONS[ws[i]];
-    if (cd[i] > 0 || !wOK(w, t) || d > w.range || (w.minRange && d < w.minRange)) continue;
+    if (cd[i] > 0 || !wOK(w, t) || d > w.range * (World.relief ? altK(u, t) : 1) || (w.minRange && d < w.minRange)) continue;
     if (w.still && u.moving) continue;
     if (u.inV && w.proj) continue;   // pas de roquette ni d'obus tirés de l'intérieur
     if (u.gunOut && i === 0) continue;   // armement principal hors service
@@ -244,6 +246,7 @@ function explode(x, y, dmg, ap, splash, team, owner, skip, air, from) {
       const d = dist(x, y, e.x, e.y) - Math.min(e.r, 30) * 0.6; if (d > splash) return;
       let f = 1 - 0.7 * clamp(d / splash, 0, 1);
       if (e.inB) f *= 0.45;
+      if (World.relief && d > 16 && !air) { reliefRay(x, y, e.x, e.y, dist(x, y, e.x, e.y), false, false); if (RAY.blocked) { RAY.blocked = false; f *= RELIEF.blast; } }   // contre-pente : le terrain arrête une partie du souffle et des éclats
       else if (e.order && e.order.type === 'escort') { const v = e.order.v; if (v && !v.dead && v.def.armor >= 1 && dist(e.x, e.y, v.x, v.y) < v.r + 50 && segPt(x, y, e.x, e.y, v.x, v.y) < Math.min(v.r, 30) * 0.85) f *= 0.4; }   // la caisse arrête le souffle et les éclats
       if (e.kind === 'inf') { const i = cellIdx(e.x, e.y), z = i >= 0 ? World.zone[i] : 0; if (e.down) f *= 0.6;   // un blessé est à plat au sol
         if (z > 0.3) f *= (1 - z * 0.85); else { if (e.inCover > 0.3) f *= 1 - 0.5 * e.inCover; if (e.prone) f *= 0.65; } e.sup = Math.min(1, e.sup + 0.5); e.fireT = G.time; }   // un muret ou des sacs de sable arrêtent une partie des éclats, se plaquer au sol aussi
@@ -921,7 +924,7 @@ function updateGround(u, dt) {
   }
   if (inf && !d.medic) aidThink(u, dt, scan);
   if (d.launcher) launcherThink(u, dt);
-  if (d.medic) medicThink(u, dt); else if (d.engineer) engineerThink(u, dt); else if (d.supply) supplyThink(u, dt); else if (d.ambulance) ambThink(u, dt);
+  if (d.medic) medicThink(u, dt); else if (d.engineer) engineerThink(u, dt); else if (d.supply) supplyThink(u, dt); else if (d.ambulance || u.medevac) ambThink(u, dt);
   // zone sécurisée : une fois le calme revenu, chacun regagne son poste
   if (u.secure && !u.order && !u.path && !u.want && !u.busy && !u.target && G.time > (u.secT || 0)) {
     u.secT = G.time + 3; const s = u.secure;
@@ -1650,7 +1653,7 @@ function nearestAid(u) {   // tente médicale la plus proche, sinon le QG
 function ambThink(u, dt) {
   if (u.aidPost) { u.roleT -= dt; if (u.roleT <= 0) { u.roleT = 0.5; aidPostTick(u); } return; }
   const home = nearestAid(u); if (!home) return;
-  const seats = u.def.seats, hd = dist(u.x, u.y, home.x, home.y);
+  const seats = u.def.seats || MED.carrySeats, hd = dist(u.x, u.y, home.x, home.y);
   if (u.load.length && hd < Math.min(home.r, 60) + 62) {
     for (const c of u.load) { c.inTent = home; c.x = home.x; c.y = home.y; home.patients.push({ u: c, t: 0 }); }
     u.load = []; u.homing = false; if (u.order && u.order.amb) { u.order = null; u.path = null; u.want = null; }
@@ -1860,6 +1863,7 @@ function orderBoard(u, v) {
 }
 function boardVehicle(u, v) {
   releaseCover(u); if (u.aid) endAid(u);
+  if (v.medevac) medevacSet(v, false);   // on embarque de la troupe : l'évacuation s'arrête
   u.inV = v; v.pax.push(u); u.order = null; u.path = null; u.want = null; u.target = null; u.moving = false; u.coverGo = false; u.secure = null;
   Sfx.at('click', v.x, v.y);
 }

@@ -38,7 +38,7 @@ function cmdPanelDraw(force) {
   } else if (CmdP.tab === 'log') {
     if (!log.length) h += '<p>Aucun ordre donné pour l’instant.</p>'; for (const r of log) h += '<div class="lh"><i>' + mm(r.t) + '</i> ' + r.txt + '</div>';
   } else {
-    h += '<div class="lrow"><span>Taille des commandes</span>' + [['auto', 'Auto'], ['s', 'Petite'], ['m', 'Normale'], ['l', 'Grande']].map(([k, l]) => '<button data-ca="uisize" data-k="' + k + '" class="' + (UiPref.size === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><p class="lhint">Dans le bandeau d’ordres, touchez le nom d’un groupe (Posture, Secteur, Coordination…) pour le replier ou le déplier.</p>';
+    h += '<div class="lrow"><span>Taille des commandes</span>' + [['auto', 'Auto'], ['s', 'Petite'], ['m', 'Normale'], ['l', 'Grande']].map(([k, l]) => '<button data-ca="uisize" data-k="' + k + '" class="' + (UiPref.size === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div><div class="lrow"><span>Panneaux</span><button data-ca="uipos">Replacer à leur place d’origine</button></div><p class="lhint">Sur grand écran, les panneaux Commandement et Logistique se déplacent en les tirant par leur titre. Dans le bandeau d’ordres, touchez le nom d’un groupe (Posture, Secteur, Coordination…) pour le replier ou le déplier.</p>';
     h += '<p class="lhint">Touchez une action puis appuyez sur la touche voulue (Échap pour renoncer). Réglage gardé dans ce navigateur.</p>';
     for (const a in KEY_ACTIONS) h += '<div class="lh"><button data-ca="key" data-k="' + a + '" class="' + (KeyMap.waiting === a ? 'on' : '') + '">' + (KeyMap.waiting === a ? 'appuyez…' : keyName(KeyMap.map[a] || a)) + '</button> ' + KEY_ACTIONS[a] + '</div>';
     h += '<div class="lact"><button data-ca="keys-reset">Touches d’origine</button></div>';
@@ -65,6 +65,7 @@ function cmdPanelAct(b) {
     if (!x || !x.s) say('Siège vide : « Compléter » y envoie un fantassin', ''); else if (x.s === 1 && w && crewTransfer(u, i, w)) { say(SEAT_NAMES[x.r] + ' transféré vers ' + (w.def.short || w.def.name), 'good'); ordLog((u.def.short || u.def.name) + ' : transfert d’équipage'); } else { const hurt = x.s === 2; seatOut(u, i); say(hurt ? 'Blessé sorti du véhicule : il attend les soins' : SEAT_NAMES[x.r] + ' descendu du véhicule', hurt ? 'good' : ''); } }
   else if (a === 'crewfill' && u && !u.dead) { const n = crewFill(u); say(n ? n + ' fantassin' + (n > 1 ? 's rejoignent' : ' rejoint') + ' l’équipage' : 'Aucun fantassin libre à moins de 700 px', n ? 'good' : 'bad'); }
   else if (a === 'crewauto' && u) { u.crewAuto = u.crewAuto === false; say('Affectation des postes : ' + (u.crewAuto === false ? 'manuelle' : 'automatique')); }
+  else if (a === 'uipos') { UiPref.resetPos(); say('Panneaux replacés'); }
   else if (a === 'uisize') { UiPref.size = b.dataset.k; UiPref.save(); UiPref.apply(); UI.sig = ''; }
   else if (a === 'coordx') { const p = (G.coord || []).find(x => x.id === +b.dataset.k); if (p) { coordCancel(p); say('Coordination annulée'); } }
   else if (a === 'crew' && u && !u.dead) { const n = crewSend(u); say(n ? n + ' soldat' + (n > 1 ? 's vont' : ' va') + ' reprendre le véhicule' : 'Aucun fantassin libre à moins de 700 px', n ? 'good' : 'bad'); if (n) ordLog((u.def.short || u.def.name) + ' : équipage de remplacement'); }
