@@ -34,7 +34,7 @@ function spawnUnit(type, team, x, y, o) {
     coverCell: -1, coverT: 0, coverGo: false, inCover: 0, down: false, dead: false, stuck: 0, stuckN: 0, anim: Math.random() * 10,
     grenT: rand(4, 9), battery: d.battery || 0, manualT: -9, engT: -9, queue: null, rot: 0, flash: 0 };
   if (o) Object.assign(u, o);
-  if (d.hq) { u.queue = []; u.rally = null; }
+  if (d.hq || d.prod) { u.queue = []; u.rally = null; }
   if (d.tent || d.hq) u.patients = [];
   if (d.carry) u.pax = [];
   if (d.ambulance) u.load = [];
@@ -1208,7 +1208,7 @@ function supportAuras(dt) {
 }
 function queueUnit(b, type) {
   const d = UNITS[type], T = G.teams[b.team];
-  if (denied(b.team, type)) return false;
+  if (denied(b.team, type) || !prodCan(b, type)) return false;
   if (!b.queue || b.queue.length >= 8 || T.supply < d.cost) return false;
   let qp = 0; for (const u of G.units) if (!u.dead && u.team === b.team && u.queue) for (const q of u.queue) qp += UNITS[q.type].pop;
   if (T.pop + qp + d.pop > T.popCap) return false;
@@ -1234,9 +1234,11 @@ function updateStruct(u, dt) {
     u.roleT -= dt;
     if (u.roleT <= 0) { u.roleT = 0.5; if (u.patients.length) treatPatients(u, 16);   // à défaut de tente, le QG sert d'infirmerie, plus lente
  forNear(u.x, u.y, 180, e => { if (e.team === u.team && !e.dead && e.def.ammo && e.ammo < e.def.ammo && dist(u.x, u.y, e.x, e.y) < 180) { restock(e); e.ammo = Math.min(e.def.ammo, e.ammo + e.def.ammo * 0.15); e.resupT = G.time; } }); }
+  }
+  if (u.queue) {   // production : le QG et les bâtiments spécialisés, chacun sa file
     const q = u.queue[0];
     if (q) {
-      q.t += dt * (G.cheat && G.cheat.fast && u.team === G.view ? 40 : 1); const ud = UNITS[q.type];
+      q.t += dt / (d.prodK || 1) * (G.cheat && G.cheat.fast && u.team === G.view ? 40 : 1); const ud = UNITS[q.type];
       if (q.t >= ud.time) {
         u.queue.shift(); const dir = G.teams[u.team].dir; let nu;
         if (ud.kind === 'squad') {

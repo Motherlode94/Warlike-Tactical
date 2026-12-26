@@ -153,7 +153,7 @@ function modeClick(w) {   // ordres qui attendent un point sur la carte
 }
 function contextOrder(w) {
   const sel = myUnits(); if (!sel.length) return;
-  if (sel.every(u => u.kind === 'struct')) { for (const u of sel) if (u.def.hq) u.rally = { x: w.x, y: w.y }; marker('move', w.x, w.y); return; }
+  if (sel.every(u => u.kind === 'struct')) { for (const u of sel) if (u.queue) u.rally = { x: w.x, y: w.y }; marker('move', w.x, w.y); return; }
   const mob = sel.filter(u => u.kind !== 'struct' && !u.down), t = pickUnit(w.x, w.y, false);
   if (G.deploy && mob.length && depContext(w, mob)) return;   // phase de déploiement : on place, on n'ordonne pas (sauf « Ordres initiaux »)
   { let forced = false; for (const u of mob) if (G.time - (u.refT || -99) < 12 || stNow(u) === 'withdraw') { u.forceT = G.time + 25; u.st = null; if (u.sq) u.sq.holdT = 0; u.refT = -99; u.shock = 0; forced = true; } if (forced) say('Ordre impératif : ils y vont', 'bad'); }
@@ -505,7 +505,7 @@ function doAct(act, shift) {
   const [a, type] = act.split(':'); Sfx.init(); if (G.observer) return;   // IA contre IA : on regarde
   if (a === 'tab') { UI.trainTab = type; UI.sig = ''; return; }
   if (a === 'train') {
-    const b = myUnits().find(u => u.def.hq); if (!b) return; const n = shift ? 5 : 1; let ok = false;
+    const b = prodPick(type); if (!b) { say('Aucun bâtiment sélectionné ne produit cette unité', 'bad'); return; } const n = shift ? 5 : 1; let ok = false;
     for (let i = 0; i < n; i++) if (queueUnit(b, type)) ok = true;
     if (!ok) { const T = G.teams[G.view], d = UNITS[type]; say(T.supply < d.cost ? 'Ravitaillement insuffisant' : T.pop + d.pop > T.popCap ? 'Effectif maximum atteint — capturez des points' : 'File de production pleine', 'bad'); } else Sfx.play('click', 0.6);
     UI.sig = '';
@@ -539,7 +539,11 @@ function doAct(act, shift) {
   else if (a === 'queue-x') { const us = myUnits(); oqClear(us); say('File d’ordres annulée (l’ordre en cours se termine)'); ordLog(ordWho(us) + ' : file annulée'); UI.sig = ''; }
   else if (a === 'regroup') { let n = 0; for (const q of selSquads()) if (squadRegroup(q)) n++; say(n ? 'Regroupement sur le chef d’escouade' : 'Sélectionnez une escouade entière', n ? 'good' : 'bad'); if (n) ordLog(selSquads().map(q => q.name).join(', ') + ' : regroupement'); }
   else if (a === 'merge') { const q = squadMerge(selSquads()); if (q) { say('Escouades fusionnées : ' + q.name + ' (' + q.members.length + ')', 'good'); ordLog(q.name + ' : fusion'); selectUnits(q.members.filter(m => !m.dead && !m.down), false, true); } UI.sig = ''; }
-  else if (a === 'split') { const q0 = selSquads()[0], q = q0 && squadSplit(q0); if (q) { say('Escouade ' + q0.name + ' scindée : nouvelle escouade ' + q.name + ' (' + q.members.length + ')', 'good'); ordLog(q0.name + ' : division, création de ' + q.name); } else say('Il faut au moins quatre soldats pour scinder', 'bad'); UI.sig = ''; }
+  else if (a === 'split' && !type) { UI.splitOpen = !UI.splitOpen; UI.sig = ''; }
+  else if (a === 'split' && type) { const us = myUnits().filter(u => !u.down), q0 = type === 'pick' ? (us[0] && us[0].sq) : selSquads()[0], made = q0 && squadSplitDo(q0, type, us);
+    if (made) { say('Escouade ' + q0.name + ' divisée : ' + made.map(n => n.name + ' (' + n.members.length + ')').join(', ') + ' · reste ' + q0.members.filter(m => !m.dead).length, 'good'); ordLog(q0.name + ' : division, création de ' + made.map(n => n.name).join(', ')); UI.splitOpen = false; }
+    else say('Division impossible : chaque groupe doit garder au moins deux soldats', 'bad'); UI.sig = ''; }
+  else if (a === 'split0') { const q0 = selSquads()[0], q = q0 && squadSplit(q0); if (q) { say('Escouade ' + q0.name + ' scindée : nouvelle escouade ' + q.name + ' (' + q.members.length + ')', 'good'); ordLog(q0.name + ' : division, création de ' + q.name); } else say('Il faut au moins quatre soldats pour scinder', 'bad'); UI.sig = ''; }
   else if (a === 'chief') { const m = myUnits()[0]; if (m && squadSetChief(m)) { say(m.def.name + ' désigné chef de l’escouade ' + m.sq.name, 'good'); ordLog(m.sq.name + ' : nouveau chef désigné'); } UI.sig = ''; }
   else if (a === 'gap') { const v = +type; for (const q of selSquads()) q.gap = v; UI.gap = v; setFormation(selSquads()[0] ? selSquads()[0].formation : UI.formation); }
   else if (a === 'retreat') { const hq = teamHQ(G.view), T = G.teams[G.view], us = myUnits().filter(u => u.kind !== 'struct'); if (hq && us.length) { for (const u of us) { u.forceT = G.time + 30; u.st = null; if (u.sq) { u.sq.adv = null; u.sq.secure = null; u.sq.holdT = 0; } } groupMove(us, hq.x + T.dir * 170, hq.y, 'move'); say('Repli vers le QG'); } }
@@ -566,9 +570,32 @@ function trainCard(t) {
   return `<button class="cmd card${d.members ? ' sq' : ''}" data-act="train:${t}" data-cost="${d.cost}" data-tip="${d.name}|${d.desc || ''} Maj+clic : ×5.|${d.cost}"><span class="top"><b>${d.cost}</b>${men ? `<i>${men}${MAN}</i>` : ''}</span><span class="pics">${pics}</span><span class="nm">${d.short || d.name}${seats}</span></button>`;
 }
 const TRAIN_TABS = [['team', 'Équipes'], ['inf', 'Soldats'], ['veh', 'Véhicules'], ['air', 'Aériens']];
+// Le bâtiment qui recevra la commande : parmi les producteurs sélectionnés capables, celui dont la file est la plus courte.
+function prodPick(type) { let b = null; for (const u of myUnits()) if (u.queue && u.type !== 'site' && prodCan(u, type) && (!b || u.queue.length < b.queue.length)) b = u; return b; }
 function trainPanel() {
-  const tab = UI.trainTab || 'team', list = TRAIN_LIST.filter(t => !denied(G.view, t) && (tab === 'team' ? UNITS[t].kind === 'squad' : UNITS[t].kind === tab));
-  return `<div class="tabs">${TRAIN_TABS.map(([k, n]) => `<button class="cmd txt sm tab${k === tab ? ' on' : ''}" data-act="tab:${k}">${n}</button>`).join('')}</div><div class="cards">${list.map(trainCard).join('')}</div>`;
+  const bs = myUnits().filter(u => u.queue && u.type !== 'site'), ok = t => !denied(G.view, t) && bs.some(b => prodCan(b, t)), inTab = (t, k) => (k === 'team' ? UNITS[t].kind === 'squad' : UNITS[t].kind === k);
+  const tabs = TRAIN_TABS.filter(([k]) => TRAIN_LIST.some(t => ok(t) && inTab(t, k))); if (!tabs.length) return '';
+  const tab = tabs.some(([k]) => k === UI.trainTab) ? UI.trainTab : tabs[0][0], list = TRAIN_LIST.filter(t => ok(t) && inTab(t, tab));
+  return `<div class="tabs">${tabs.map(([k, n]) => `<button class="cmd txt sm tab${k === tab ? ' on' : ''}" data-act="tab:${k}">${n}</button>`).join('')}</div><div class="cards">${list.map(trainCard).join('')}</div>`;
+}
+// Fiche d'un véhicule ou d'un aéronef sélectionné : jauges nommées, organes, sièges d'équipage, passagers.
+function vehCard(u) {
+  const d = u.def, lv = f => (f > 0.6 ? 'ok' : f > 0.3 ? 'mid' : 'bad'), g = (l, f, cls, txt) => `<span class="vg ${cls}"><b>${l}</b><i><em style="width:${Math.round(clamp(f, 0, 1) * 100)}%"></em></i><u>${txt}</u></span>`;
+  const hp = u.hp / u.maxHp; let h = '<div class="vgs">' + g('Coque', hp, lv(hp), Math.round(hp * 100) + ' %');
+  if (d.fuel) { const f = (u.fuel === undefined ? d.fuel : u.fuel) / d.fuel; h += g('Carburant', f, u.dry ? 'bad' : lv(f + 0.15), u.dry ? 'à sec' : Math.round(f * 100) + ' %'); }
+  if (d.ammo) { const f = u.ammo / d.ammo; h += g('Munitions', f, lv(f + 0.15), Math.round(u.ammo) + ''); }
+  if (d.cargo) h += g('Chargement', u.cargo / d.cargo, 'cargo', Math.round(u.cargo) + '');
+  if (d.battery) h += g('Batterie', u.battery / d.battery, lv(u.battery / d.battery + 0.15), Math.ceil(u.battery) + ' s');
+  h += '</div><div class="vtags">'; const t = (l, cls, tip) => `<span class="vt ${cls}" title="${tip}">${l}</span>`;
+  if (u.kind === 'veh') {
+    h += t('Mobilité', u.immob ? 'bad' : 'ok', u.immob ? 'Train de roulement détruit : immobilisé' : 'Train de roulement intact') + t('Moteur', u.engine ? 'mid' : 'ok', u.engine ? 'Moteur touché : vitesse réduite' : 'Moteur intact');
+    if (d.weapons.length) h += t('Armement', u.gunOut ? 'bad' : 'ok', u.gunOut ? 'Armement hors service' : 'Armement en état');
+    if (d.crew && !u.abandoned) for (const s of crewSeats(u)) h += t(SEAT_SHORT[s.r], s.s === 1 ? 'seat ok' : s.s === 2 ? 'seat mid' : 'seat bad', SEAT_NAMES[s.r] + (s.s === 1 ? ' : valide' : s.s === 2 ? ' : blessé' : ' : siège vide'));
+    if (u.abandoned) h += t('Abandonné', 'bad', 'Sans équipage : un soldat peut le reprendre');
+  }
+  if (d.carry) h += t('À bord ' + (u.pax ? u.pax.length : 0) + '/' + d.carry, 'pax', 'Passagers');
+  if (d.seats) h += t('Blessés ' + (u.load ? u.load.length : 0) + '/' + d.seats, 'pax', 'Brancards occupés');
+  return h + '</div>';
 }
 function cmdBtn(act, sprite, d, extra) {
   const src = d.terrain ? drawnIcon(d.terrain) : icon(sprite);
@@ -584,7 +611,7 @@ function drawnIcon(type) {   // icônes dessinées pour ce qui n'a pas de sprite
   else { g.lineCap = 'round'; for (const p of [[30, '#3a2e20'], [22, '#5b4832'], [13, '#2c2218']]) { g.strokeStyle = p[1]; g.lineWidth = p[0]; g.beginPath(); g.moveTo(20, 60); g.lineTo(46, 40); g.lineTo(76, 44); g.stroke(); } }
   return ICONS[type] = c.toDataURL();
 }
-const BUILD_ICON = { plank: 'crater', sandbag: 'cover', trench: 'crater', medtent: 'medkit', fdepot: 'cover', mine: 'mine', cover: 'cover', turret: 'turret', missile_turret: 'missile_turret', radar: 'radar', bunker: 'bunker' };
+const BUILD_ICON = { plank: 'crater', sandbag: 'cover', trench: 'crater', medtent: 'medkit', fdepot: 'cover', mine: 'mine', cover: 'cover', turret: 'turret', missile_turret: 'missile_turret', radar: 'radar', bunker: 'bunker', pillbox: 'pillbox', barracks: 'barracks', vfactory: 'vfactory', heliport: 'heliport', airstrip: 'airstrip' };
 function rebuildPanel() {
   const sel = G.sel.filter(u => !u.dead), info = $('sel-info'), cmds = $('cmds');
   if (!sel.length) { info.innerHTML = ''; cmds.innerHTML = ''; return; }
@@ -593,13 +620,14 @@ function rebuildPanel() {
     const u = sel[0], d = u.type === 'site' ? Object.assign({}, UNITS[u.build], { name: 'Chantier : ' + UNITS[u.build].name }) : u.def;
     h = `<h3>${d.name}${own ? '' : G.observer ? ' <span style="color:' + TEAM_COLORS[u.team] + '">(' + TEAM_NAMES[u.team].toLowerCase() + ')</span>' : ' <span style="color:var(--bad)">(ennemi)</span>'}</h3><div id="si-state" class="st"></div><div class="bar"><i id="si-hp"></i></div>` +
       (own && u.def.ammo ? '<div class="bar am"><i id="si-am"></i></div>' : '') + `<div id="si-extra"></div>` + (u.queue ? '<div class="queue" id="si-queue"></div>' : '');
+    if (own && (u.kind === 'veh' || u.kind === 'air') && u.type !== 'site') h = h.replace(/<div class="bar">.*<div id="si-extra"><\/div>/, '<div id="si-veh" class="vcard"></div>');
   } else {
     const by = {}; for (const u of sel) by[u.type] = (by[u.type] || 0) + 1;
     const one = sq.length === 1 && sel.every(u => u.sq === sq[0]), tq = selTeamSquad(), part = tq && !sq.length && sel.every(u => u.ft === sel[0].ft) ? sel[0].ft : 0;
     h = (one ? `<h3>Escouade ${sq[0].name} <span class="pill" id="sq-pill"></span></h3><div class="st" id="sq-state">${sel.length} · ${FORMATIONS[sq[0].formation]}${sq[0].secure ? ' · sécurise la zone' : ''}</div>` : part ? `<h3>${tq.name} — équipe ${part}</h3><div class="st">${part === 1 ? 'Appui' : 'Assaut'} · ${sel.length}</div>` : `<h3>${sel.length} unités${sq.length ? ' · ' + sq.map(q => q.name).join(', ') : ''}</h3>`) + `<div class="grp">` + Object.keys(by).map(t => `<button data-type="${t}" data-tip="${UNITS[t].name}|Cliquer pour ne garder que ce type"><img src="${icon(UNITS[t].sprite || 'repair')}" alt="">${by[t]}</button>`).join('') + '</div>' + '<div class="minis" id="minis"></div>';
   }
   if (own) {
-    const hq = sel.find(u => u.def.hq), eng = sel.some(u => u.def.engineer), mob = sel.some(u => u.kind !== 'struct');
+    const hq = sel.find(u => u.queue && u.type !== 'site'), eng = sel.some(u => u.def.engineer), mob = sel.some(u => u.kind !== 'struct');
     if (hq && !mob) c += trainPanel();
     if (mob) c += `<div class="cgrp"><span class="cl">Ordres</span><button class="cmd txt${UI.mode === 'amove' ? ' on' : ''}" data-act="amove" data-tip="Attaque-déplacement|Avance vers le point et engage tout ennemi croisé. L’infanterie se met à couvert pour combattre.">Attaquer vers<kbd>${L.KeyQ}</kbd></button><button class="cmd txt" data-act="stop" data-tip="Halte|Annule l’ordre en cours.">Halte<kbd>X</kbd></button>` +
       `<button class="cmd txt${UI.mode === 'secure' ? ' on' : ''}" data-act="secure" data-tip="Sécuriser la zone|Le groupe rejoint la zone, se déploie en défense tous azimuts derrière les couverts et y revient après chaque accrochage.">Sécuriser<kbd>V</kbd></button><button class="cmd txt" data-act="retreat" data-tip="Repli|Retour vers le QG, sans discuter : l’ordre est impératif.">Repli</button></div>` +
@@ -626,7 +654,7 @@ function rebuildPanel() {
   info.innerHTML = h; cmds.innerHTML = UiPref.html(c);
 }
 // Réglages d'interface gardés dans ce navigateur : taille des commandes tactiles, groupes de commandes repliés.
-const UiPref = { size: 'auto', fold: {}, small: ['Posture', 'Secteur', 'Coordination', 'Escouade', 'Hommes', 'Logistique'],
+const UiPref = { size: 'auto', fold: {}, small: ['Posture', 'Secteur', 'Coordination', 'Hommes', 'Logistique'],
   load() { try { const o = JSON.parse(localStorage.getItem('warlike.ui') || '{}'); if (['auto', 's', 'm', 'l'].includes(o.size)) this.size = o.size; if (o.fold && typeof o.fold === 'object') this.fold = o.fold; if (o.pos && typeof o.pos === 'object') this.pos = o.pos; } catch (e) { } this.apply(); },
   save() { try { localStorage.setItem('warlike.ui', JSON.stringify({ size: this.size, fold: this.fold, pos: this.pos })); } catch (e) { } },
   eff() { return this.size !== 'auto' ? this.size : Math.min(window.innerWidth, window.innerHeight) < 380 ? 's' : 'm'; },
@@ -668,6 +696,7 @@ function unitState1(u) {
   if (u.def.battery) return 'Batterie ' + Math.ceil(u.battery) + ' s';
   if (u.def.hq && u.patients.length && !u.queue.length) return 'Infirmerie : ' + u.patients.length + ' blessé(s) en soins';
   if (u.def.hq) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name : (UI.isTouch ? 'Appui long : point de ralliement' : 'Clic droit : point de ralliement');
+  if (u.def.prod && u.queue) return u.queue.length ? 'Production : ' + UNITS[u.queue[0].type].name + (u.queue.length > 1 ? ' (+' + (u.queue.length - 1) + ')' : '') : 'Produit : ' + PROD_NAME[u.def.prod] + (UI.isTouch ? ' · appui long : ralliement' : ' · clic droit : ralliement');
   if (u.def.supply && !u.dry) return logText(u);
   if (u.dry) return (G.teams[u.team].logReq || []).some(r => r.u === u) || G.units.some(o => !o.dead && o.job && o.job.u === u) ? 'Panne sèche — un camion est en route' : 'Panne sèche — demandez un ravitaillement';
   if (u.kind === 'veh' && !u.abandoned && (u.immob || u.engine || u.gunOut)) { const p = []; if (u.immob) p.push('immobilisé'); if (u.engine) p.push('moteur touché'); if (u.gunOut) p.push('armement hors service'); if (stNow(u) !== 'withdraw') return 'Avarie : ' + p.join(', ') + ' — à réparer'; }
@@ -743,6 +772,7 @@ function updateHud(dt) {
       if (st) { pl.textContent = st[0]; pl.className = 'pill ' + st[1]; } } }
   if (sel.length === 1) {
     const u = sel[0], e = $('si-hp'); if (e) { e.style.width = clamp(u.hp / u.maxHp * 100, 0, 100) + '%'; $('si-state').textContent = unitState(u); }
+    const vc = $('si-veh'); if (vc) { const ct = u.kind === 'veh' && u.def.crew ? crewText(u) : ''; $('si-state').textContent = ct ? unitState(u).replace(' · ' + ct, '').replace(ct, '') : unitState(u); const vh = vehCard(u); if (vc._h !== vh) { vc.innerHTML = vh; vc._h = vh; } }
     const am = $('si-am'); if (am) am.style.width = (u.ammo / u.def.ammo * 100) + '%';
     const ex = $('si-extra'); if (ex) ex.textContent = u.team === G.view ? (u.def.fuel ? 'Carburant ' + Math.round(100 * (u.fuel === undefined ? u.def.fuel : u.fuel) / u.def.fuel) + ' %' + (u.def.ammo ? ' · ' : '') : '') + (u.def.ammo ? 'Munitions ' + Math.round(u.ammo) + '/' + u.def.ammo : '') + (u.grenades ? ' · Grenades ' + u.grenades : '') : '';
     const q = $('si-queue'); if (q && u.queue) q.innerHTML = u.queue.map((it, i) => `<span><img src="${icon(UNITS[it.type].sprite)}" alt="">${i === 0 ? `<em style="width:${Math.min(100, it.t / UNITS[it.type].time * 100)}%"></em>` : ''}</span>`).join('');
@@ -795,10 +825,14 @@ function orderButtons() {
     if (inf.length) c += '<div class="cgrp"><span class="cl">Posture</span>' + [['auto', 'Auto'], ['stand', 'Debout'], ['crouch', 'Accroupi'], ['prone', 'Couché']].map(([v, l]) => `<button class="cmd txt sm${same && st === v ? ' on' : ''}" data-act="stance:${v}" data-tip="Posture ${l.toLowerCase()}|Auto : le soldat choisit. Accroupi : cible plus petite, allure × 0,7. Couché : cible encore plus petite, on rampe. Aucune posture ne protège comme un abri.">${l}</button>`).join('') + '</div>';
     c += `<div class="cgrp"><span class="cl">Secteur</span><button class="cmd txt${UI.mode === 'watch' ? ' on' : ''}" data-act="watch" data-tip="Secteur de surveillance|Touchez ensuite un point : la sélection se tourne vers lui et choisit ses abris face à lui.">Surveiller</button>` + (us.some(m => m.watch) ? `<button class="cmd txt" data-act="watch-x" data-tip="Lever le secteur|Les unités reprennent leur surveillance habituelle.">Lever</button>` : '') + (us.some(m => m.kind === 'veh') ? `<button class="cmd txt${UI.mode === 'convoy' ? ' on' : ''}" data-act="convoy" data-tip="Convoi|Les véhicules sélectionnés roulent en colonne à l’allure du plus lent ; l’infanterie sélectionnée les escorte. Les véhicules immobilisés restent sur place.">Convoi</button>` : '') + (us.some(m => m.def.supply) && G.units.some(e => !e.dead && e.team === G.view && e.def.store && !e.site) ? `<button class="cmd txt${UI.mode === 'xfer' ? ' on' : ''}" data-act="xfer" data-tip="Transférer|Touchez un dépôt avancé : le camion y décharge sa cargaison, puis retourne charger au poste de commandement. Un camion libre le fait de lui-même quand un dépôt tombe sous 35 %.">Transférer</button>` : '') + (us.some(m => (m.kind === 'inf' && !m.def.crew) || m.def.ambulance || m.medevac) ? `<button class="cmd txt${UI.mode === 'rescue' ? ' on' : ''}" data-act="rescue" data-tip="Secourir|Touchez un blessé ami : parmi la sélection, l’infirmier, sinon l’ambulance, sinon le fantassin le plus proche va le chercher. Un ordre, pas une garantie : sous le feu il peut être repoussé.">Secourir</button>` : '') + (us.some(m => m.kind === 'veh' && m.def.carry && !m.def.ambulance) ? `<button class="cmd txt${us.some(m => m.medevac) ? ' on' : ''}" data-act="medevac" data-tip="Évacuer les blessés|Le véhicule de troupe débarque ses passagers, ramasse jusqu’à quatre blessés, les plus urgents d’abord, et les porte au poste de secours. Touchez de nouveau pour arrêter.">Évacuer</button>` : '') + (us.some(m => m.def.ambulance) ? `<button class="cmd txt${us.some(m => m.aidPost) ? ' on' : ''}" data-act="aidpost" data-tip="Poste de secours avancé|L’ambulance s’arrête et devient un poste de secours : brancardiers et autres ambulances y déposent les blessés, soignés sur place (six au plus, plus lentement qu’une tente). Un ordre de mouvement lève le poste.">Poste avancé</button>` : '') + '</div>';
     c += `<div class="cgrp"><span class="cl">Coordination</span><button class="cmd txt${UI.mode === 'csync' ? ' on' : ''}" data-act="csync" data-tip="Assaut synchronisé|Touchez l’objectif : chaque groupe gagne un point de rassemblement à distance d’assaut, attend les autres, puis tous partent ensemble. Un groupe immobilisé ou détruit n’est plus attendu.">Synchro</button><button class="cmd txt${UI.mode === 'cbounds' ? ' on' : ''}" data-act="cbounds" data-tip="Progression par bonds|Un groupe avance d’un bond pendant que les autres s’abritent et l’appuient, puis on alterne jusqu’à l’objectif.">Bonds</button><button class="cmd txt${UI.mode === 'cback' ? ' on' : ''}" data-act="cback" data-tip="Retrait coordonné|Vers le point touché : un groupe décroche pendant que les autres tiennent, puis on alterne.">Repli</button>` + (us.some(m => m.coordId) ? `<button class="cmd txt" data-act="coord-x" data-tip="Annuler la coordination|Tout le plan s’arrête. Pour retirer un seul groupe, donnez-lui simplement un autre ordre.">Annuler</button>` : '') + '</div>'; }
-  if (sq.length || (one && one.sq)) { c += '<div class="cgrp"><span class="cl">Escouade</span>';
+  const pq = !sq.length && us[0].sq && us[0].sq.team === G.view && us.every(m => m.sq === us[0].sq) ? us[0].sq : null;
+  if (sq.length || (one && one.sq) || pq) { c += '<div class="cgrp"><span class="cl">Escouade</span>';
     if (sq.length) c += `<button class="cmd txt" data-act="regroup" data-tip="Regrouper|L’escouade se reforme autour de son chef, dans sa formation.">Regrouper</button>`;
     if (sq.length >= 2) c += `<button class="cmd txt" data-act="merge" data-tip="Fusionner|Les escouades sélectionnées n’en font plus qu’une, sous le nom de la plus nombreuse.">Fusionner</button>`;
-    if (sq.length === 1 && sq[0].members.filter(m => !m.dead).length >= 4) c += `<button class="cmd txt" data-act="split" data-tip="Scinder|L’escouade se divise en deux : la seconde équipe de tir forme une nouvelle escouade.">Scinder</button>`;
+    if (sq.length === 1) { const n0 = sq[0].members.filter(m => !m.dead).length, opts = SPLIT_MODES.map(m => [m, m[0] === 'pick' ? null : squadSplitPlan(sq[0], m[0])]).filter(o => o[1]);
+      if (opts.length) { c += `<button class="cmd txt${UI.splitOpen ? ' on' : ''}" data-act="split" data-tip="Diviser|Montre les manières de diviser l’escouade, avec les effectifs obtenus. Pour détacher des soldats précis, sélectionnez-les seuls.">Diviser ${UI.splitOpen ? '▴' : '▾'}</button>`;
+        if (UI.splitOpen) c += '<span class="splitrow">' + opts.map(([m, p]) => `<button class="cmd txt sm" data-act="split:${m[0]}" data-tip="${m[1]}|${m[2]}">${m[1]} <i class="cnt">${[n0 - p.reduce((n, g) => n + g.length, 0)].concat(p.map(g => g.length)).join('+')}</i></button>`).join('') + '</span>'; } }
+    if (pq && squadSplitPlan(pq, 'pick', us)) c += `<button class="cmd txt" data-act="split:pick" data-tip="Détacher|Les ${us.length} soldat(s) sélectionné(s) quittent l’escouade ${pq.name} et forment la leur.">Détacher (${us.length})</button>`;
     if (one && one.sq && one.kind === 'inf' && one.sq.chief !== one) c += `<button class="cmd txt" data-act="chief" data-tip="Nommer chef|Ce soldat commande l’escouade. Sa présence soutient le moral et la cohésion.">Nommer chef</button>`;
     if (sq.length) c += [[0.7, 'Serré'], [1, 'Normal'], [1.5, 'Large']].map(([v, l]) => `<button class="cmd txt sm${Math.abs(gap - v) < 0.01 ? ' on' : ''}" data-act="gap:${v}" data-tip="Espacement ${l.toLowerCase()}|Distance entre les soldats dans la formation.">${l}</button>`).join('');
     c += '</div>'; }

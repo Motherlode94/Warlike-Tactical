@@ -205,6 +205,7 @@ function drawUnit(ctx, u) {
     if (u.down) { ctx.rotate(u.downAng); ctx.globalAlpha = 0.9; s *= 0.9; }
     else { ctx.rotate(u.ang - d.face); if (u.prone) s *= 0.88; else if (u.crouch) s *= 0.94; }
   } else if (u.kind === 'veh' || u.kind === 'air') ctx.rotate(u.ang + Math.PI / 2 + (d.rear ? Math.PI : 0));   // rear : sprite dessiné l'avant vers le bas
+  else if (d.prod && !d.hq) { if (u.rot) ctx.rotate(Math.PI / 2); }   // bâtiment de production posé en travers
   else if (u.type === 'turret') { if (Math.cos(u.ang) < 0) ctx.scale(-1, 1); }
   else if (u.type === 'cover') { if (Math.cos(u.ang) > 0) ctx.scale(-1, 1); }
   ctx.drawImage(mip(im, s * G.cam.z * R.dpr) || im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
@@ -229,7 +230,17 @@ function drawArm(ctx, u, w, h) {
   ctx.restore(); ctx.lineCap = 'butt';
   ctx.fillStyle = '#4e5250'; ctx.beginPath(); ctx.arc(px, py, 3, 0, TAU); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
 }
+// Vue éloignée : un véhicule devient une tache. Une étiquette de taille constante à l'écran dit ce que c'est.
+const VEH_TAG = { tank: 'CHAR', ifv: 'VCI', apc: 'VTT', mrap: 'VTT', buggy: 'RECO', atgm_buggy: 'AC', artillery: 'ART', mlrs: 'LRM', tos: 'LRM', anti_air: 'AA', sam_apc: 'AA', ew_truck: 'GE', troop_truck: 'TRP', supply_truck: 'RAV', repair_truck: 'REP', excavator: 'GEN', bridgelayer: 'PONT', ambulance: 'SAN', command_truck: 'PC',
+  helicopter: 'HÉLI', assault_helicopter: 'HÉLI', transport_helicopter: 'HÉLI-T' };
+function drawVehTag(ctx, u, sel) {
+  const z = G.cam.z, t = VEH_TAG[u.type]; if (!t || u.abandoned || (z >= 0.85 && !sel)) return;
+  const k = 1 / z, fs = 9.5 * k, y = u.y + u.r + (u.def.fuel && sel ? 13 : 5) + fs * 0.6; ctx.font = 'bold ' + fs + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(t).width + 7 * k, h = fs + 3.5 * k; ctx.fillStyle = INK; ctx.fillRect(u.x - w / 2 - k, y - h / 2 - k, w + 2 * k, h + 2 * k);
+  ctx.fillStyle = TEAM_DARK[u.team] || '#555'; ctx.fillRect(u.x - w / 2, y - h / 2, w, h); ctx.fillStyle = '#fff'; ctx.fillText(t, u.x, y + 0.5 * k); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
 function drawBars(ctx, u, sel) {
+  if (u.kind !== 'inf' && u.kind !== 'struct') drawVehTag(ctx, u, sel);
   const own = u.team === G.view, w = clamp(u.r * 1.8, 16, 54), x = u.x - w / 2, y = u.y - Math.min(u.r, 36) - (u.kind === 'inf' ? 13 : 10);
   if (u.down && u.stab) {   // stabilisé : ne saigne plus, attend infirmier ou brancardiers
     ctx.fillStyle = '#eef3e6'; ctx.beginPath(); ctx.arc(u.x, y, 6.5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#3fae55'; ctx.lineWidth = 2; ctx.stroke();
@@ -367,7 +378,7 @@ function draw() {
     if (u.type === 'site') {
       const d = UNITS[u.build], w = Math.max(1, u.rot ? d.fh : d.fw) * CELL, h = Math.max(1, u.rot ? d.fw : d.fh) * CELL;
       ctx.fillStyle = 'rgba(255,210,74,0.14)'; ctx.fillRect(u.x - w / 2, u.y - h / 2, w, h); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.strokeRect(u.x - w / 2, u.y - h / 2, w, h); ctx.setLineDash([]);
-      if (d.sprite) drawSprite(ctx, d.sprite, u.team, u.x, u.y, 0, d.scale, 0.3 + 0.5 * clamp(u.progress / u.need, 0, 1)); else drawSprite(ctx, 'repair', 0, u.x, u.y, 0, 0.14, 0.9);
+      if (d.sprite) drawSprite(ctx, d.sprite, u.team, u.x, u.y, d.prod && !d.hq && u.rot ? Math.PI / 2 : 0, d.scale, 0.3 + 0.5 * clamp(u.progress / u.need, 0, 1)); else drawSprite(ctx, 'repair', 0, u.x, u.y, 0, 0.14, 0.9);
     } else { if (selSet.has(u)) ring(u); drawUnit(ctx, u); if (u.def.mine && u.team !== G.view) { ctx.strokeStyle = '#ff5546'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(u.x, u.y, 12, 0, TAU); ctx.stroke(); } }
   }
   for (const u of inf) if (u.down) drawUnit(ctx, u);
@@ -562,7 +573,7 @@ function draw() {
     const d = UNITS[gh.type], w = Math.max(1, gh.rot ? d.fh : d.fw) * CELL, h = Math.max(1, gh.rot ? d.fw : d.fh) * CELL;
     ctx.fillStyle = gh.ok ? 'rgba(110,255,130,0.25)' : 'rgba(255,80,60,0.3)'; ctx.strokeStyle = gh.ok ? '#7dff8a' : '#ff5546'; ctx.lineWidth = 2;
     ctx.fillRect(gh.x - w / 2, gh.y - h / 2, w, h); ctx.strokeRect(gh.x - w / 2, gh.y - h / 2, w, h);
-    if (d.sprite) drawSprite(ctx, d.sprite, G.view, gh.x, gh.y, 0, d.scale, 0.65);
+    if (d.sprite) drawSprite(ctx, d.sprite, G.view, gh.x, gh.y, d.prod && !d.hq && gh.rot ? Math.PI / 2 : 0, d.scale, 0.65);
     const w0 = d.weapons[0] && WEAPONS[d.weapons[0]]; if (w0) { ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(gh.x, gh.y, w0.range, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
   }
   if (R.strikeAim) { drawSprite(ctx, 'target', 0, R.strikeAim.x, R.strikeAim.y, 0, 0.5, 0.9); ctx.strokeStyle = 'rgba(255,80,60,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(R.strikeAim.x, R.strikeAim.y, 120, 0, TAU); ctx.stroke(); }

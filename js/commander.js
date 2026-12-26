@@ -150,7 +150,7 @@ function simStep(dt) {
 function aiPick(T, cnt) {
   const m = G.time / 60, c = k => cnt[k] || 0, team = T.id;
   const enemyAir = G.units.some(u => u.team !== team && u.kind === 'air' && !u.dead && u.everSeen[team] && !u.def.strike);
-  const inf = c('rifleman') + c('machinegunner') + c('antiarmor') + c('scout');
+  const inf = c('rifleman') + c('inf_west') + c('inf_east') + c('inf_orient') + c('inf_equator') + c('machinegunner') + c('antiarmor') + c('scout');
   if (c('supply_truck') < 1 && m > 0.6) return 'supply_truck';
   if (m > 2.5 && c('supply_truck') < Math.min(3, Math.ceil(T.pop / 16)) && G.units.some(u => !u.dead && u.team === team && (u.dry || (logNeed(u) || {}).p >= 120) && !logClaimed(team, u, u.kind === 'inf' ? u.sq : null, null))) return 'supply_truck';   // des unités attendent sans camion libre : l'IA en achète un de plus (trois au plus)
   if (m > 2.5 && inf >= 5 && !T.hasCommand && c('fo') < 1 && c('command_truck') < 1) return 'fo';   // un observateur avancé suffit pour appeler l'aviation
@@ -167,7 +167,7 @@ function aiPick(T, cnt) {
   const enemyDrones = G.units.some(u => u.team !== team && u.kind === 'air' && !u.dead && u.everSeen[team] && (u.def.kamikaze || u.def.battery || u.type === 'ucav'));
   if (c('medic') < 1 + Math.floor(inf / 8)) add('medic', 3);
   if (c('engineer') < 1) add('engineer', 3); else add('engineer', 0.4, 2);
-  add('rifleman', 4); add('squad_rifle', m > 2 ? 1.6 : 0); if (m > 2) { add('team_mg', 1); add('team_at', 0.9); add('team_mortar', 0.5); add('team_sf', m > 5 ? 0.5 : 0); add('team_atgm', m > 5 ? 0.6 : 0); } add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
+  add('rifleman', 4); add('squad_rifle', m > 2 ? 1.6 : 0); add('squad_mixte', m > 2 ? 0.8 : 0); if (m > 2) { add('team_mg', 1); add('team_at', 0.9); add('team_mortar', 0.5); add('team_sf', m > 5 ? 0.5 : 0); add('team_atgm', m > 5 ? 0.6 : 0); } add('machinegunner', 2.2); add('antiarmor', 1.2 + (m > 3 ? 1.2 : 0)); add('scout', 0.8, 2);
   if (m > 1.5) { add('buggy', 1, 2); add('apc', 1.6, 3); add('drone', 1.2, 3); add('fixed_drone', 0.8, 1); }
   if (m > 2) { add('deminer', 0.5, 1); add('sniper', 0.7, 2); add('commando', 0.9, 3); add('mrap', 1.2, 2); add('mortar', 1, 2); add('manpads', enemyAir ? 2 : 0, 2); }
   if (m > 3) { add('ambulance', 0.9, 1); add('droneop', 0.8, 2); add('loiter', 0.8, 2); }

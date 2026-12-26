@@ -405,3 +405,18 @@ body:not(.touch) #panel { max-width: min(1500px, calc(100vw - 280px)); }
   #panel ::-webkit-scrollbar { width: 9px; height: 9px; } #panel ::-webkit-scrollbar-track { background: transparent; } #panel ::-webkit-scrollbar-thumb { background: #3d4a36; border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; } #panel ::-webkit-scrollbar-thumb:hover { background: #55664b; background-clip: padding-box; }
   #cmds .tabs { position: sticky; top: 0; z-index: 3; background: #151a13; padding-bottom: 4px; }
 }
+
+/* 0.27 — fiche de véhicule, menu de division, cartes des bâtiments */
+#sel-info .vcard { margin-top: 4px; min-width: 0; max-width: 100%; }
+.vgs { display: grid; gap: 3px; }
+.vg { display: grid; grid-template-columns: 66px minmax(0, 1fr) 40px; align-items: center; gap: 6px; font-size: 11.5px; }
+.vg b { font-weight: 600; color: #cfd6c2; } .vg u { text-decoration: none; text-align: right; font-variant-numeric: tabular-nums; color: #e9eddc; }
+.vg i { display: block; height: 7px; background: #000; border: 1px solid #0008; } .vg em { display: block; height: 100%; background: var(--good); }
+.vg.mid em { background: #f0c23a; } .vg.bad em { background: var(--bad); } .vg.cargo em { background: #6fc4ff; }
+.vtags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.vt { font-size: 10.5px; line-height: 1; padding: 3px 5px; border: 1px solid #0009; background: #2a3324; color: #dfe6cf; white-space: nowrap; }
+.vt.ok { border-left: 3px solid var(--good); } .vt.mid { border-left: 3px solid #f0c23a; color: #f6dc8a; } .vt.bad { border-left: 3px solid var(--bad); color: #ffb0a6; background: #3a2320; }
+.vt.seat { border-radius: 8px; } .vt.pax { border-left: 3px solid #9fe0ff; }
+.splitrow { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 2px 4px; border-left: 2px solid var(--accent, #ffd24a); }
+.cmd .cnt { font-style: normal; opacity: .75; font-size: .86em; margin-left: 3px; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { body.touch #sel-info .vcard { flex-basis: 100%; min-width: 0; margin-top: 0; } body.touch .vgs { grid-template-columns: repeat(3, 1fr); gap: 2px 8px; } body.touch .vg { grid-template-columns: auto 1fr; } body.touch .vg u { display: none; } body.touch .vtags { margin-top: 3px; } }

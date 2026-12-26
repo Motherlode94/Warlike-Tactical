@@ -2,7 +2,7 @@
 // WT.06 — Phase de déploiement : placer ses unités sur la carte avant le combat.
 // La simulation est arrêtée tant que G.deploy existe. Trois modes : automatique (pas de phase), manuel (sa propre armée, dans sa zone), sandbox (les deux armées, partout).
 // Le format d'un déploiement est une simple liste { k, t, x, y, a, q, c, v, hf, hp } : il servira tel quel à l'éditeur de missions (WT.16).
-const DEPLOY_STRUCTS = ['sandbag', 'cover', 'medtent', 'fdepot', 'turret', 'mine'];
+const DEPLOY_STRUCTS = ['sandbag', 'cover', 'medtent', 'fdepot', 'turret', 'pillbox', 'mine'];
 function deployStart(mode, CU) { G.deploy = { mode, side: 0, pool: [{}, {}], fog: G.reveal, msg: '' }; for (let t = 0; t < 2; t++) if (mode === 'sandbox' || t === 0) G.deploy.pool[t] = Object.assign({}, CU.armies[t].units); if (mode === 'sandbox') { G.sandbox = true; G.reveal = true; } }
 function deployResume() { if (!G.custom || G.custom.deploy !== 'sandbox' || G.over) return false; G.deploy = { mode: 'sandbox', side: G.view || 0, pool: [{}, {}], fog: G.custom.rules.fog === false, msg: '', edit: true }; G.reveal = true; return true; }
 function deployLeft(t) { let n = 0; const p = G.deploy.pool[t]; for (const k in p) n += p[k]; return n; }

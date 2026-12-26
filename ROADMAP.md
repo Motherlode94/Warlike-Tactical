@@ -102,6 +102,11 @@ Chaque jeu WarLike aura son calendrier. Seule la colonne Tactical est développ�
 
 À faire pour Tactical : missions propres à chaque événement, médailles d'événement (avec WT.10), défis datés (avec WT.14). Aucun contenu ne doit être perdu pour qui ne joue pas pendant la période.
 
+## Version 0.27.0 — division, bâtiments de production, escouades mixtes
+
+Fait : cinq manières de diviser une escouade ; fiche de véhicule et étiquettes en vue éloignée ; caserne, atelier de véhicules, héliport, piste d'aviation, casemate ; quatre fantassins et cinq escouades ouverts aux deux camps ; dix-huit modèles nouveaux.
+Reste : construction de ces bâtiments par l'IA ; mesure de l'équilibre des nouveaux profils ; essais sur appareils physiques.
+
 ## Points ouverts
 
 - **Aucune plateforme n'est certifiée.** Les essais tactiles sont émulés ; Firefox, Edge, Chrome Android et Samsung Internet n'ont pas été essayés.

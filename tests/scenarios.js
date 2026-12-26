@@ -989,6 +989,42 @@ WT.scenarios = [
     go('m_ev_anniv'); const vet = G.units.filter(u => u.team === 0 && u.kind === 'inf').every(u => u.rank === 2); killUnit(teamHQ(1)); WT.run(2); note('Anniversaire', vet && !!G.over && G.over.winner === 0 && G.mission.done.qg && G.mission.done.pertes, 'vétérans au départ, QG adverse détruit = victoire avec bonus');
     return { ok, detail: out.join(' ; ') };
   } },
+  { id: 'division_batiments_escouades_mixtes', titre: 'Division d’escouade en cinq manières, bâtiments de production spécialisés, casemate, quatre fantassins et escouades mixtes pour les deux camps', seed: 761, run() {
+    const L = WT.openLine(620) || WT.openLine(520); if (!L) return { ok: false, detail: 'aucune ligne dégagée' }; G.cheat.freeze = true; const T = G.teams[0]; T.supply = 9000; T.popCap = 400;
+    const mk = (types, team, dx) => makeSquad(team, types.map((t, k) => { const u = WT.spawn(t, team, L.x + dx + (k % 4) * 22, L.y + Math.floor(k / 4) * 22, true); u.holdFire = true; return u; }));
+    const n = q => q.members.filter(m => !m.dead).length;
+    // trinômes : neuf hommes, trois cellules de trois, une arme d'appui dans chacune, le chef reste
+    const q3 = mk(UNITS.squad_orient.members, 0, 100); q3.chief = q3.members[0]; const m3 = squadSplitDo(q3, 'three'), cells = m3 ? [q3].concat(m3) : [];
+    const trinomes = cells.length === 3 && cells.every(c => n(c) === 3 && c.members.some(splitSpec)) && q3.chief === q3.members[0] && q3.members.includes(q3.chief);
+    // appui à part : les armes lourdes d'un côté, les fusiliers et l'infirmier de l'autre
+    const qs = mk(UNITS.squad_mixte.members, 0, 220), ms = squadSplitDo(qs, 'spec'), appui = !!ms && ms.length === 1 && ms[0].members.every(splitSpec) && n(ms[0]) === 2 && n(qs) === 9 && !qs.members.some(splitSpec);
+    // par équipes, puis en deux ; détacher une sélection ; refus quand un groupe tomberait sous deux
+    const qt = mk(UNITS.squad_west.members, 0, 340), pt = squadSplitPlan(qt, 'teams'), mt = squadSplitDo(qt, 'teams'), equipes = !!mt && n(mt[0]) >= 2 && n(qt) >= 2 && n(mt[0]) + n(qt) === 9 && mt[0].members.every(m => m.sq === mt[0]);
+    const qh = mk(['rifleman', 'rifleman', 'rifleman', 'rifleman', 'rifleman'], 0, 460), mh = squadSplitDo(qh, 'half'), moitie = !!mh && n(qh) === 3 && n(mh[0]) === 2;
+    const qp = mk(['rifleman', 'rifleman', 'rifleman'], 0, 100), seul = qp.members[2], mp = squadSplitDo(qp, 'pick', [seul]), detache = !!mp && n(mp[0]) === 1 && seul.sq === mp[0] && n(qp) === 2;
+    const refus = !squadSplitDo(qp, 'half') && !squadSplitDo(qp, 'pick', qp.members.slice()) && !squadSplitPlan(mk(['rifleman', 'rifleman', 'rifleman', 'rifleman'], 0, 180), 'spec');
+    const chefParti = (() => { const q = mk(['rifleman', 'rifleman', 'rifleman'], 0, 260); q.chief = q.members[0]; const c = q.chief; squadSplitDo(q, 'pick', [c]); return q.chief === null && c.sq !== q; })();
+    // bâtiments : chacun sa catégorie, sa file, un quart plus vite que le QG
+    const hq = teamHQ(0), bk = WT.spawn('barracks', 0, L.x + 300, L.y + 160), vf = WT.spawn('vfactory', 0, L.x + 480, L.y + 190), hp = WT.spawn('heliport', 0, L.x + 300, L.y - 190), as = WT.spawn('airstrip', 0, L.x + 520, L.y - 170);
+    const files = [bk, vf, hp, as].every(b => Array.isArray(b.queue)) && WT.spawn('pillbox', 0, L.x + 150, L.y + 150).queue === null;
+    const cat = prodCan(bk, 'inf_west') && prodCan(bk, 'squad_mixte') && !prodCan(bk, 'squad_east') && !prodCan(bk, 'tank') && prodCan(vf, 'tank') && !prodCan(vf, 'rifleman') && prodCan(hp, 'helicopter') && prodCan(hp, 'drone') && !prodCan(hp, 'ucav') && prodCan(as, 'ucav') && !prodCan(as, 'helicopter') && prodCan(hq, 'tank') && prodCan(hq, 'squad_east');
+    const refusFile = !queueUnit(bk, 'tank') && !queueUnit(vf, 'rifleman') && !queueUnit(as, 'helicopter');
+    G.cheat.freeze = false; const s0 = T.supply, okQ = queueUnit(bk, 'inf_equator') && queueUnit(hq, 'inf_equator') && queueUnit(vf, 'buggy') && queueUnit(hp, 'drone'), paye = Math.abs(s0 - T.supply - (2 * UNITS.inf_equator.cost + UNITS.buggy.cost + UNITS.drone.cost)) < 0.01;
+    bk.rally = { x: bk.x + 90, y: bk.y + 90 }; const before = G.units.length; let t = 0, tB = -1, tH = -1; while (t < 30 && (tB < 0 || tH < 0)) { WT.run(0.25); t += 0.25; if (tB < 0 && !bk.queue.length) tB = t; if (tH < 0 && !hq.queue.length) tH = t; }
+    WT.run(14); const vite = tB > 0 && tH > 0 && tB < tH - 0.5, nes = G.units.filter(u => !u.dead && u.team === 0 && u.id >= G.nextId - 40);
+    const sortis = nes.some(u => u.type === 'buggy' && dist(u.x, u.y, vf.x, vf.y) < 420) && nes.some(u => u.type === 'drone') && nes.filter(u => u.type === 'inf_equator').length >= 2 && !vf.queue.length && !hp.queue.length;
+    const rallie = nes.some(u => u.type === 'inf_equator' && dist(u.x, u.y, bk.rally.x, bk.rally.y) < 140);
+    // casemate : tire, et tient bien mieux qu'un nid de mitrailleuse
+    const pb = UNITS.pillbox, solide = pb.hp >= UNITS.cover.hp * 2.5 && pb.armor > UNITS.cover.armor && pb.weapons.length === 1 && BUILD_LIST.includes('pillbox') && ['barracks', 'vfactory', 'heliport', 'airstrip'].every(k => BUILD_LIST.includes(k) && UNITS[k].fw * CELL === Assets.get(k, 0).width * UNITS[k].scale);
+    // quatre fantassins et cinq escouades, ouverts aux deux camps, avec leurs modèles bleus et rouges
+    const inf = ['inf_west', 'inf_east', 'inf_orient', 'inf_equator'], sqs = ['squad_mixte', 'squad_west', 'squad_east', 'squad_orient', 'squad_equator'];
+    const camps = inf.concat(sqs).every(k => TRAIN_LIST.includes(k) && !denied(0, k) && !denied(1, k)), modeles = inf.every(k => { const a = Assets.get(k, 0), b = Assets.get(k, 1); return a && b && a.width > 50 && b.width > 50 && a !== b; });
+    const mixte = inf.every(k => UNITS.squad_mixte.members.includes(k)) && sqs.every(k => UNITS[k].cost > 0 && UNITS[k].pop === UNITS[k].members.concat(UNITS[k].with || []).reduce((s, m) => s + UNITS[m].pop, 0));
+    const differents = new Set(inf.map(k => UNITS[k].hp + '/' + UNITS[k].speed + '/' + UNITS[k].cost)).size === 4 && inf.every(k => UNITS[k].weapons[0] === 'rifle');
+    const hq1 = teamHQ(1); G.teams[1].supply = 5000; G.teams[1].popCap = 400; const rouge = !!hq1 && queueUnit(hq1, 'squad_mixte');
+    const ok = trinomes && appui && equipes && moitie && detache && refus && chefParti && files && cat && refusFile && okQ && paye && vite && sortis && rallie && solide && camps && modeles && mixte && differents && rouge;
+    return { ok, detail: 'trinômes ' + cells.map(n).join('+') + ' (' + trinomes + ') · appui à part ' + appui + ' · équipes ' + (pt ? pt[0].length : 0) + ' détachés (' + equipes + ') · moitié ' + moitie + ' · détacher ' + detache + ' · refus ' + refus + ' · chef parti ' + chefParti + ' · files ' + files + ' · catégories ' + cat + ' · refus de file ' + refusFile + ' · payé ' + (okQ && paye) + ' · caserne ' + tB + ' s contre QG ' + tH + ' s (' + vite + ') · sorties ' + sortis + ' · ralliement ' + rallie + ' · casemate ' + solide + ' · deux camps ' + (camps && rouge) + ' · modèles ' + modeles + ' · mixte ' + mixte + ' · profils distincts ' + differents };
+  } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';
     try { draw(); } catch (e) { err = String(e); }

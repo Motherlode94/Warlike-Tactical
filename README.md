@@ -510,6 +510,51 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## Division d'escouade, bâtiments de production, escouades mixtes — version 0.27.0
+
+**Division d'une escouade.** Le bouton « Diviser » ouvre les manières possibles, chacune avec les effectifs obtenus (par exemple « Trinômes 4+4+3 ») :
+
+| Manière | Effet |
+|---|---|
+| Par équipes | La seconde équipe de tir forme une nouvelle escouade |
+| En deux | Deux moitiés égales |
+| Appui à part | Mitrailleuses, antichars, mortiers et tireurs d'un côté, fusiliers et infirmier de l'autre |
+| Trinômes | Des cellules de trois, les armes d'appui réparties entre elles |
+| Détacher | Les soldats sélectionnés seuls quittent leur escouade et forment la leur |
+
+Le chef reste dans le noyau d'origine ; s'il est lui-même détaché, l'escouade en élit un autre. Une division est refusée si un groupe tombait sous deux soldats. Le groupe « Escouade » du bandeau est désormais déplié par défaut.
+
+**Affichage des véhicules.** Un véhicule ou un aéronef sélectionné montre une fiche : jauges nommées (coque, carburant, munitions, chargement, batterie), état des organes (mobilité, moteur, armement), sièges d'équipage, passagers et blessés à bord. En vue éloignée, une étiquette de taille constante dit ce qu'est chaque véhicule (CHAR, VCI, VTT, ART, AA, RAV, SAN…).
+
+**Bâtiments à construire** (par les sapeurs, touche R pour les poser en travers) :
+
+| Bâtiment | Coût | Rôle |
+|---|---|---|
+| Caserne | 260 | Soldats et équipes à pied |
+| Atelier de véhicules | 380 | Véhicules terrestres |
+| Héliport | 320 | Hélicoptères et petits drones |
+| Piste d'aviation | 420 | Drones à voilure fixe et appareils armés |
+| Casemate | 240 | Abri de béton armé d'une mitrailleuse lourde (1 500 points, blindage 4) |
+
+Chaque bâtiment de production a sa file et son point de ralliement, et produit un quart plus vite que le QG. Le QG produit toujours tout : missions, sauvegardes et IA sont inchangées. Le bâtiment nommé « QG » dans le menu de construction existait déjà.
+
+**Quatre fantassins et cinq escouades, pour les deux camps.** Cadre fictif : ce sont quatre manières d'équiper et d'organiser l'infanterie, librement inspirées d'écoles réelles, sans drapeau ni insigne.
+
+| Soldat | Points de vie | Vitesse | Coût | Particularité |
+|---|---|---|---|---|
+| Voltigeur | 110 | 60 | 48 | Voit plus loin, encaisse mieux |
+| Fusilier d'assaut | 100 | 62 | 42 | 120 cartouches, trois grenades |
+| Fusilier de ligne | 95 | 66 | 38 | Vite formé |
+| Fusilier léger | 90 | 70 | 34 | Très mobile, fragile, une grenade |
+
+Escouades : groupe mixte (onze hommes des quatre écoles), groupe à deux équipes de feu, groupe porté sur blindé, groupe en trois cellules, groupe d'infanterie légère. L'IA forme aussi des groupes mixtes.
+
+**Modèles.** Dix-huit images nouvelles (quatre fantassins et cinq bâtiments, en bleu et en rouge), produites par `tools/make_models.py` : les fantassins dérivent du fusilier du pack, les bâtiments sont dessinés.
+
+**Limites.** L'IA ne construit pas ces bâtiments. Les quatre fantassins se distinguent par la tenue et le casque, peu lisibles en vue éloignée. L'équilibre des nouveaux profils n'a pas été mesuré sur de longues séries. Tests émulés seulement (PC 1366 × 768, fenêtre 928 × 1090, téléphone debout et couché) ; aucun appareil physique.
+
+- 77 scénarios sur 77 (un nouveau : division, bâtiments, casemate, escouades mixtes).
+
 ## Menu de recrutement sur grand écran — version 0.26.2
 
 Défaut signalé par capture : le menu de recrutement couvrait près de la moitié de l'écran, tout le bandeau défilait d'un bloc (la colonne d'information et les onglets disparaissaient), avec une barre de défilement blanche.

@@ -45,8 +45,35 @@ function oqTick() {
 // ---- Organisation des escouades ----
 function squadMerge(sqs) { sqs = sqs.filter(q => q && G.squads.includes(q)); if (sqs.length < 2) return null; sqs.sort((a, b) => b.members.length - a.members.length); const keep = sqs[0], all = []; for (const q of sqs) for (const m of q.members) if (!m.dead) all.push(m);
   const name = keep.name, f = keep.formation, gap = keep.gap, chief = keep.chief; const q = makeSquad(keep.team, all, name); q.formation = f; q.gap = gap; if (chief && !chief.dead) { q.chief = chief; q.chiefSet = true; } pruneSquads(); return q; }
-function squadSplit(q) { const live = q.members.filter(m => !m.dead); if (live.length < 4) return null; const b = live.filter(m => m.ft === 2); const half = b.length >= 2 && b.length <= live.length - 2 ? b : live.slice(Math.ceil(live.length / 2)); if (q.chief && half.includes(q.chief)) half.splice(half.indexOf(q.chief), 1); if (half.length < 2) return null;
-  const n = makeSquad(q.team, half); n.formation = q.formation; n.gap = q.gap; assignTeams(q); pruneSquads(); return n; }
+// Division d'une escouade. Cinq manières ; chacune renvoie les groupes qui quitteraient l'escouade (le premier noyau reste, avec le chef).
+//   teams : la seconde équipe de tir · half : la moitié · spec : les armes d'appui · three : des trinômes équilibrés · pick : les soldats désignés
+const SPLIT_MODES = [['teams', 'Par équipes', 'La seconde équipe de tir forme une nouvelle escouade.'], ['half', 'En deux', 'Deux moitiés égales, sans tenir compte des équipes.'],
+  ['spec', 'Appui à part', 'Mitrailleuses, antichars, mortiers et tireurs forment une escouade d’appui ; les fusiliers restent.'], ['three', 'Trinômes', 'Des cellules de trois, chacune avec une arme d’appui quand il y en a assez.'],
+  ['pick', 'Détacher', 'Les soldats sélectionnés quittent l’escouade et en forment une nouvelle.']];
+function splitSpec(m) { return m.kind === 'inf' && !m.def.medic && !m.def.engineer && !m.def.leader && m.def.weapons.length > 0 && m.def.weapons[0] !== 'rifle'; }
+function squadSplitPlan(q, mode, picked) {
+  const live = q.members.filter(m => !m.dead), chief = q.chief && live.includes(q.chief) ? q.chief : null; let out = [];
+  if (mode === 'pick') { const p = (picked || []).filter(m => live.includes(m)); if (!p.length || p.length >= live.length) return null; return [p]; }
+  if (live.length < 4) return null;
+  if (mode === 'teams') { const b = live.filter(m => m.ft === 2); if (b.length < 2 || b.length > live.length - 2) return null; out = [b]; }
+  else if (mode === 'half') out = [live.slice(Math.ceil(live.length / 2))];
+  else if (mode === 'spec') { const sp = live.filter(splitSpec); if (sp.length < 2 || live.length - sp.length < 2) return null; out = [sp]; }
+  else if (mode === 'three') {
+    const n = Math.floor(live.length / 3); if (n < 2) return null; const cells = []; for (let k = 0; k < n; k++) cells.push([]);
+    const rest = live.filter(m => m !== chief), sp = rest.filter(splitSpec), oth = rest.filter(m => !splitSpec(m)); if (chief) cells[0].push(chief);
+    for (const m of sp.concat(oth)) { let b = cells[0]; for (const c of cells) if (c.length < b.length) b = c; b.push(m); }   // on sert d'abord les armes d'appui, toujours à la cellule la moins fournie
+    out = cells.slice(1);
+  } else return null;
+  if (chief && mode !== 'three') for (const g of out) if (g.includes(chief)) g.splice(g.indexOf(chief), 1);
+  if (out.some(g => g.length < 2) || live.length - out.reduce((n, g) => n + g.length, 0) < 2) return null;
+  return out;
+}
+function squadSplitDo(q, mode, picked) {
+  const plan = squadSplitPlan(q, mode, picked); if (!plan) return null; const made = [], f = q.formation, gap = q.gap, sec = q.secure;
+  for (const g of plan) { if (g.includes(q.chief)) { q.chief = null; q.chiefSet = false; q.chiefLostT = undefined; } const n = makeSquad(q.team, g); n.formation = f; n.gap = gap; n.from = q.name; if (q.type) n.type = q.type; made.push(n); }
+  assignTeams(q); pruneSquads(); return made;
+}
+function squadSplit(q) { const m = squadSplitDo(q, 'teams') || squadSplitDo(q, 'half'); return m ? m[0] : null; }   // ancien appel : équipes, sinon moitié
 function squadSetChief(u) { const q = u.sq; if (!q || u.dead || u.down || u.kind !== 'inf') return false; q.chief = u; q.chiefSet = true; q.chiefLostT = undefined; return true; }
 function squadRegroup(q) { const live = q.members.filter(m => !m.dead && !m.down && !m.inV); if (live.length < 2) return false; const c = q.chief && !q.chief.dead && !q.chief.down ? q.chief : live[0]; q.adv = null; oqClear(live); formationMove(live, c.x, c.y, q.formation, 'move'); for (const u of live) { u.manualT = G.time + 6; u.rest = false; } return true; }
 

@@ -4,7 +4,7 @@
 // ============================================================
 const CELL = 24, GW = 160, GH = 100;
 const WORLD_W = CELL * GW, WORLD_H = CELL * GH;
-const WT_VERSION = '0.26.2';   // 0.20 : relief, sièges d'équipage, plans coordonnés, IA de mission, triage, convois logistiques, interface réglable ; 0.19 : postures, secteurs, missions d'événement
+const WT_VERSION = '0.27.0';   // 0.20 : relief, sièges d'équipage, plans coordonnés, IA de mission, triage, convois logistiques, interface réglable ; 0.19 : postures, secteurs, missions d'événement
 const TEAM_COLORS = ['#4aa3ff', '#ff5546', '#f2c230', '#b56be8'], TEAM_DARK = ['#1b5aa3', '#a32a28', '#9a7a12', '#6d3aa0'], TEAM_NAMES = ['Bleu', 'Rouge', 'Jaune', 'Violet'];
 
 // Armes. ap = pénétration, aa = efficacité anti-aérienne (0 = impossible)
@@ -187,6 +187,44 @@ Object.assign(UNITS, {
   team_medevac:  { short: 'Évacuation', name: 'Équipe d’évacuation', kind: 'squad', sprite: 'medic', members: ['medic', 'medic', 'medic'], with: ['ambulance'], cost: 330, desc: 'Trois infirmiers et une ambulance.' },
   team_command:  { short: 'Groupe de commandement', name: 'Groupe de commandement', kind: 'squad', sprite: 'crewman', members: ['officer', 'fo', 'medic', 'rifleman', 'rifleman'], cost: 330, desc: 'Le chef, sa radio, son infirmier et deux gardes.' },
 });
+// ---------- 0.27 : fantassins de quatre écoles, escouades mixtes, bâtiments de production ----------
+// Cadre fictif : ce sont quatre manières d'équiper et d'organiser un groupe d'infanterie, ouvertes aux deux camps, sans drapeau ni insigne réel.
+{ const R0 = UNITS.rifleman;
+  Object.assign(UNITS, {
+    inf_west:    { ...R0, name: 'Voltigeur', sprite: 'inf_west', hp: 110, speed: 60, vision: 350, cost: 48, ammo: 90, grenades: 2, desc: 'Gilet lourd, radio et optique : encaisse mieux et voit plus loin, mais coûte plus cher et marche moins vite.' },
+    inf_east:    { ...R0, name: 'Fusilier d’assaut', sprite: 'inf_east', hp: 100, speed: 62, vision: 320, cost: 42, ammo: 120, grenades: 3, desc: 'Beaucoup de munitions et trois grenades : fait pour l’assaut à courte distance.' },
+    inf_orient:  { ...R0, name: 'Fusilier de ligne', sprite: 'inf_orient', hp: 95, speed: 66, vision: 330, cost: 38, time: 4, ammo: 90, grenades: 2, desc: 'Vite formé, bon marcheur : fait nombre et manœuvre en cellules de trois.' },
+    inf_equator: { ...R0, name: 'Fusilier léger', sprite: 'inf_equator', hp: 90, speed: 70, vision: 340, cost: 34, time: 4, ammo: 75, grenades: 1, desc: 'Sans gilet, très mobile et peu coûteux : patrouille, brousse, coups de main. Fragile sous le feu.' },
+    squad_mixte:   { short: 'Groupe mixte', name: 'Groupe de combat mixte', kind: 'squad', sprite: 'inf_west', members: ['inf_west', 'inf_west', 'inf_east', 'inf_east', 'inf_orient', 'inf_orient', 'inf_equator', 'inf_equator', 'machinegunner', 'antiarmor', 'medic'],
+                     desc: 'Onze hommes des quatre écoles : deux voltigeurs, deux fusiliers d’assaut, deux de ligne, deux légers, une mitrailleuse, un antichar, un infirmier.' },
+    squad_west:    { short: 'Deux équipes', name: 'Groupe à deux équipes de feu', kind: 'squad', sprite: 'inf_west', members: ['inf_west', 'inf_west', 'grenadier', 'machinegunner', 'inf_west', 'inf_west', 'grenadier', 'machinegunner', 'medic'],
+                     desc: 'Deux équipes identiques (deux voltigeurs, un grenadier, une arme automatique) et un infirmier : l’une appuie, l’autre avance.' },
+    squad_east:    { short: 'Groupe porté', name: 'Groupe porté sur blindé', kind: 'squad', sprite: 'inf_east', members: ['inf_east', 'inf_east', 'inf_east', 'machinegunner', 'antiarmor', 'sniper'], with: ['apc'],
+                     desc: 'Six hommes dans leur blindé léger : trois fusiliers d’assaut, une mitrailleuse, un antichar, un tireur de précision.' },
+    squad_orient:  { short: 'Trois cellules', name: 'Groupe en trois cellules', kind: 'squad', sprite: 'inf_orient', members: ['inf_orient', 'inf_orient', 'machinegunner', 'inf_orient', 'inf_orient', 'machinegunner', 'inf_orient', 'antiarmor', 'grenadier'],
+                     desc: 'Neuf hommes en trois cellules de trois, chacune avec son arme d’appui. Se divise proprement en trinômes.' },
+    squad_equator: { short: 'Groupe léger', name: 'Groupe d’infanterie légère', kind: 'squad', sprite: 'inf_equator', members: ['inf_equator', 'inf_equator', 'inf_equator', 'inf_equator', 'inf_equator', 'machinegunner', 'antiarmor', 'mortar'],
+                     desc: 'Huit hommes sans véhicule : cinq fusiliers légers, une mitrailleuse, un lance-roquettes et un mortier léger.' },
+    barracks:  { name: 'Caserne', kind: 'struct', sprite: 'barracks', scale: 0.5, r: 44, fw: 5, fh: 3, hp: 1400, armor: 2, vision: 260, cost: 260, time: 26, weapons: [], ammo: 0, prod: 'inf', prodK: 0.75,
+                 desc: 'Forme soldats et équipes à pied, un quart plus vite que le QG, avec sa propre file et son point de ralliement.' },
+    vfactory:  { name: 'Atelier de véhicules', kind: 'struct', sprite: 'vfactory', scale: 0.5, r: 56, fw: 6, fh: 4, hp: 1800, armor: 2, vision: 260, cost: 380, time: 34, weapons: [], ammo: 0, prod: 'veh', prodK: 0.75,
+                 desc: 'Assemble les véhicules terrestres, un quart plus vite que le QG, avec sa propre file.' },
+    heliport:  { name: 'Héliport', kind: 'struct', sprite: 'heliport', scale: 0.5, r: 56, fw: 5, fh: 5, hp: 900, armor: 1, vision: 300, cost: 320, time: 28, weapons: [], ammo: 0, low: true, prod: 'heli', prodK: 0.75,
+                 desc: 'Met en œuvre hélicoptères et petits drones, un quart plus vite que le QG.' },
+    airstrip:  { name: 'Piste d’aviation', kind: 'struct', sprite: 'airstrip', scale: 0.5, r: 64, fw: 10, fh: 3, hp: 1100, armor: 1, vision: 300, cost: 420, time: 36, weapons: [], ammo: 0, low: true, prod: 'plane', prodK: 0.75,
+                 desc: 'Lance les drones à voilure fixe et les appareils armés, un quart plus vite que le QG. Demande une longue bande de terrain libre.' },
+    pillbox:   { name: 'Casemate', kind: 'struct', sprite: 'pillbox', scale: 0.44, r: 24, fw: 2, fh: 2, hp: 1500, armor: 4, vision: 420, cost: 240, time: 22, weapons: ['hmg'], ammo: 0,
+                 desc: 'Abri de béton armé d’une mitrailleuse lourde : très résistant, tient un carrefour ou un pont. Seuls les canons et les missiles en viennent à bout.' } });
+  for (const k of ['squad_mixte', 'squad_west', 'squad_east', 'squad_orient', 'squad_equator']) { const d = UNITS[k]; let c = 0; for (const m of d.members.concat(d.with || [])) c += UNITS[m].cost; d.cost = Math.round(c * 0.94 / 5) * 5; } }
+// Qui produit quoi : le QG garde tout (missions, sauvegardes et IA inchangées), les bâtiments spécialisés ont leur catégorie.
+const PROD_AIR = { heli: ['helicopter', 'assault_helicopter', 'transport_helicopter', 'drone', 'loiter'], plane: ['fixed_drone', 'shahed', 'ucav'] };
+const PROD_NAME = { inf: 'infanterie', veh: 'véhicules terrestres', heli: 'hélicoptères et petits drones', plane: 'drones à voilure fixe' };
+function prodCan(b, type) {
+  const d = UNITS[type], p = b && b.def.prod; if (!b || !b.queue || !d) return false; if (b.def.hq) return true;
+  if (p === 'inf') return d.kind === 'inf' || (d.kind === 'squad' && !(d.with || []).length);
+  if (p === 'veh') return d.kind === 'veh';
+  return !!(PROD_AIR[p] && PROD_AIR[p].includes(type));
+}
 for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'squad') { d.pop = d.members.reduce((n, m) => n + UNITS[m].pop, 0); d.time = Math.round(d.members.reduce((n, m) => n + UNITS[m].time, 0) * 0.45); d.weapons = []; for (const w of d.with || []) { d.pop += UNITS[w].pop || 0; d.time += Math.round((UNITS[w].time || 0) * 0.45); } } }
 for (const k in UNITS) { UNITS[k].id = k; if (UNITS[k].armor === undefined) UNITS[k].armor = 0; }
 // Équipage des véhicules : il évacue un engin trop touché et peut le reprendre ; sans équipage, un véhicule ne fait rien
@@ -200,8 +238,8 @@ for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'veh' && d.speed > 0
 const FUEL = { low: 0.25, pump: 260, cost: 0.004, reach: 150, hqReach: 210 };   // pump : pas rendus par seconde ; cost : ravitaillement payé par pas   // fumigènes : pour décrocher quand il n'y a aucun abri   // la tourelle suit sa cible pendant que la caisse roule
 for (const k in UNITS) { const d = UNITS[k]; if (d.kind === 'veh') d.crew = d.crew || (d.armor >= 3 ? 3 : 2); }
 
-const TEAM_LIST = ['squad_rifle', 'squad_platoon', 'squad_mech', 'team_fire', 'squad_breach', 'team_hunter', 'team_drone', 'team_observer', 'squad_motor', 'team_command', 'team_medevac', 'team_mg', 'team_at', 'team_recon', 'team_eng', 'team_manpads', 'team_mortar', 'team_sniper', 'team_atgm', 'squad_support', 'team_sf'];
-const TRAIN_LIST = [...TEAM_LIST, 'rifleman', 'grenadier', 'officer', 'fo', 'machinegunner', 'antiarmor', 'scout', 'atgm_team', 'sniper', 'commando', 'mortar', 'manpads', 'droneop', 'jammer', 'medic', 'engineer', 'deminer',
+const TEAM_LIST = ['squad_rifle', 'squad_mixte', 'squad_west', 'squad_east', 'squad_orient', 'squad_equator', 'squad_platoon', 'squad_mech', 'team_fire', 'squad_breach', 'team_hunter', 'team_drone', 'team_observer', 'squad_motor', 'team_command', 'team_medevac', 'team_mg', 'team_at', 'team_recon', 'team_eng', 'team_manpads', 'team_mortar', 'team_sniper', 'team_atgm', 'squad_support', 'team_sf'];
+const TRAIN_LIST = [...TEAM_LIST, 'rifleman', 'inf_west', 'inf_east', 'inf_orient', 'inf_equator', 'grenadier', 'officer', 'fo', 'machinegunner', 'antiarmor', 'scout', 'atgm_team', 'sniper', 'commando', 'mortar', 'manpads', 'droneop', 'jammer', 'medic', 'engineer', 'deminer',
                     'buggy', 'atgm_buggy', 'mrap', 'apc', 'ifv', 'tank', 'artillery', 'mlrs', 'tos', 'anti_air', 'sam_apc', 'ew_truck', 'troop_truck', 'supply_truck', 'repair_truck', 'excavator', 'bridgelayer', 'ambulance', 'command_truck',
                     'drone', 'loiter', 'fixed_drone', 'shahed', 'ucav', 'helicopter', 'assault_helicopter', 'transport_helicopter'];
 // Deux doctrines : chacune a ses trous volontaires
@@ -213,7 +251,7 @@ const STRIKES = {
   bomb: { name: 'Bombardement', plane: 'fighter', cost: 260, n: 6, gap: 46, int: 0.085, dmg: 340, ap: 4, splash: 82, jit: 16 },
   cas:  { name: 'Appui rapproché', plane: 'attack_plane', cost: 180, n: 14, gap: 34, int: 0.06, dmg: 300, ap: 6, splash: 32, jit: 12 },
 };
-const BUILD_LIST = ['sandbag', 'trench', 'plank', 'mine', 'medtent', 'fdepot', 'cover', 'turret', 'missile_turret', 'radar', 'bunker'];
+const BUILD_LIST = ['sandbag', 'trench', 'plank', 'mine', 'medtent', 'fdepot', 'cover', 'turret', 'missile_turret', 'radar', 'pillbox', 'barracks', 'vfactory', 'heliport', 'airstrip', 'bunker'];
 
 const FORMATIONS = { line: 'Ligne', column: 'Colonne', echelon: 'Échelon', wedge: 'En V', spread: 'Dispersé', defense: 'Défensif' };
 const SQUAD_NAMES = 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whisky X-Ray Yankee Zulu'.split(' ');
@@ -221,6 +259,6 @@ const ECO = { start: 520, baseIncome: 2.6, pointIncome: 1.3, popBase: 36, popPer
 const COVER_VAL = { sandbag: 0.72, wall: 0.66, rock: 0.6, crate: 0.55, tree: 0.42, hedge: 0.4, struct: 0.6, building: 0.3, fence: 0.28, car: 0.58, hay: 0.5, barrel: 0.4 };
 const SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
   'transport_helicopter fighter helicopter drone fixed_drone shell missile w_lmg rocket grenade mine medkit ammo repair w_rifle w_smg w_launcher ' +
-  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane crewman deminer bridgelayer jammer bridgelayer_empty').split(' ');
+  'bunker missile_turret radar turret cover explosion smoke blast spark crater target selection muzzle smoke_small ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane crewman deminer bridgelayer jammer bridgelayer_empty inf_west inf_east inf_orient inf_equator barracks vfactory heliport airstrip pillbox').split(' ');
 const TEAM_SPRITES = ('scout antiarmor rifleman machinegunner engineer medic tank artillery command_truck anti_air apc supply_truck buggy ifv ' +
-  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane crewman deminer bridgelayer jammer bridgelayer_empty').split(' ');
+  'transport_helicopter fighter helicopter drone fixed_drone bunker missile_turret radar turret cover ambulance mortar manpads droneop droneop_armed mlrs atgm_buggy sam_apc ucav loiter excavator troop_truck atgm_team sniper commando mrap repair_truck tos ew_truck assault_helicopter shahed attack_plane crewman deminer bridgelayer jammer bridgelayer_empty inf_west inf_east inf_orient inf_equator barracks vfactory heliport airstrip pillbox').split(' ');
