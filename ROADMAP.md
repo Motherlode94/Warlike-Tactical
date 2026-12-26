@@ -105,7 +105,8 @@ Chaque jeu WarLike aura son calendrier. Seule la colonne Tactical est développ�
 ## Version 0.27.0 — division, bâtiments de production, escouades mixtes
 
 Fait : cinq manières de diviser une escouade ; fiche de véhicule et étiquettes en vue éloignée ; caserne, atelier de véhicules, héliport, piste d'aviation, casemate ; quatre fantassins et cinq escouades ouverts aux deux camps ; dix-huit modèles nouveaux.
-Reste : construction de ces bâtiments par l'IA ; mesure de l'équilibre des nouveaux profils ; essais sur appareils physiques.
+0.27.1 : l'IA bâtit sa base (10 casernes pour 24 camps observés) ; sacs distincts pour les quatre fantassins ; coûts corrigés après 600 duels mesurés.
+Reste : rendre la construction de l'IA plus régulière ; essais sur appareils physiques.
 
 ## Points ouverts
 

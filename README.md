@@ -510,6 +510,35 @@ L'hiver reste une météo (neige ou tempête), qui se pose par-dessus n'importe 
 | Halloween | 24 octobre au 2 novembre | Mission nocturne : mission 4, de nuit |
 | Anniversaire WarLike | date à fixer | Missions commémoratives, à écrire |
 
+## L'IA bâtit sa base, fantassins plus lisibles, profils mesurés — version 0.27.1
+
+**L'IA construit.** Avec ses sapeurs, au prix normal, derrière son QG : caserne (après 150 s), atelier (330 s), héliport (560 s), piste (800 s). Faute de ravitaillement, elle met de côté 45 s sur 100. Elle commande ensuite ses unités au bâtiment spécialisé libre, sinon au QG, et pose parfois une casemate sur ses points. Relevé sur 12 parties IA contre IA (24 camps) : 10 casernes, 6 ateliers, 2 héliports, aucune piste ; l'IA bâtit donc, mais pas à chaque partie, et souvent tard.
+
+Effet sur 120 parties, mêmes graines, construction active puis coupée (drapeau de diagnostic `ablAiBase`) : victoires bleu/rouge 55/64 contre 57/63, durée moyenne 680 s contre 625 s, 53 unités produites par partie dans les deux cas. L'équilibre entre camps ne bouge pas ; les parties durent un peu plus.
+
+**Fantassins lisibles.** Chaque profil a maintenant un sac distinct et une tenue plus franche : sac sable et antenne (voltigeur), couverture roulée vert sombre (assaut), sac turquoise (ligne), musette et gilet jaunes (léger).
+
+**Profils mesurés.** Duels à budget égal (960), terrain dégagé, côtés alternés. Première mesure, 40 duels par paire : les profils bon marché écrasaient les autres (voltigeur contre fusilier léger : 0 victoire sur 40). Cause : à budget égal le nombre l'emporte, et les écarts de coût étaient trop larges. Coûts et points de vie corrigés (tableau ci-dessous), puis 60 duels par paire :
+
+| Duel | Victoires | Indécis |
+|---|---|---|
+| Fusilier / Voltigeur | 14 / 31 | 15 |
+| Fusilier / Assaut | 24 / 34 | 2 |
+| Fusilier / Ligne | 25 / 27 | 8 |
+| Fusilier / Léger | 23 / 24 | 13 |
+| Voltigeur / Assaut | 31 / 23 | 6 |
+| Voltigeur / Ligne | 28 / 21 | 11 |
+| Voltigeur / Léger | 22 / 9 | 29 |
+| Assaut / Ligne | 23 / 34 | 3 |
+| Assaut / Léger | 22 / 27 | 11 |
+| Ligne / Léger | 13 / 33 | 14 |
+
+Ces duels ont été joués avec le voltigeur à 44 ; il est publié à 45, ce qui donne le même effectif (21 hommes) à ce budget. Le voltigeur reste un peu au-dessus du fusilier en terrain dégagé. Le duel ne mesure ni la portée de vue, ni les grenades en combat urbain, ni l'endurance en munitions.
+
+**Limites.** Aucun essai sur appareil physique. L'IA ne bâtit pas à chaque partie.
+
+- 78 scénarios sur 78 (un nouveau : l'IA bâtit caserne et atelier puis y commande).
+
 ## Division d'escouade, bâtiments de production, escouades mixtes — version 0.27.0
 
 **Division d'une escouade.** Le bouton « Diviser » ouvre les manières possibles, chacune avec les effectifs obtenus (par exemple « Trinômes 4+4+3 ») :
@@ -542,16 +571,16 @@ Chaque bâtiment de production a sa file et son point de ralliement, et produit 
 
 | Soldat | Points de vie | Vitesse | Coût | Particularité |
 |---|---|---|---|---|
-| Voltigeur | 110 | 60 | 48 | Voit plus loin, encaisse mieux |
-| Fusilier d'assaut | 100 | 62 | 42 | 120 cartouches, trois grenades |
-| Fusilier de ligne | 95 | 66 | 38 | Vite formé |
-| Fusilier léger | 90 | 70 | 34 | Très mobile, fragile, une grenade |
+| Voltigeur | 125 | 60 | 45 | Voit plus loin, encaisse mieux |
+| Fusilier d'assaut | 100 | 62 | 41 | 120 cartouches, trois grenades |
+| Fusilier de ligne | 95 | 66 | 41 | Vite formé |
+| Fusilier léger | 90 | 70 | 38 | Très mobile, fragile, une grenade |
 
 Escouades : groupe mixte (onze hommes des quatre écoles), groupe à deux équipes de feu, groupe porté sur blindé, groupe en trois cellules, groupe d'infanterie légère. L'IA forme aussi des groupes mixtes.
 
 **Modèles.** Dix-huit images nouvelles (quatre fantassins et cinq bâtiments, en bleu et en rouge), produites par `tools/make_models.py` : les fantassins dérivent du fusilier du pack, les bâtiments sont dessinés.
 
-**Limites.** L'IA ne construit pas ces bâtiments. Les quatre fantassins se distinguent par la tenue et le casque, peu lisibles en vue éloignée. L'équilibre des nouveaux profils n'a pas été mesuré sur de longues séries. Tests émulés seulement (PC 1366 × 768, fenêtre 928 × 1090, téléphone debout et couché) ; aucun appareil physique.
+**Limites à la 0.27.0** (les trois premières sont traitées en 0.27.1). L'IA ne construit pas ces bâtiments. Les quatre fantassins se distinguent par la tenue et le casque, peu lisibles en vue éloignée. L'équilibre des nouveaux profils n'a pas été mesuré sur de longues séries. Tests émulés seulement (PC 1366 × 768, fenêtre 928 × 1090, téléphone debout et couché) ; aucun appareil physique.
 
 - 77 scénarios sur 77 (un nouveau : division, bâtiments, casemate, escouades mixtes).
 

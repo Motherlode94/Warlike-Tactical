@@ -22,7 +22,7 @@ def infantry(kind, red):
     team = TEAM[sub]; rnd = random.Random(sum(map(ord, kind)))
     # casque : pixels de couleur de camp dans le haut de l'image ; gilet : pixels clairs ni camp ni arme, au centre
     hx, hy, hr = 54.0, 28.0, 19.0     # casque du fusilier du pack : centre et rayon relevés sur le modèle
-    pal = {'west': [(196, 172, 128), (150, 128, 92), (110, 98, 70)], 'east': [(70, 92, 58), (52, 70, 46), (96, 110, 70)], 'orient': [(104, 126, 118), (70, 96, 104), (140, 150, 128)], 'equator': [(186, 176, 132), (150, 142, 100), (120, 112, 80)]}[kind]
+    pal = {'west': [(226, 204, 150), (176, 150, 104), (128, 110, 76)], 'east': [(52, 78, 44), (30, 46, 28), (84, 104, 58)], 'orient': [(74, 150, 150), (40, 96, 110), (150, 190, 170)], 'equator': [(222, 186, 70), (190, 150, 50), (150, 116, 40)]}[kind]
     for y in range(H):
         for x in range(W):
             p = px[x, y]
@@ -37,6 +37,17 @@ def infantry(kind, red):
             else: c = pal[0] if abs((x - hx) + (y - hy) * 0.9) > 5 else (92, 70, 44)                           # kaki clair et bandoulière de cuir
             px[x, y] = shade(c, min(1.25, max(0.6, k))) [:3] + (a,)
     ov = Image.new('RGBA', (W * S, H * S), (0, 0, 0, 0)); d = ImageDraw.Draw(ov); cx, cy, R = hx * S, hy * S, hr * S
+    # sac à dos, dans le dos (en haut à gauche du casque) : c'est lui qui se lit de loin
+    bx, by = cx - R * 0.95, cy - R * 0.55
+    if kind == 'west':     # grand sac sable et antenne
+        d.rounded_rectangle([bx - R * 0.85, by - R * 0.75, bx + R * 0.55, by + R * 0.75], radius=S * 4, fill=(214, 190, 136, 255), outline=OUT, width=int(S * 1.6)); d.line([(bx - R * 0.5, by - R * 0.6), (bx - R * 1.25, by - R * 1.75)], fill=OUT, width=int(S * 1.6))
+    elif kind == 'east':   # couverture roulée vert sombre, en travers
+        d.rounded_rectangle([bx - R * 1.0, by - R * 0.32, bx + R * 0.7, by + R * 0.32], radius=S * 5, fill=(40, 62, 36, 255), outline=OUT, width=int(S * 1.6))
+        for k in (-0.5, 0.2): d.line([(bx + R * k, by - R * 0.3), (bx + R * k, by + R * 0.3)], fill=(110, 90, 50, 255), width=int(S * 1.6))
+    elif kind == 'orient': # sac carré turquoise
+        d.rectangle([bx - R * 0.7, by - R * 0.6, bx + R * 0.45, by + R * 0.55], fill=(60, 150, 150, 255), outline=OUT, width=int(S * 1.6)); d.rectangle([bx - R * 0.4, by - R * 0.3, bx + R * 0.1, by + R * 0.2], fill=(150, 200, 190, 255))
+    else:                  # pas de sac : une musette jaune sur le côté
+        d.ellipse([bx - R * 0.5, by + R * 0.5, bx + R * 0.45, by + R * 1.35], fill=(226, 180, 50, 255), outline=OUT, width=int(S * 1.6))
     if kind == 'west':     # casque du camp, casque radio sur les côtés et support de jumelles de nuit
         for sx in (-1, 1): d.rounded_rectangle([cx + sx * R * 0.78 - R * 0.2, cy - R * 0.34, cx + sx * R * 0.78 + R * 0.2, cy + R * 0.34], radius=S * 2, fill=(44, 46, 48, 255), outline=OUT, width=S)
         d.arc([cx - R * 0.8, cy - R * 0.8, cx + R * 0.8, cy + R * 0.8], 180, 360, fill=(44, 46, 48, 255), width=int(S * 2.2))

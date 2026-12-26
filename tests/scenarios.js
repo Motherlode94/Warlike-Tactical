@@ -1025,6 +1025,17 @@ WT.scenarios = [
     const ok = trinomes && appui && equipes && moitie && detache && refus && chefParti && files && cat && refusFile && okQ && paye && vite && sortis && rallie && solide && camps && modeles && mixte && differents && rouge;
     return { ok, detail: 'trinômes ' + cells.map(n).join('+') + ' (' + trinomes + ') · appui à part ' + appui + ' · équipes ' + (pt ? pt[0].length : 0) + ' détachés (' + equipes + ') · moitié ' + moitie + ' · détacher ' + detache + ' · refus ' + refus + ' · chef parti ' + chefParti + ' · files ' + files + ' · catégories ' + cat + ' · refus de file ' + refusFile + ' · payé ' + (okQ && paye) + ' · caserne ' + tB + ' s contre QG ' + tH + ' s (' + vite + ') · sorties ' + sortis + ' · ralliement ' + rallie + ' · casemate ' + solide + ' · deux camps ' + (camps && rouge) + ' · modèles ' + modeles + ' · mixte ' + mixte + ' · profils distincts ' + differents };
   } },
+  { id: 'ia_construit_sa_base', titre: 'L’IA bâtit caserne et atelier derrière son QG avec ses sapeurs, au prix normal, puis y commande ses unités', seed: 762, run() {
+    const T = G.teams[1], hq = teamHQ(1); T.ai = true; T.supply = 6000; T.popCap = 200; const s0 = T.supply, h0 = teamHQ(0); h0.hp = h0.maxHp = 1e9;   // le QG bleu ne doit pas tomber pendant l'observation : la partie s'arrêterait
+    for (let k = 0; k < 3; k++) { const f = nearestFree(Math.floor((hq.x + T.dir * 90) / CELL), Math.floor((hq.y - 60 + k * 60) / CELL), false); WT.spawn('engineer', 1, cellX(f), cellY(f), true); }
+    G.paused = false; WT.run(140); const tot = !G.units.some(u => !u.dead && u.team === 1 && (u.type === 'barracks' || u.build === 'barracks'));
+    let t = 140, tB = -1, tV = -1, viaB = 0, viaV = 0; const has = k => G.units.find(u => !u.dead && u.team === 1 && u.type === k);
+    while (t < 520) { WT.run(2); t += 2; const b = has('barracks'), v = has('vfactory'); if (b && tB < 0) tB = t; if (v && tV < 0) tV = t; if (b && b.queue.length) viaB++; if (v && v.queue.length) viaV++; }
+    const b = has('barracks'), v = has('vfactory'), derriere = !!b && (b.x - hq.x) * T.dir < 60 && dist(b.x, b.y, hq.x, hq.y) < 480, paye = T.supply < s0;
+    G.ablAiBase = true; const sans = aiProd(T, hq, 'rifleman') === hq || aiProd(T, hq, 'rifleman') === null; G.ablAiBase = false;
+    const ok = tot && tB > 0 && tV > 0 && tB < tV && viaB > 0 && viaV > 0 && derriere && paye && sans;
+    return { ok, detail: 'rien avant 150 s ' + tot + ' · caserne à ' + tB + ' s, atelier à ' + tV + ' s · commandes passées à la caserne ' + viaB + ' relevés, à l’atelier ' + viaV + ' · derrière le QG ' + derriere + ' · payé ' + paye + ' · drapeau de diagnostic ' + sans };
+  } },
   { id: 'ecran_dessine', titre: 'La carte a une taille et se dessine', seed: 705, sansRejeu: true, run() {
     resize(); const u = WT.spawn('tank', 0, teamHQ(0).x + 300, teamHQ(0).y); G.cam.x = u.x; G.cam.y = u.y; let err = '';
     try { draw(); } catch (e) { err = String(e); }

@@ -4,7 +4,7 @@
 // ============================================================
 const CELL = 24, GW = 160, GH = 100;
 const WORLD_W = CELL * GW, WORLD_H = CELL * GH;
-const WT_VERSION = '0.27.0';   // 0.20 : relief, sièges d'équipage, plans coordonnés, IA de mission, triage, convois logistiques, interface réglable ; 0.19 : postures, secteurs, missions d'événement
+const WT_VERSION = '0.27.1';   // 0.20 : relief, sièges d'équipage, plans coordonnés, IA de mission, triage, convois logistiques, interface réglable ; 0.19 : postures, secteurs, missions d'événement
 const TEAM_COLORS = ['#4aa3ff', '#ff5546', '#f2c230', '#b56be8'], TEAM_DARK = ['#1b5aa3', '#a32a28', '#9a7a12', '#6d3aa0'], TEAM_NAMES = ['Bleu', 'Rouge', 'Jaune', 'Violet'];
 
 // Armes. ap = pénétration, aa = efficacité anti-aérienne (0 = impossible)
@@ -191,10 +191,10 @@ Object.assign(UNITS, {
 // Cadre fictif : ce sont quatre manières d'équiper et d'organiser un groupe d'infanterie, ouvertes aux deux camps, sans drapeau ni insigne réel.
 { const R0 = UNITS.rifleman;
   Object.assign(UNITS, {
-    inf_west:    { ...R0, name: 'Voltigeur', sprite: 'inf_west', hp: 110, speed: 60, vision: 350, cost: 48, ammo: 90, grenades: 2, desc: 'Gilet lourd, radio et optique : encaisse mieux et voit plus loin, mais coûte plus cher et marche moins vite.' },
-    inf_east:    { ...R0, name: 'Fusilier d’assaut', sprite: 'inf_east', hp: 100, speed: 62, vision: 320, cost: 42, ammo: 120, grenades: 3, desc: 'Beaucoup de munitions et trois grenades : fait pour l’assaut à courte distance.' },
-    inf_orient:  { ...R0, name: 'Fusilier de ligne', sprite: 'inf_orient', hp: 95, speed: 66, vision: 330, cost: 38, time: 4, ammo: 90, grenades: 2, desc: 'Vite formé, bon marcheur : fait nombre et manœuvre en cellules de trois.' },
-    inf_equator: { ...R0, name: 'Fusilier léger', sprite: 'inf_equator', hp: 90, speed: 70, vision: 340, cost: 34, time: 4, ammo: 75, grenades: 1, desc: 'Sans gilet, très mobile et peu coûteux : patrouille, brousse, coups de main. Fragile sous le feu.' },
+    inf_west:    { ...R0, name: 'Voltigeur', sprite: 'inf_west', hp: 125, speed: 60, vision: 350, cost: 45, ammo: 90, grenades: 2, desc: 'Gilet lourd, radio et optique : encaisse mieux et voit plus loin, mais coûte plus cher et marche moins vite.' },
+    inf_east:    { ...R0, name: 'Fusilier d’assaut', sprite: 'inf_east', hp: 100, speed: 62, vision: 320, cost: 41, ammo: 120, grenades: 3, desc: 'Beaucoup de munitions et trois grenades : fait pour l’assaut à courte distance.' },
+    inf_orient:  { ...R0, name: 'Fusilier de ligne', sprite: 'inf_orient', hp: 95, speed: 66, vision: 330, cost: 41, time: 4, ammo: 90, grenades: 2, desc: 'Vite formé, bon marcheur : fait nombre et manœuvre en cellules de trois.' },
+    inf_equator: { ...R0, name: 'Fusilier léger', sprite: 'inf_equator', hp: 90, speed: 70, vision: 340, cost: 38, time: 4, ammo: 75, grenades: 1, desc: 'Sans gilet, très mobile et peu coûteux : patrouille, brousse, coups de main. Fragile sous le feu.' },
     squad_mixte:   { short: 'Groupe mixte', name: 'Groupe de combat mixte', kind: 'squad', sprite: 'inf_west', members: ['inf_west', 'inf_west', 'inf_east', 'inf_east', 'inf_orient', 'inf_orient', 'inf_equator', 'inf_equator', 'machinegunner', 'antiarmor', 'medic'],
                      desc: 'Onze hommes des quatre écoles : deux voltigeurs, deux fusiliers d’assaut, deux de ligne, deux légers, une mitrailleuse, un antichar, un infirmier.' },
     squad_west:    { short: 'Deux équipes', name: 'Groupe à deux équipes de feu', kind: 'squad', sprite: 'inf_west', members: ['inf_west', 'inf_west', 'grenadier', 'machinegunner', 'inf_west', 'inf_west', 'grenadier', 'machinegunner', 'medic'],

@@ -179,7 +179,27 @@ function aiPick(T, cnt) {
   for (const w of W) { r -= w[1]; if (r <= 0) return w[0]; }
   return 'rifleman';
 }
+// Base de l'IA : caserne, puis atelier, puis héliport et piste, derrière son QG, quand le ravitaillement le permet. Mêmes coûts, mêmes sapeurs, mêmes chantiers que le joueur.
+const AI_BASE = [['barracks', 150], ['vfactory', 330], ['heliport', 560], ['airstrip', 800]];
+function aiBase(T, u, hq) {
+  if (G.ablAiBase || G.time < (T.baseT || 0)) return false; T.baseT = G.time + 12; const team = T.id;
+  for (const [type, t0] of AI_BASE) {
+    if (G.time < t0) break; const d = UNITS[type];
+    if (G.units.some(s => !s.dead && s.team === team && (s.type === type || s.build === type))) continue;
+    if (!TRAIN_LIST.some(k => !denied(team, k) && prodCan({ def: d, queue: [] }, k))) continue;   // sa doctrine n'a rien à y produire
+    if (T.supply < d.cost + 60) { T.baseWant = d.cost + 60; T.baseWantT = G.time + 20; return false; }   // pas de quoi : l'IA met de côté une partie du temps (voir la production)
+    for (let k = 0; k < 14; k++) { const x = hq.x - T.dir * rand(40, 260), y = hq.y + rand(110, 330) * (Math.random() < 0.5 ? -1 : 1), s = placeSite(type, team, x, y, Math.random() < 0.3); if (s) { orderBuild(u, s); return true; } }
+    return false;
+  }
+  return false;
+}
+// Où l'IA commande une unité : le bâtiment spécialisé libre s'il existe, sinon le QG.
+function aiProd(T, hq, type) {
+  let b = null; if (!G.ablAiBase) for (const u of G.units) if (!u.dead && u.team === T.id && u.queue && u.def.prod && !u.def.hq && u.type !== 'site' && u.queue.length < 2 && prodCan(u, type) && (!b || u.queue.length < b.queue.length)) b = u;
+  return b || (hq.queue.length < 2 ? hq : null);
+}
 function aiBuild(T, u, hq) {
+  if (aiBase(T, u, hq)) return;
   if (G.time < T.buildT || T.supply < 200) return;
   T.buildT = G.time + 22;
   const team = T.id, front = T.front; let best = null, bn = 99;
@@ -187,7 +207,7 @@ function aiBuild(T, u, hq) {
   for (const p of spots) { let n = 0; for (const s of G.units) if (!s.dead && s.team === team && s.kind === 'struct' && !s.def.hq && !s.def.mine && dist(s.x, s.y, p.x, p.y) < 240) n++; if (n < bn && n < 4) { bn = n; best = p; } }
   if (!best) return;
   T.buildN = (T.buildN || 0) + 1;
-  let type = ['cover', 'turret', 'sandbag', 'medtent', 'cover', 'missile_turret', 'trench', 'mine'][T.buildN % 8];
+  let type = G.ablAiBase ? ['cover', 'turret', 'sandbag', 'medtent', 'cover', 'missile_turret', 'trench', 'mine'][T.buildN % 8] : ['cover', 'turret', 'sandbag', 'medtent', 'cover', 'missile_turret', 'trench', 'mine', 'pillbox'][T.buildN % 9];
   if (type === 'medtent' && G.units.some(s => !s.dead && s.team === team && (s.def.tent || s.build === 'medtent') && dist(s.x, s.y, best.x, best.y) < 500)) type = 'cover';
   const base = Math.atan2(front.y - best.y, front.x - best.x);
   for (let k = 0; k < 8; k++) {
@@ -219,13 +239,13 @@ function aiThink(T, dt) {
   const team = T.id, hq = teamHQ(team); if (!hq) return; const ehq = enemyHQ(team), dir = T.dir;
   const cnt = {}, mine = [];
   for (const u of G.units) { if (u.dead || u.team !== team) continue; cnt[u.type] = (cnt[u.type] || 0) + 1; if (!u.down) mine.push(u); }
-  for (const q of hq.queue) cnt[q.type] = (cnt[q.type] || 0) + 1;
+  let prodFree = hq.queue.length < 2; for (const b of mine) if (b.queue && b.type !== 'site') { for (const q of b.queue) cnt[q.type] = (cnt[q.type] || 0) + 1; if (!G.ablAiBase && b.queue.length < 2) prodFree = true; }
   // --- production ---
-  if (hq.queue.length < 2) {
+  if (prodFree) {
     if (!T.next) T.next = aiPick(T, cnt);
     const d = UNITS[T.next];
     const saving = T.hasCommand && T.strikeT <= 0 && G.time > 200 && T.pop >= 14 && (G.time % 90) < 35;   // de quoi payer une frappe : l'IA garde 35 s sur 90 une réserve pour l'aviation
-    if (T.pop + d.pop > T.popCap) T.next = null; else if (T.supply >= d.cost + (saving ? ECO.strikeCost + 40 : 0) && queueUnit(hq, T.next)) T.next = null;
+    if (T.pop + d.pop > T.popCap) T.next = null; else { const pb = aiProd(T, hq, T.next); if (!pb) T.next = null; else if (T.supply >= d.cost + (saving ? ECO.strikeCost + 40 : 0) + (T.baseWant && G.time < T.baseWantT && (G.time % 100) < 45 ? T.baseWant : 0) && queueUnit(pb, T.next)) T.next = null; }
   }
   // --- escouades ---
   const free = mine.filter(u => u.kind !== 'struct' && u.def.weapons.length && !u.def.medic && !u.def.engineer && !u.post0 && (!u.squad || u.squad.dead));   // une garnison (post0) tient son poste : l'IA ne l'emmène pas à l'assaut
